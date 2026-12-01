@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { getTodayIstIso, formatIndiaDate } from '../lib/date';
+import { formatIndiaDate, getTodayIstIso } from '../lib/date';
 import type { SessionContext, UserRole } from '../types/domain';
 import {
   IconAttendance,
@@ -69,6 +69,7 @@ export function AppShell({
 
   const currentNavId = activeRoute === 'member-detail' ? 'members' : activeRoute;
   const todayLabel = formatIndiaDate(getTodayIstIso());
+  const isDemo = session.mode === 'demo';
 
   useEffect(() => {
     const drawer = drawerDialogRef.current;
@@ -178,13 +179,15 @@ export function AppShell({
           </div>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.375rem' }}>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => onSwitchDemoRole(otherRole)}
-          >
-            Switch to {otherRole === 'owner' ? 'Owner' : 'Receptionist'}
-          </button>
+          {isDemo ? (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => onSwitchDemoRole(otherRole)}
+            >
+              Switch to {otherRole === 'owner' ? 'Owner' : 'Receptionist'}
+            </button>
+          ) : null}
           <button type="button" className="btn btn-ghost btn-sm" onClick={onSignOut}>
             Sign out
           </button>
@@ -199,20 +202,21 @@ export function AppShell({
         Skip to main content
       </a>
 
-      <div className="demo-banner no-print" role="status">
-        <span>
-          <span className="demo-banner-strong">DEMO DATA MODE:</span> Local browser prototype for{' '}
-          <strong>{session.gym.name}</strong>. No Supabase backend connected; do not store real
-          member or payment records here.
-        </span>
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm"
-          onClick={() => setConfirmResetOpen(true)}
-        >
-          Reset Demo Data
-        </button>
-      </div>
+      {isDemo ? (
+        <div className="demo-banner no-print" role="status">
+          <span>
+            <span className="demo-banner-strong">DEMO DATA MODE:</span> Local browser prototype for{' '}
+            <strong>{session.gym.name}</strong>. Do not store real member or payment records here.
+          </span>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => setConfirmResetOpen(true)}
+          >
+            Reset Demo Data
+          </button>
+        </div>
+      ) : null}
 
       <header className="mobile-topbar no-print">
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
@@ -273,7 +277,9 @@ export function AppShell({
               </div>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <span className="badge badge-info">Demo Workspace</span>
+              <span className={`badge ${isDemo ? 'badge-info' : 'badge-success'}`}>
+                {isDemo ? 'Demo Workspace' : 'Supabase Live'}
+              </span>
               <span className="badge badge-neutral">
                 {session.user.role === 'owner' ? 'Owner / Admin' : 'Receptionist'}
               </span>
@@ -286,7 +292,6 @@ export function AppShell({
         </div>
       </div>
 
-      {/* Mobile Navigation Drawer (<dialog> modal) */}
       <dialog
         ref={drawerDialogRef}
         id="mobile-nav-drawer"

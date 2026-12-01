@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { addDaysToIsoDate, formatIndiaDate, getTodayIstIso } from '../lib/date';
 import { formatInrFromPaise } from '../lib/money';
-import { gymService, ServiceError } from '../services/demoService';
+import { gymService, ServiceError } from '../services/serviceManager';
 import type { ReportsSnapshot } from '../services/gymService';
 
 interface ReportsViewProps {

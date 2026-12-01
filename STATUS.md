@@ -1,18 +1,13 @@
 # Gym OS — Status & Next Tasks
 
-## Completed (Session 1 — Shell, Dashboard & Demo MVP Workflows)
-- Starter React + Vite + TypeScript setup (`package.json`, `tsconfig.json`, `vite.config.ts`)
+## Completed
+- React + Vite + TypeScript responsive app shell, login, onboarding, dashboard, and all core reception workflows
 - Exact integer-paise INR helpers (`src/lib/money.ts`), IST calendar date/expiry helpers (`src/lib/date.ts`), and Indian mobile validation (`src/lib/phone.ts`)
-- Replaceable service interface (`src/services/gymService.ts`) and clearly labelled local demo implementation (`src/services/demoService.ts`)
-- Responsive app shell (`src/components/AppShell.tsx`) with desktop sidebar, native `<dialog>` mobile swipe drawer, demo banner, and role switcher (`owner` / `receptionist`)
-- Login screen (`src/components/LoginView.tsx`) with demo credentials and one-click demo sign-in
-- Operational Dashboard (`src/components/DashboardView.tsx`) with live KPIs, quick reception check-in, expiring/expired list, and separate outstanding dues list
-- Core MVP views: Members list & profile (`MembersView`, `MemberDetailView`), Membership plans & renewals (`PlansView`, `AssignMembershipDialog`), Manual payments, auditable reversals & printable receipt (`PaymentsView`, `RecordPaymentDialog`, `ReceiptDialog`), Daily attendance (`AttendanceView`), Operational reports (`ReportsView`), and Gym settings/staff (`SettingsView`)
+- Multi-tenant PostgreSQL schema, triggers, onboarding RPC (`create_gym_workspace`), and strict Row Level Security policies in `supabase/migrations/001_initial_schema.sql`
+- Supabase client (`src/services/supabaseClient.ts`), `SupabaseGymService` (`src/services/supabaseService.ts`), shared projections (`src/services/projections.ts`), and mode switcher (`src/services/serviceManager.ts`)
+- Cross-tenant RLS verification harness (`tests/rls_isolation_test.mjs`)
 
-## Remaining / Demo-Only
-- Authentication, gym tenant records, and data persistence are **demo-only** (`localStorage`)
-- Supabase PostgreSQL schema, Auth, RLS tenant policies, and cross-tenant isolation tests (Gym A vs Gym B) are not implemented yet
-- Service-layer integration tests covering `DemoGymService` reversal/role/duplicate-check-in constraints can be expanded once `.ts` import path setup for Node test runner is finalized
-
-## Next Concrete Task
-1. Create Supabase SQL schema + Row Level Security (RLS) policies for `gyms`, `user_profiles`, `members`, `membership_plans`, `member_memberships`, `payments`, and `attendance`, plus `supabaseService.ts` implementing `GymDataService` and automated cross-tenant isolation verification.
+## Pending User / Database Steps
+1. Execute `supabase/migrations/001_initial_schema.sql` in the Supabase SQL Editor (`https://vpsqkqvkdofllkjdyzxv.supabase.co`).
+2. Run `node --env-file=.env.local tests/rls_isolation_test.mjs` (requires confirmed test users or disabled email confirmation in Auth settings for automated sign-up) to verify Gym A vs Gym B isolation against live Postgres before onboarding real gyms.
+3. Add staff invitation flow (Edge Function / server invite) for adding receptionists to an existing gym without exposing service-role keys.

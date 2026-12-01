@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { formatIndiaDate, formatIndiaTime } from '../lib/date';
 import { formatInrFromPaise } from '../lib/money';
 import { formatIndiaPhone } from '../lib/phone';
-import { gymService, ServiceError } from '../services/demoService';
+import { gymService, ServiceError } from '../services/serviceManager';
 import type { DashboardSummary, MemberSummary } from '../types/domain';
 import { PaymentStatusPill, ValidityStatusBadge } from './Badges';
 

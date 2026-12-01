@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { formatIndiaDate, formatIndiaTime, getTodayIstIso } from '../lib/date';
 import { formatIndiaPhone } from '../lib/phone';
-import { gymService, ServiceError } from '../services/demoService';
+import { gymService, ServiceError } from '../services/serviceManager';
 import type { AttendanceView, MemberSummary } from '../types/domain';
 import { ValidityStatusBadge } from './Badges';
 

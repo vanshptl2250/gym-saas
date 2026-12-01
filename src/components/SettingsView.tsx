@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { formatIndiaPhone } from '../lib/phone';
-import { gymService, ServiceError } from '../services/demoService';
+import { gymService, ServiceError } from '../services/serviceManager';
 import type { DuplicateCheckinRule, GymTenant, UserProfile, UserRole } from '../types/domain';
 
 interface SettingsViewProps {

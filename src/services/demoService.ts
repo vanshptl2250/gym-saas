@@ -1,11 +1,10 @@
 import {
   calculateMembershipEndDate,
-  diffIsoDatesInDays,
   getTodayIstIso,
   isValidIsoDate,
   toIstDateFromTimestamp,
 } from '../lib/date';
-import { assertIntegerPaise, sumPaise } from '../lib/money';
+import { assertIntegerPaise } from '../lib/money';
 import { normalizeIndiaPhone } from '../lib/phone';
 import type {
   Attendance,
@@ -17,15 +16,12 @@ import type {
   MemberMembership,
   MemberSummary,
   MembershipPlan,
-  MembershipWithFinancials,
   Payment,
   PaymentMethod,
-  PaymentStatusBadge,
   PaymentView,
   SessionContext,
   UserProfile,
   UserRole,
-  ValidityBadge,
 } from '../types/domain';
 import { createInitialDemoState, type DemoDatabaseState } from './demoData';
 import type {
@@ -37,64 +33,24 @@ import type {
   RecordPaymentInput,
   ReportsSnapshot,
 } from './gymService';
+import {
+  buildAttendanceView,
+  buildDashboardSummaryFromData,
+  buildMembershipsWithFinancials,
+  buildMemberSummary,
+  buildPaymentView,
+  buildReportsSnapshotFromData,
+  ServiceError,
+} from './projections';
+
+export { ServiceError };
 
 const STORAGE_STATE_KEY = 'gym_os_demo_state_v1';
 const STORAGE_SESSION_KEY = 'gym_os_demo_session_v1';
 
-export class ServiceError extends Error {
-  public readonly code: 'UNAUTHORIZED' | 'FORBIDDEN' | 'VALIDATION' | 'NOT_FOUND' | 'CONFLICT';
-
-  constructor(code: ServiceError['code'], message: string) {
-    super(message);
-    this.name = 'ServiceError';
-    this.code = code;
-  }
-}
-
-export function computeValidityBadge(
-  membership: Pick<MemberMembership, 'start_date' | 'end_date' | 'status'> | null,
-  todayIst: string,
-): { validity: ValidityBadge; daysRemaining: number | null } {
-  if (!membership || membership.status === 'cancelled') {
-    return { validity: 'none', daysRemaining: null };
-  }
-  if (membership.start_date > todayIst) {
-    return {
-      validity: 'upcoming',
-      daysRemaining: diffIsoDatesInDays(todayIst, membership.end_date) + 1,
-    };
-  }
-  const daysLeft = diffIsoDatesInDays(todayIst, membership.end_date);
-  if (daysLeft < 0) {
-    return { validity: 'expired', daysRemaining: daysLeft };
-  }
-  if (daysLeft <= 7) {
-    return { validity: 'expiring_soon', daysRemaining: daysLeft };
-  }
-  return { validity: 'active', daysRemaining: daysLeft };
-}
-
-export function computePaymentStatusBadge(
-  planPricePaise: number,
-  netPaidPaise: number,
-): { paymentStatus: PaymentStatusBadge; duePaise: number } {
-  const safePrice = assertIntegerPaise(planPricePaise, 'planPricePaise');
-  const safePaid = assertIntegerPaise(netPaidPaise, 'netPaidPaise');
-  const duePaise = Math.max(0, safePrice - safePaid);
-  if (duePaise === 0) {
-    return { paymentStatus: 'paid', duePaise: 0 };
-  }
-  if (safePaid > 0) {
-    return { paymentStatus: 'partial', duePaise };
-  }
-  return { paymentStatus: 'unpaid', duePaise };
-}
-
 function readStorage<T>(key: string): T | null {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) {
-      return null;
-    }
+    if (typeof window === 'undefined' || !window.localStorage) return null;
     const raw = window.localStorage.getItem(key);
     return raw ? (JSON.parse(raw) as T) : null;
   } catch {
@@ -108,7 +64,7 @@ function writeStorage(key: string, value: unknown): void {
       window.localStorage.setItem(key, JSON.stringify(value));
     }
   } catch {
-    // Storage quota or privacy mode: keep running in memory.
+    // Ignore storage errors in private browsing.
   }
 }
 
@@ -127,13 +83,16 @@ function cloneState(state: DemoDatabaseState): DemoDatabaseState {
 }
 
 export class DemoGymService implements GymDataService {
+  public readonly mode = 'demo' as const;
   private state: DemoDatabaseState;
   private activeUserId: string | null;
 
   constructor(options?: { seedState?: DemoDatabaseState; useStorage?: boolean }) {
     const useStorage = options?.useStorage ?? true;
     const savedState = useStorage ? readStorage<DemoDatabaseState>(STORAGE_STATE_KEY) : null;
-    this.state = options?.seedState ? cloneState(options.seedState) : savedState ?? createInitialDemoState();
+    this.state = options?.seedState
+      ? cloneState(options.seedState)
+      : savedState ?? createInitialDemoState();
     this.activeUserId = useStorage ? readStorage<string>(STORAGE_SESSION_KEY) : null;
   }
 
@@ -171,115 +130,23 @@ export class DemoGymService implements GymDataService {
     }
   }
 
-  private staffName(userId: string): string {
-    return this.state.staff.find((s) => s.auth_user_id === userId)?.full_name ?? 'Staff';
-  }
-
-  private memberMembershipsWithFinancials(memberId: string, todayIst: string): MembershipWithFinancials[] {
+  private scopedRecords() {
     const { gym } = this.requireAuth();
-    const list = this.state.memberships
-      .filter((m) => m.gym_id === gym.id && m.member_id === memberId)
-      .sort((a, b) => b.start_date.localeCompare(a.start_date) || b.created_at.localeCompare(a.created_at));
-
-    return list.map((ms) => {
-      const paidPaise = sumPaise(
-        this.state.payments
-          .filter((p) => p.gym_id === gym.id && p.membership_id === ms.id)
-          .map((p) => p.amount_paise),
-      );
-      const { validity } = computeValidityBadge(ms, todayIst);
-      const { paymentStatus, duePaise } = computePaymentStatusBadge(ms.plan_price_paise, paidPaise);
-      return {
-        ...ms,
-        effective_validity: validity,
-        paid_paise: paidPaise,
-        due_paise: duePaise,
-        payment_status: paymentStatus,
-      };
-    });
-  }
-
-  private buildMemberSummary(member: Member, todayIst: string): MemberSummary {
-    const { gym } = this.requireAuth();
-    const memberships = this.memberMembershipsWithFinancials(member.id, todayIst);
-    const activeOrCurrent =
-      memberships.find((m) => m.effective_validity === 'active' || m.effective_validity === 'expiring_soon') ??
-      memberships.find((m) => m.effective_validity === 'upcoming') ??
-      memberships[0] ??
-      null;
-
-    const { validity, daysRemaining } = computeValidityBadge(activeOrCurrent, todayIst);
-
-    // Total outstanding dues across ALL non-cancelled memberships for this member,
-    // minus any unallocated member payments.
-    const totalMembershipDues = sumPaise(
-      memberships.filter((m) => m.status !== 'cancelled').map((m) => m.due_paise),
-    );
-    const unallocatedCredits = sumPaise(
-      this.state.payments
-        .filter((p) => p.gym_id === gym.id && p.member_id === member.id && !p.membership_id)
-        .map((p) => p.amount_paise),
-    );
-    const outstandingDuesPaise = Math.max(0, totalMembershipDues - unallocatedCredits);
-
-    let paymentStatus: PaymentStatusBadge = 'no_plan';
-    if (memberships.length > 0) {
-      if (outstandingDuesPaise === 0) {
-        paymentStatus = 'paid';
-      } else {
-        const totalPaid = sumPaise(memberships.map((m) => m.paid_paise)) + unallocatedCredits;
-        paymentStatus = totalPaid > 0 ? 'partial' : 'unpaid';
-      }
-    }
-
-    const memberAttendance = this.state.attendance
-      .filter((a) => a.gym_id === gym.id && a.member_id === member.id)
-      .sort((a, b) => b.checked_in_at.localeCompare(a.checked_in_at));
-
     return {
-      ...member,
-      latest_membership: activeOrCurrent,
-      validity,
-      days_remaining: daysRemaining,
-      payment_status: paymentStatus,
-      outstanding_dues_paise: outstandingDuesPaise,
-      last_checkin_at: memberAttendance[0]?.checked_in_at ?? null,
-    };
-  }
-
-  private buildPaymentView(payment: Payment): PaymentView {
-    const member = this.state.members.find((m) => m.id === payment.member_id);
-    const ms = payment.membership_id
-      ? this.state.memberships.find((item) => item.id === payment.membership_id)
-      : undefined;
-    const isReversed = this.state.payments.some(
-      (p) => p.entry_type === 'reversal' && p.reverses_payment_id === payment.id,
-    );
-
-    return {
-      ...payment,
-      member_name: member?.full_name ?? 'Unknown Member',
-      member_code: member?.member_code ?? '—',
-      member_phone: member?.phone ?? '',
-      plan_name: ms?.plan_name_snapshot,
-      is_reversed: isReversed,
-      recorded_by_name: this.staffName(payment.recorded_by),
+      gym,
+      members: this.state.members.filter((m) => m.gym_id === gym.id),
+      memberships: this.state.memberships.filter((m) => m.gym_id === gym.id),
+      payments: this.state.payments.filter((p) => p.gym_id === gym.id),
+      attendance: this.state.attendance.filter((a) => a.gym_id === gym.id),
+      staff: this.state.staff.filter((s) => s.gym_id === gym.id),
     };
   }
 
   async getSession(): Promise<SessionContext | null> {
-    if (!this.activeUserId) {
-      return null;
-    }
+    if (!this.activeUserId) return null;
     const user = this.state.staff.find((s) => s.auth_user_id === this.activeUserId && s.active);
-    if (!user) {
-      return null;
-    }
-    return {
-      mode: 'demo',
-      user: { ...user },
-      gym: { ...this.state.gym },
-    };
+    if (!user) return null;
+    return { mode: 'demo', user: { ...user }, gym: { ...this.state.gym } };
   }
 
   async signInWithCredentials(email: string, password: string): Promise<SessionContext> {
@@ -298,11 +165,7 @@ export class DemoGymService implements GymDataService {
     }
     this.activeUserId = matched.auth_user_id;
     writeStorage(STORAGE_SESSION_KEY, this.activeUserId);
-    return {
-      mode: 'demo',
-      user: { ...matched },
-      gym: { ...this.state.gym },
-    };
+    return { mode: 'demo', user: { ...matched }, gym: { ...this.state.gym } };
   }
 
   async signInDemoRole(role: UserRole): Promise<SessionContext> {
@@ -312,11 +175,7 @@ export class DemoGymService implements GymDataService {
     }
     this.activeUserId = matched.auth_user_id;
     writeStorage(STORAGE_SESSION_KEY, this.activeUserId);
-    return {
-      mode: 'demo',
-      user: { ...matched },
-      gym: { ...this.state.gym },
-    };
+    return { mode: 'demo', user: { ...matched }, gym: { ...this.state.gym } };
   }
 
   async signOut(): Promise<void> {
@@ -325,7 +184,8 @@ export class DemoGymService implements GymDataService {
   }
 
   async resetDemoData(): Promise<void> {
-    const currentRole = this.state.staff.find((s) => s.auth_user_id === this.activeUserId)?.role ?? null;
+    const currentRole =
+      this.state.staff.find((s) => s.auth_user_id === this.activeUserId)?.role ?? null;
     this.state = createInitialDemoState();
     this.persist();
     if (currentRole) {
@@ -338,84 +198,44 @@ export class DemoGymService implements GymDataService {
   }
 
   async getDashboardSummary(): Promise<DashboardSummary> {
-    const { gym } = this.requireAuth();
-    const todayIst = getTodayIstIso();
-    const monthPrefix = todayIst.slice(0, 7);
-
-    const summaries = this.state.members
-      .filter((m) => m.gym_id === gym.id)
-      .map((m) => this.buildMemberSummary(m, todayIst));
-
-    const activeMemberships = summaries.filter(
-      (m) => m.validity === 'active' || m.validity === 'expiring_soon',
-    ).length;
-    const expiringMembers = summaries
-      .filter((m) => m.validity === 'expiring_soon' || m.validity === 'expired')
-      .sort((a, b) => (a.days_remaining ?? 999) - (b.days_remaining ?? 999));
-
-    const expiringWithin7Days = summaries.filter((m) => m.validity === 'expiring_soon').length;
-    const expiredMemberships = summaries.filter((m) => m.validity === 'expired').length;
-
-    const duesMembers = summaries
-      .filter((m) => m.outstanding_dues_paise > 0)
-      .sort((a, b) => b.outstanding_dues_paise - a.outstanding_dues_paise);
-
-    const outstandingDuesPaise = sumPaise(duesMembers.map((m) => m.outstanding_dues_paise));
-
-    const todayPayments = this.state.payments.filter(
-      (p) => p.gym_id === gym.id && p.payment_date === todayIst,
+    const { members, memberships, payments, attendance, staff } = this.scopedRecords();
+    return buildDashboardSummaryFromData(
+      members,
+      memberships,
+      payments,
+      attendance,
+      staff,
+      getTodayIstIso(),
     );
-    const monthPayments = this.state.payments.filter(
-      (p) => p.gym_id === gym.id && p.payment_date.startsWith(monthPrefix),
-    );
-
-    const recentCheckins = await this.listAttendance(todayIst);
-
-    return {
-      today_ist: todayIst,
-      total_members: summaries.length,
-      active_memberships: activeMemberships,
-      expiring_within_7_days: expiringWithin7Days,
-      expired_memberships: expiredMemberships,
-      outstanding_dues_paise: outstandingDuesPaise,
-      members_with_dues_count: duesMembers.length,
-      today_checkins_count: recentCheckins.length,
-      today_collections_paise: sumPaise(todayPayments.map((p) => p.amount_paise)),
-      month_collections_paise: sumPaise(monthPayments.map((p) => p.amount_paise)),
-      expiring_members: expiringMembers,
-      dues_members: duesMembers,
-      recent_checkins: recentCheckins.slice(0, 8),
-    };
   }
 
-  async listMembers(filters?: { search?: string; validity?: string; duesOnly?: boolean }): Promise<MemberSummary[]> {
-    const { gym } = this.requireAuth();
+  async listMembers(filters?: {
+    search?: string;
+    validity?: string;
+    duesOnly?: boolean;
+  }): Promise<MemberSummary[]> {
+    const { members, memberships, payments, attendance } = this.scopedRecords();
     const todayIst = getTodayIstIso();
     const query = (filters?.search ?? '').trim().toLowerCase();
     const validityFilter = filters?.validity ?? 'all';
     const duesOnly = filters?.duesOnly ?? false;
 
-    return this.state.members
-      .filter((m) => m.gym_id === gym.id)
-      .map((m) => this.buildMemberSummary(m, todayIst))
+    return members
+      .map((m) => buildMemberSummary(m, memberships, payments, attendance, todayIst))
       .filter((m) => {
         if (query) {
           const hay = `${m.full_name} ${m.member_code} ${m.phone} ${m.email ?? ''}`.toLowerCase();
           if (!hay.includes(query)) return false;
         }
-        if (validityFilter !== 'all' && m.validity !== validityFilter) {
-          return false;
-        }
-        if (duesOnly && m.outstanding_dues_paise <= 0) {
-          return false;
-        }
+        if (validityFilter !== 'all' && m.validity !== validityFilter) return false;
+        if (duesOnly && m.outstanding_dues_paise <= 0) return false;
         return true;
       })
       .sort((a, b) => b.created_at.localeCompare(a.created_at));
   }
 
   async getMemberDetail(memberId: string): Promise<MemberDetailResult> {
-    const { gym } = this.requireAuth();
+    const { members, memberships, payments, attendance, staff } = this.scopedRecords();
     const member = this.state.members.find((m) => m.id === memberId);
     if (!member) {
       throw new ServiceError('NOT_FOUND', 'Member record not found.');
@@ -423,27 +243,29 @@ export class DemoGymService implements GymDataService {
     this.assertTenantMatch(member.gym_id);
 
     const todayIst = getTodayIstIso();
-    const summary = this.buildMemberSummary(member, todayIst);
-    const memberships = this.memberMembershipsWithFinancials(member.id, todayIst);
-    const payments = this.state.payments
-      .filter((p) => p.gym_id === gym.id && p.member_id === member.id)
+    const summary = buildMemberSummary(member, memberships, payments, attendance, todayIst);
+    const memberMemberships = buildMembershipsWithFinancials(
+      member.id,
+      memberships,
+      payments,
+      todayIst,
+    );
+    const memberPayments = payments
+      .filter((p) => p.member_id === member.id)
       .sort((a, b) => b.created_at.localeCompare(a.created_at))
-      .map((p) => this.buildPaymentView(p));
+      .map((p) => buildPaymentView(p, members, memberships, payments, staff));
 
-    const attendance = this.state.attendance
-      .filter((a) => a.gym_id === gym.id && a.member_id === member.id)
+    const memberAttendance = attendance
+      .filter((a) => a.member_id === member.id)
       .sort((a, b) => b.checked_in_at.localeCompare(a.checked_in_at))
-      .map((a) => ({
-        ...a,
-        member_name: member.full_name,
-        member_code: member.member_code,
-        member_phone: member.phone,
-        validity_at_view: summary.validity,
-        days_remaining_at_view: summary.days_remaining,
-        recorded_by_name: this.staffName(a.recorded_by),
-      }));
+      .map((a) => buildAttendanceView(a, [summary], staff));
 
-    return { member: summary, memberships, payments, attendance };
+    return {
+      member: summary,
+      memberships: memberMemberships,
+      payments: memberPayments,
+      attendance: memberAttendance,
+    };
   }
 
   async createMember(input: MemberInput): Promise<Member> {
@@ -637,7 +459,6 @@ export class DemoGymService implements GymDataService {
       created_at: new Date().toISOString(),
     };
 
-    // Preserve prior membership records untouched — append new period.
     this.state.memberships.push(created);
 
     if (input.initial_payment && input.initial_payment.amount_paise > 0) {
@@ -669,18 +490,18 @@ export class DemoGymService implements GymDataService {
     return { ...created };
   }
 
-  async listPayments(filters?: { method?: PaymentMethod | 'all'; search?: string }): Promise<PaymentView[]> {
-    const { gym } = this.requireAuth();
+  async listPayments(filters?: {
+    method?: PaymentMethod | 'all';
+    search?: string;
+  }): Promise<PaymentView[]> {
+    const { members, memberships, payments, staff } = this.scopedRecords();
     const methodFilter = filters?.method ?? 'all';
     const query = (filters?.search ?? '').trim().toLowerCase();
 
-    return this.state.payments
-      .filter((p) => p.gym_id === gym.id)
-      .map((p) => this.buildPaymentView(p))
+    return payments
+      .map((p) => buildPaymentView(p, members, memberships, payments, staff))
       .filter((p) => {
-        if (methodFilter !== 'all' && p.method !== methodFilter) {
-          return false;
-        }
+        if (methodFilter !== 'all' && p.method !== methodFilter) return false;
         if (query) {
           const hay = `${p.receipt_number} ${p.member_name} ${p.member_code} ${p.reference} ${p.notes}`.toLowerCase();
           if (!hay.includes(query)) return false;
@@ -706,7 +527,7 @@ export class DemoGymService implements GymDataService {
       throw new ServiceError('VALIDATION', 'Enter a valid payment date.');
     }
 
-    let linkedMembershipId: string | undefined = input.membership_id || undefined;
+    const linkedMembershipId = input.membership_id || undefined;
     if (linkedMembershipId) {
       const ms = this.state.memberships.find((m) => m.id === linkedMembershipId);
       if (!ms || ms.member_id !== member.id) {
@@ -735,7 +556,8 @@ export class DemoGymService implements GymDataService {
 
     this.state.payments.unshift(payment);
     this.persist();
-    return this.buildPaymentView(payment);
+    const { members, memberships, payments, staff } = this.scopedRecords();
+    return buildPaymentView(payment, members, memberships, payments, staff);
   }
 
   async reversePayment(paymentId: string, reason: string): Promise<PaymentView> {
@@ -758,7 +580,10 @@ export class DemoGymService implements GymDataService {
 
     const cleanReason = reason.trim();
     if (cleanReason.length < 4) {
-      throw new ServiceError('VALIDATION', 'Provide an audit reason (at least 4 characters) for reversing a payment.');
+      throw new ServiceError(
+        'VALIDATION',
+        'Provide an audit reason (at least 4 characters) for reversing a payment.',
+      );
     }
 
     const reversal: Payment = {
@@ -781,30 +606,22 @@ export class DemoGymService implements GymDataService {
 
     this.state.payments.unshift(reversal);
     this.persist();
-    return this.buildPaymentView(reversal);
+    const { members, memberships, payments, staff } = this.scopedRecords();
+    return buildPaymentView(reversal, members, memberships, payments, staff);
   }
 
   async listAttendance(dateIso?: string): Promise<AttendanceView[]> {
-    const { gym } = this.requireAuth();
+    const { members, memberships, payments, attendance, staff } = this.scopedRecords();
     const todayIst = getTodayIstIso();
     const targetDate = dateIso ?? todayIst;
+    const summaries = members.map((m) =>
+      buildMemberSummary(m, memberships, payments, attendance, todayIst),
+    );
 
-    return this.state.attendance
-      .filter((a) => a.gym_id === gym.id && (!dateIso || a.checkin_date_ist === targetDate))
+    return attendance
+      .filter((a) => !dateIso || a.checkin_date_ist === targetDate)
       .sort((a, b) => b.checked_in_at.localeCompare(a.checked_in_at))
-      .map((a) => {
-        const member = this.state.members.find((m) => m.id === a.member_id);
-        const summary = member ? this.buildMemberSummary(member, todayIst) : null;
-        return {
-          ...a,
-          member_name: member?.full_name ?? 'Unknown Member',
-          member_code: member?.member_code ?? '—',
-          member_phone: member?.phone ?? '',
-          validity_at_view: summary?.validity ?? 'none',
-          days_remaining_at_view: summary?.days_remaining ?? null,
-          recorded_by_name: this.staffName(a.recorded_by),
-        };
-      });
+      .map((a) => buildAttendanceView(a, summaries, staff));
   }
 
   async checkInMember(memberId: string, note = ''): Promise<AttendanceView> {
@@ -847,77 +664,35 @@ export class DemoGymService implements GymDataService {
     this.state.attendance.unshift(record);
     this.persist();
 
-    const summary = this.buildMemberSummary(member, todayIst);
-    return {
-      ...record,
-      member_name: member.full_name,
-      member_code: member.member_code,
-      member_phone: member.phone,
-      validity_at_view: summary.validity,
-      days_remaining_at_view: summary.days_remaining,
-      recorded_by_name: this.staffName(user.auth_user_id),
-    };
+    const { memberships, payments, attendance, staff } = this.scopedRecords();
+    const summary = buildMemberSummary(member, memberships, payments, attendance, todayIst);
+    return buildAttendanceView(record, [summary], staff);
   }
 
   async getReports(fromDate: string, toDate: string): Promise<ReportsSnapshot> {
-    const { gym } = this.requireAuth();
+    const { members, memberships, payments, attendance } = this.scopedRecords();
     if (!isValidIsoDate(fromDate) || !isValidIsoDate(toDate)) {
       throw new ServiceError('VALIDATION', 'Select valid From and To dates.');
     }
     if (fromDate > toDate) {
       throw new ServiceError('VALIDATION', 'From date cannot be later than To date.');
     }
-
-    const inRangePayments = this.state.payments.filter(
-      (p) => p.gym_id === gym.id && p.payment_date >= fromDate && p.payment_date <= toDate,
+    return buildReportsSnapshotFromData(
+      fromDate,
+      toDate,
+      members,
+      memberships,
+      payments,
+      attendance,
+      getTodayIstIso(),
     );
-
-    const totalCollectedPaise = sumPaise(
-      inRangePayments.filter((p) => p.entry_type === 'payment').map((p) => p.amount_paise),
-    );
-    const totalReversedPaise = sumPaise(
-      inRangePayments.filter((p) => p.entry_type === 'reversal').map((p) => Math.abs(p.amount_paise)),
-    );
-    const netCollectionsPaise = sumPaise(inRangePayments.map((p) => p.amount_paise));
-
-    const methods: PaymentMethod[] = ['upi', 'cash', 'card', 'bank_transfer'];
-    const byMethod = methods.map((method) => {
-      const items = inRangePayments.filter((p) => p.method === method);
-      return {
-        method,
-        count: items.length,
-        net_paise: sumPaise(items.map((p) => p.amount_paise)),
-      };
-    });
-
-    const todayIst = getTodayIstIso();
-    const summaries = this.state.members
-      .filter((m) => m.gym_id === gym.id)
-      .map((m) => this.buildMemberSummary(m, todayIst));
-
-    const attendanceInRange = this.state.attendance.filter(
-      (a) => a.gym_id === gym.id && a.checkin_date_ist >= fromDate && a.checkin_date_ist <= toDate,
-    ).length;
-
-    return {
-      from_date: fromDate,
-      to_date: toDate,
-      total_collected_paise: totalCollectedPaise,
-      total_reversed_paise: totalReversedPaise,
-      net_collections_paise: netCollectionsPaise,
-      by_method: byMethod,
-      expiring_soon_count: summaries.filter((m) => m.validity === 'expiring_soon').length,
-      expired_count: summaries.filter((m) => m.validity === 'expired').length,
-      outstanding_dues_paise: sumPaise(summaries.map((m) => m.outstanding_dues_paise)),
-      attendance_in_range: attendanceInRange,
-    };
   }
 
   async getGymSettings(): Promise<{ gym: GymTenant; staff: UserProfile[] }> {
-    const { gym } = this.requireAuth();
+    const { gym, staff } = this.scopedRecords();
     return {
       gym: { ...gym },
-      staff: this.state.staff.filter((s) => s.gym_id === gym.id).map((s) => ({ ...s })),
+      staff: staff.map((s) => ({ ...s })),
     };
   }
 
@@ -948,5 +723,3 @@ export class DemoGymService implements GymDataService {
     return { ...this.state.gym };
   }
 }
-
-export const gymService: GymDataService = new DemoGymService();

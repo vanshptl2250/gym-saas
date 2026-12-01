@@ -1,7 +1,7 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { getTodayIstIso, isValidIsoDate } from '../lib/date';
 import { normalizeIndiaPhone } from '../lib/phone';
-import { gymService, ServiceError } from '../services/demoService';
+import { gymService, ServiceError } from '../services/serviceManager';
 import type { Member } from '../types/domain';
 import { ModalDialog } from './ModalDialog';
 

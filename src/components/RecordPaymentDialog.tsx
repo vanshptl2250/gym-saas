@@ -2,7 +2,7 @@ import { useEffect, useId, useState, type FormEvent } from 'react';
 import { formatIndiaDate, getTodayIstIso, isValidIsoDate } from '../lib/date';
 import { formatInrFromPaise, paiseToInputString, parseInrToPaise } from '../lib/money';
 import { formatIndiaPhone } from '../lib/phone';
-import { gymService, ServiceError } from '../services/demoService';
+import { gymService, ServiceError } from '../services/serviceManager';
 import type {
   MemberSummary,
   MembershipWithFinancials,

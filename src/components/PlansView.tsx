@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { formatInrFromPaise, parseInrToPaise } from '../lib/money';
-import { gymService, ServiceError } from '../services/demoService';
+import { gymService, ServiceError } from '../services/serviceManager';
 import type { MembershipPlan, UserRole } from '../types/domain';
 import { ModalDialog } from './ModalDialog';
 

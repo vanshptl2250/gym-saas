@@ -13,7 +13,9 @@ import { ReceiptDialog } from './components/ReceiptDialog';
 import { RecordPaymentDialog } from './components/RecordPaymentDialog';
 import { ReportsView } from './components/ReportsView';
 import { SettingsView } from './components/SettingsView';
-import { gymService } from './services/demoService';
+import { WorkspaceSetupView } from './components/WorkspaceSetupView';
+import type { WorkspaceSetupPrompt } from './services/gymService';
+import { gymService } from './services/serviceManager';
 import type { Member, MemberSummary, PaymentView, SessionContext, UserRole } from './types/domain';
 
 const ROUTE_TITLES: Record<AppRoute, string> = {
@@ -29,6 +31,7 @@ const ROUTE_TITLES: Record<AppRoute, string> = {
 
 export function App() {
   const [session, setSession] = useState<SessionContext | null>(null);
+  const [workspacePrompt, setWorkspacePrompt] = useState<WorkspaceSetupPrompt | null>(null);
   const [booting, setBooting] = useState(true);
   const [route, setRoute] = useState<AppRoute>('dashboard');
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
@@ -45,19 +48,33 @@ export function App() {
   const [receiptPayment, setReceiptPayment] = useState<PaymentView | null>(null);
 
   useEffect(() => {
-    gymService
-      .getSession()
-      .then((sess) => {
-        setSession(sess);
-      })
-      .finally(() => {
+    async function bootstrap() {
+      try {
+        const sess = await gymService.getSession();
+        if (sess) {
+          setSession(sess);
+          return;
+        }
+        const pending = await gymService.getPendingWorkspaceSetup?.();
+        if (pending) {
+          setWorkspacePrompt(pending);
+        }
+      } catch {
+        setSession(null);
+      } finally {
         setBooting(false);
-      });
+      }
+    }
+    bootstrap();
   }, []);
 
   useEffect(() => {
+    if (workspacePrompt) {
+      document.title = 'Set Up Gym Workspace | Gym OS';
+      return;
+    }
     document.title = session ? ROUTE_TITLES[route] : 'Sign in | Gym OS';
-  }, [session, route]);
+  }, [session, workspacePrompt, route]);
 
   function bumpRefresh() {
     setRefreshKey((k) => k + 1);
@@ -87,9 +104,11 @@ export function App() {
   }
 
   async function handleSwitchRole(role: UserRole) {
-    const next = await gymService.signInDemoRole(role);
-    setSession(next);
-    bumpRefresh();
+    const next = await gymService.signInDemoRole?.(role);
+    if (next) {
+      setSession(next);
+      bumpRefresh();
+    }
   }
 
   async function handleResetDemo() {
@@ -102,6 +121,7 @@ export function App() {
   async function handleSignOut() {
     await gymService.signOut();
     setSession(null);
+    setWorkspacePrompt(null);
     setRoute('dashboard');
     setSelectedMemberId(null);
   }
@@ -116,13 +136,32 @@ export function App() {
     );
   }
 
+  if (workspacePrompt && !session) {
+    return (
+      <WorkspaceSetupView
+        prompt={workspacePrompt}
+        onCompleted={(nextSession) => {
+          setWorkspacePrompt(null);
+          setSession(nextSession);
+          setRoute('dashboard');
+          bumpRefresh();
+        }}
+        onSignOut={handleSignOut}
+      />
+    );
+  }
+
   if (!session) {
     return (
       <LoginView
         onSignedIn={(nextSession) => {
+          setWorkspacePrompt(null);
           setSession(nextSession);
           setRoute('dashboard');
           bumpRefresh();
+        }}
+        onNeedsWorkspaceSetup={(prompt) => {
+          setWorkspacePrompt(prompt);
         }}
       />
     );

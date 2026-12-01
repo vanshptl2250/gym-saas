@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { formatIndiaDate } from '../lib/date';
 import { formatInrFromPaise } from '../lib/money';
-import { gymService, ServiceError } from '../services/demoService';
+import { gymService, ServiceError } from '../services/serviceManager';
 import type { PaymentMethod, PaymentView, UserRole } from '../types/domain';
 import { ModalDialog } from './ModalDialog';
 

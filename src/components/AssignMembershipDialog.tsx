@@ -7,7 +7,7 @@ import {
   suggestRenewalStartDate,
 } from '../lib/date';
 import { formatInrFromPaise, paiseToInputString, parseInrToPaise } from '../lib/money';
-import { gymService, ServiceError } from '../services/demoService';
+import { gymService, ServiceError } from '../services/serviceManager';
 import type { MemberSummary, MembershipPlan, PaymentMethod } from '../types/domain';
 import { ModalDialog } from './ModalDialog';
 

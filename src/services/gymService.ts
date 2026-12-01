@@ -75,10 +75,36 @@ export interface ReportsSnapshot {
   attendance_in_range: number;
 }
 
+export interface SignUpResult {
+  needsEmailConfirmation: boolean;
+  needsWorkspaceSetup: boolean;
+  session: SessionContext | null;
+}
+
+export interface WorkspaceSetupPrompt {
+  email: string;
+  suggestedName: string;
+}
+
+export interface SchemaHealth {
+  ready: boolean;
+  reason?: string;
+}
+
 export interface GymDataService {
+  readonly mode: 'demo' | 'supabase';
+  getSchemaStatus?(): Promise<SchemaHealth>;
   getSession(): Promise<SessionContext | null>;
+  getPendingWorkspaceSetup?(): Promise<WorkspaceSetupPrompt | null>;
   signInWithCredentials(email: string, password: string): Promise<SessionContext>;
-  signInDemoRole(role: UserRole): Promise<SessionContext>;
+  signUpOwner?(input: { full_name: string; email: string; password: string }): Promise<SignUpResult>;
+  createGymWorkspace?(input: {
+    gym_name: string;
+    city: string;
+    phone: string;
+    owner_name: string;
+  }): Promise<SessionContext>;
+  signInDemoRole?(role: UserRole): Promise<SessionContext>;
   signOut(): Promise<void>;
   resetDemoData?(): Promise<void>;
 
