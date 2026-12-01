@@ -1,0 +1,155 @@
+export type UserRole = 'owner' | 'receptionist';
+
+export type DuplicateCheckinRule = 'block_same_day' | 'allow_with_note';
+
+export interface GymTenant {
+  id: string;
+  name: string;
+  city: string;
+  phone: string;
+  timezone: 'Asia/Kolkata';
+  currency: 'INR';
+  duplicate_checkin_rule: DuplicateCheckinRule;
+  created_at: string;
+}
+
+export interface UserProfile {
+  auth_user_id: string;
+  gym_id: string;
+  full_name: string;
+  email: string;
+  role: UserRole;
+  active: boolean;
+}
+
+export type MemberAccountStatus = 'active' | 'inactive';
+
+export interface Member {
+  id: string;
+  gym_id: string;
+  member_code: string;
+  full_name: string;
+  phone: string;
+  email?: string;
+  date_of_birth?: string;
+  joined_at: string;
+  notes: string;
+  status: MemberAccountStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MembershipPlan {
+  id: string;
+  gym_id: string;
+  name: string;
+  duration_days: number;
+  price_paise: number;
+  description: string;
+  active: boolean;
+}
+
+export type MembershipRecordStatus = 'active' | 'expired' | 'upcoming' | 'cancelled';
+
+export interface MemberMembership {
+  id: string;
+  gym_id: string;
+  member_id: string;
+  plan_id: string;
+  plan_name_snapshot: string;
+  plan_price_paise: number;
+  start_date: string;
+  end_date: string;
+  status: MembershipRecordStatus;
+  created_at: string;
+}
+
+export type PaymentMethod = 'cash' | 'upi' | 'card' | 'bank_transfer';
+export type PaymentEntryType = 'payment' | 'reversal';
+
+export interface Payment {
+  id: string;
+  gym_id: string;
+  member_id: string;
+  membership_id?: string;
+  receipt_number: string;
+  entry_type: PaymentEntryType;
+  reverses_payment_id?: string;
+  amount_paise: number;
+  payment_date: string;
+  method: PaymentMethod;
+  reference: string;
+  notes: string;
+  is_gateway_verified: false;
+  recorded_by: string;
+  created_at: string;
+}
+
+export interface Attendance {
+  id: string;
+  gym_id: string;
+  member_id: string;
+  checked_in_at: string;
+  checkin_date_ist: string;
+  recorded_by: string;
+  note: string;
+}
+
+export type ValidityBadge = 'active' | 'expiring_soon' | 'upcoming' | 'expired' | 'none';
+export type PaymentStatusBadge = 'paid' | 'partial' | 'unpaid' | 'no_plan';
+
+export interface MemberSummary extends Member {
+  latest_membership: MemberMembership | null;
+  validity: ValidityBadge;
+  days_remaining: number | null;
+  payment_status: PaymentStatusBadge;
+  outstanding_dues_paise: number;
+  last_checkin_at: string | null;
+}
+
+export interface MembershipWithFinancials extends MemberMembership {
+  effective_validity: ValidityBadge;
+  paid_paise: number;
+  due_paise: number;
+  payment_status: PaymentStatusBadge;
+}
+
+export interface PaymentView extends Payment {
+  member_name: string;
+  member_code: string;
+  member_phone: string;
+  plan_name?: string;
+  is_reversed: boolean;
+  recorded_by_name: string;
+}
+
+export interface AttendanceView extends Attendance {
+  member_name: string;
+  member_code: string;
+  member_phone: string;
+  validity_at_view: ValidityBadge;
+  days_remaining_at_view: number | null;
+  recorded_by_name: string;
+}
+
+export interface DashboardSummary {
+  today_ist: string;
+  total_members: number;
+  active_memberships: number;
+  expiring_within_7_days: number;
+  expired_memberships: number;
+  outstanding_dues_paise: number;
+  members_with_dues_count: number;
+  today_checkins_count: number;
+  today_collections_paise: number;
+  month_collections_paise: number;
+  expiring_members: MemberSummary[];
+  dues_members: MemberSummary[];
+  recent_checkins: AttendanceView[];
+}
+
+export interface SessionContext {
+  mode: 'demo' | 'supabase';
+  user: UserProfile;
+  gym: GymTenant;
+}

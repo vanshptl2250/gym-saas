@@ -1,0 +1,114 @@
+import type {
+  AttendanceView,
+  DashboardSummary,
+  DuplicateCheckinRule,
+  GymTenant,
+  Member,
+  MemberMembership,
+  MemberSummary,
+  MembershipPlan,
+  MembershipWithFinancials,
+  PaymentMethod,
+  PaymentView,
+  SessionContext,
+  UserProfile,
+  UserRole,
+} from '../types/domain';
+
+export interface MemberInput {
+  full_name: string;
+  phone: string;
+  email?: string;
+  date_of_birth?: string;
+  joined_at: string;
+  notes: string;
+  status: 'active' | 'inactive';
+}
+
+export interface PlanInput {
+  name: string;
+  duration_days: number;
+  price_paise: number;
+  description: string;
+}
+
+export interface AssignMembershipInput {
+  member_id: string;
+  plan_id: string;
+  start_date: string;
+  initial_payment?: {
+    amount_paise: number;
+    method: PaymentMethod;
+    payment_date: string;
+    reference: string;
+    notes: string;
+  };
+}
+
+export interface RecordPaymentInput {
+  member_id: string;
+  membership_id?: string;
+  amount_paise: number;
+  payment_date: string;
+  method: PaymentMethod;
+  reference: string;
+  notes: string;
+}
+
+export interface MemberDetailResult {
+  member: MemberSummary;
+  memberships: MembershipWithFinancials[];
+  payments: PaymentView[];
+  attendance: AttendanceView[];
+}
+
+export interface ReportsSnapshot {
+  from_date: string;
+  to_date: string;
+  total_collected_paise: number;
+  total_reversed_paise: number;
+  net_collections_paise: number;
+  by_method: Array<{ method: PaymentMethod; count: number; net_paise: number }>;
+  expiring_soon_count: number;
+  expired_count: number;
+  outstanding_dues_paise: number;
+  attendance_in_range: number;
+}
+
+export interface GymDataService {
+  getSession(): Promise<SessionContext | null>;
+  signInWithCredentials(email: string, password: string): Promise<SessionContext>;
+  signInDemoRole(role: UserRole): Promise<SessionContext>;
+  signOut(): Promise<void>;
+  resetDemoData?(): Promise<void>;
+
+  getDashboardSummary(): Promise<DashboardSummary>;
+
+  listMembers(filters?: { search?: string; validity?: string; duesOnly?: boolean }): Promise<MemberSummary[]>;
+  getMemberDetail(memberId: string): Promise<MemberDetailResult>;
+  createMember(input: MemberInput): Promise<Member>;
+  updateMember(memberId: string, input: MemberInput): Promise<Member>;
+
+  listPlans(): Promise<MembershipPlan[]>;
+  createPlan(input: PlanInput): Promise<MembershipPlan>;
+  togglePlanActive(planId: string): Promise<MembershipPlan>;
+
+  assignOrRenewMembership(input: AssignMembershipInput): Promise<MemberMembership>;
+
+  listPayments(filters?: { method?: PaymentMethod | 'all'; search?: string }): Promise<PaymentView[]>;
+  recordPayment(input: RecordPaymentInput): Promise<PaymentView>;
+  reversePayment(paymentId: string, reason: string): Promise<PaymentView>;
+
+  listAttendance(dateIso?: string): Promise<AttendanceView[]>;
+  checkInMember(memberId: string, note?: string): Promise<AttendanceView>;
+
+  getReports(fromDate: string, toDate: string): Promise<ReportsSnapshot>;
+
+  getGymSettings(): Promise<{ gym: GymTenant; staff: UserProfile[] }>;
+  updateGymSettings(patch: {
+    name: string;
+    city: string;
+    phone: string;
+    duplicate_checkin_rule: DuplicateCheckinRule;
+  }): Promise<GymTenant>;
+}

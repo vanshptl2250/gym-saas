@@ -1,0 +1,329 @@
+import { useEffect, useId, useState, type FormEvent } from 'react';
+import {
+  calculateMembershipEndDate,
+  formatIndiaDate,
+  getTodayIstIso,
+  isValidIsoDate,
+  suggestRenewalStartDate,
+} from '../lib/date';
+import { formatInrFromPaise, paiseToInputString, parseInrToPaise } from '../lib/money';
+import { gymService, ServiceError } from '../services/demoService';
+import type { MemberSummary, MembershipPlan, PaymentMethod } from '../types/domain';
+import { ModalDialog } from './ModalDialog';
+
+interface AssignMembershipDialogProps {
+  open: boolean;
+  member: MemberSummary | null;
+  onClose: () => void;
+  onAssigned: () => void;
+}
+
+export function AssignMembershipDialog({
+  open,
+  member,
+  onClose,
+  onAssigned,
+}: AssignMembershipDialogProps) {
+  const [plans, setPlans] = useState<MembershipPlan[]>([]);
+  const [planId, setPlanId] = useState('');
+  const [startDate, setStartDate] = useState(getTodayIstIso());
+
+  const [collectNow, setCollectNow] = useState(true);
+  const [amountInput, setAmountInput] = useState('');
+  const [method, setMethod] = useState<PaymentMethod>('upi');
+  const [reference, setReference] = useState('');
+  const [notes, setNotes] = useState('');
+
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const amountErrorId = useId();
+
+  useEffect(() => {
+    if (!open || !member) return;
+    setError(null);
+    const todayIst = getTodayIstIso();
+    const suggestedStart = suggestRenewalStartDate(
+      member.latest_membership?.end_date ?? null,
+      todayIst,
+    );
+    setStartDate(suggestedStart);
+
+    gymService.listPlans().then((allPlans) => {
+      const activePlans = allPlans.filter((p) => p.active);
+      setPlans(activePlans);
+      if (activePlans.length > 0) {
+        const defaultPlan = activePlans[0];
+        setPlanId(defaultPlan.id);
+        setAmountInput(paiseToInputString(defaultPlan.price_paise));
+      }
+    });
+    setCollectNow(true);
+    setMethod('upi');
+    setReference('');
+    setNotes('');
+  }, [open, member]);
+
+  const selectedPlan = plans.find((p) => p.id === planId) ?? null;
+  const computedEndDate =
+    selectedPlan && isValidIsoDate(startDate)
+      ? calculateMembershipEndDate(startDate, selectedPlan.duration_days)
+      : null;
+
+  const parsedAmount = parseInrToPaise(amountInput);
+  const amountInvalid = collectNow && !parsedAmount.ok;
+
+  function handlePlanChange(nextPlanId: string) {
+    setPlanId(nextPlanId);
+    const nextPlan = plans.find((p) => p.id === nextPlanId);
+    if (nextPlan) {
+      setAmountInput(paiseToInputString(nextPlan.price_paise));
+    }
+  }
+
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!member || !selectedPlan) return;
+    setError(null);
+
+    if (!isValidIsoDate(startDate)) {
+      setError('Select a valid membership start date.');
+      return;
+    }
+
+    let initialPaymentPayload:
+      | {
+          amount_paise: number;
+          method: PaymentMethod;
+          payment_date: string;
+          reference: string;
+          notes: string;
+        }
+      | undefined;
+
+    if (collectNow) {
+      if (!parsedAmount.ok) {
+        setError(parsedAmount.error);
+        return;
+      }
+      if (parsedAmount.paise > 0) {
+        initialPaymentPayload = {
+          amount_paise: parsedAmount.paise,
+          method,
+          payment_date: getTodayIstIso(),
+          reference,
+          notes,
+        };
+      }
+    }
+
+    setSaving(true);
+    try {
+      await gymService.assignOrRenewMembership({
+        member_id: member.id,
+        plan_id: selectedPlan.id,
+        start_date: startDate,
+        initial_payment: initialPaymentPayload,
+      });
+      onAssigned();
+    } catch (err) {
+      setError(err instanceof ServiceError ? err.message : 'Unable to assign membership.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <ModalDialog
+      open={open}
+      title={member ? `Assign / Renew Plan — ${member.full_name}` : 'Assign Plan'}
+      onClose={onClose}
+      wide
+    >
+      {member ? (
+        <form className="form-stack" onSubmit={handleSubmit} noValidate>
+          {member.latest_membership ? (
+            <div className="alert alert-info">
+              <span>
+                Previous period ({member.latest_membership.plan_name_snapshot}:{' '}
+                {formatIndiaDate(member.latest_membership.start_date)} –{' '}
+                {formatIndiaDate(member.latest_membership.end_date)}) will be preserved in history.
+              </span>
+            </div>
+          ) : null}
+
+          {error ? (
+            <div className="alert alert-error" role="alert">
+              <span>{error}</span>
+            </div>
+          ) : null}
+
+          {plans.length === 0 ? (
+            <div className="empty-state">
+              <h3>No active membership plans</h3>
+              <p>Create or activate a plan under Membership Plans first.</p>
+            </div>
+          ) : (
+            <>
+              <div className="form-row">
+                <div className="field">
+                  <label htmlFor="am-plan" className="field-label">
+                    Membership plan <span aria-hidden="true">*</span>
+                  </label>
+                  <select
+                    id="am-plan"
+                    className="field-select"
+                    value={planId}
+                    onChange={(e) => handlePlanChange(e.target.value)}
+                  >
+                    {plans.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} — {p.duration_days} days ({formatInrFromPaise(p.price_paise)})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="field">
+                  <label htmlFor="am-start" className="field-label">
+                    Start date <span aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    id="am-start"
+                    type="date"
+                    className="field-input"
+                    required
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              {selectedPlan && computedEndDate ? (
+                <div className="card" style={{ background: 'var(--bg-subtle)' }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '0.75rem' }}>
+                    <div>
+                      <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
+                        Calculated period ({selectedPlan.duration_days} inclusive days)
+                      </div>
+                      <div style={{ fontWeight: 700 }} className="tabular-nums">
+                        {formatIndiaDate(startDate)} → {formatIndiaDate(computedEndDate)}
+                      </div>
+                    </div>
+                    <div style={{ textAlign: 'end' }}>
+                      <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
+                        Plan fee
+                      </div>
+                      <div style={{ fontWeight: 700 }} className="tabular-nums">
+                        {formatInrFromPaise(selectedPlan.price_paise, { showDecimals: 'always' })}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+
+              <fieldset className="radio-group" style={{ flexDirection: 'column', gap: '0.75rem' }}>
+                <legend>Manual Payment Entry (optional at assignment)</legend>
+                <label className="radio-option">
+                  <input
+                    type="checkbox"
+                    checked={collectNow}
+                    onChange={(e) => setCollectNow(e.target.checked)}
+                  />
+                  <span>
+                    Record manual INR payment now (uncheck to activate membership with ₹0 paid / full
+                    dues)
+                  </span>
+                </label>
+
+                {collectNow ? (
+                  <div className="form-stack">
+                    <div className="form-row">
+                      <div className="field">
+                        <label htmlFor="am-amount" className="field-label">
+                          Amount received (₹ INR)
+                        </label>
+                        <input
+                          id="am-amount"
+                          type="text"
+                          inputMode="decimal"
+                          className="field-input tabular-nums"
+                          value={amountInput}
+                          onChange={(e) => setAmountInput(e.target.value)}
+                          aria-invalid={amountInvalid ? 'true' : 'false'}
+                          aria-describedby={amountInvalid ? amountErrorId : undefined}
+                        />
+                        {amountInvalid && !parsedAmount.ok ? (
+                          <div id={amountErrorId} className="field-error">
+                            Error: {parsedAmount.error}
+                          </div>
+                        ) : null}
+                      </div>
+
+                      <div className="field">
+                        <label htmlFor="am-method" className="field-label">
+                          Payment mode
+                        </label>
+                        <select
+                          id="am-method"
+                          className="field-select"
+                          value={method}
+                          onChange={(e) => setMethod(e.target.value as PaymentMethod)}
+                        >
+                          <option value="upi">UPI</option>
+                          <option value="cash">Cash</option>
+                          <option value="card">Card (POS)</option>
+                          <option value="bank_transfer">Bank Transfer (NEFT / IMPS)</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="form-row">
+                      <div className="field">
+                        <label htmlFor="am-ref" className="field-label">
+                          Reference / UTR (optional)
+                        </label>
+                        <input
+                          id="am-ref"
+                          type="text"
+                          className="field-input"
+                          placeholder="e.g. UPI-123456"
+                          value={reference}
+                          onChange={(e) => setReference(e.target.value)}
+                        />
+                      </div>
+                      <div className="field">
+                        <label htmlFor="am-notes" className="field-label">
+                          Notes (optional)
+                        </label>
+                        <input
+                          id="am-notes"
+                          type="text"
+                          className="field-input"
+                          value={notes}
+                          onChange={(e) => setNotes(e.target.value)}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
+              </fieldset>
+            </>
+          )}
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.625rem' }}>
+            <button type="button" className="btn btn-secondary" onClick={onClose}>
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="btn btn-primary"
+              disabled={saving || plans.length === 0}
+            >
+              {saving ? 'Saving…' : 'Confirm Assignment'}
+            </button>
+          </div>
+        </form>
+      ) : null}
+    </ModalDialog>
+  );
+}

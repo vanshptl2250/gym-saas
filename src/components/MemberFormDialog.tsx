@@ -1,0 +1,301 @@
+import { useEffect, useId, useState, type FormEvent } from 'react';
+import { getTodayIstIso, isValidIsoDate } from '../lib/date';
+import { normalizeIndiaPhone } from '../lib/phone';
+import { gymService, ServiceError } from '../services/demoService';
+import type { Member } from '../types/domain';
+import { ModalDialog } from './ModalDialog';
+
+interface MemberFormDialogProps {
+  open: boolean;
+  editingMember?: Member | null;
+  onClose: () => void;
+  onSaved: (member: Member) => void;
+}
+
+export function MemberFormDialog({
+  open,
+  editingMember,
+  onClose,
+  onSaved,
+}: MemberFormDialogProps) {
+  const [fullName, setFullName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
+  const [dob, setDob] = useState('');
+  const [joinedAt, setJoinedAt] = useState(getTodayIstIso());
+  const [status, setStatus] = useState<'active' | 'inactive'>('active');
+  const [notes, setNotes] = useState('');
+
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const [saving, setSaving] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const nameErrorId = useId();
+  const phoneErrorId = useId();
+  const emailErrorId = useId();
+  const joinedErrorId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    if (editingMember) {
+      setFullName(editingMember.full_name);
+      setPhone(editingMember.phone);
+      setEmail(editingMember.email ?? '');
+      setDob(editingMember.date_of_birth ?? '');
+      setJoinedAt(editingMember.joined_at);
+      setStatus(editingMember.status);
+      setNotes(editingMember.notes);
+    } else {
+      setFullName('');
+      setPhone('');
+      setEmail('');
+      setDob('');
+      setJoinedAt(getTodayIstIso());
+      setStatus('active');
+      setNotes('');
+    }
+    setTouched({});
+    setSubmitError(null);
+  }, [open, editingMember]);
+
+  const nameError =
+    touched.fullName && fullName.trim().length < 2
+      ? 'Error: Enter full name (minimum 2 characters).'
+      : null;
+
+  const phoneCheck = normalizeIndiaPhone(phone);
+  const phoneError = touched.phone && !phoneCheck.ok ? `Error: ${phoneCheck.error}` : null;
+
+  const emailTrimmed = email.trim();
+  const emailError =
+    touched.email && emailTrimmed && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrimmed)
+      ? 'Error: Enter a valid email address or leave blank.'
+      : null;
+
+  const joinedError =
+    touched.joinedAt && !isValidIsoDate(joinedAt) ? 'Error: Choose a valid joining date.' : null;
+
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setTouched({ fullName: true, phone: true, email: true, joinedAt: true });
+    setSubmitError(null);
+
+    if (fullName.trim().length < 2) {
+      document.getElementById('mf-name')?.focus();
+      return;
+    }
+    if (!phoneCheck.ok) {
+      document.getElementById('mf-phone')?.focus();
+      return;
+    }
+    if (emailTrimmed && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrimmed)) {
+      document.getElementById('mf-email')?.focus();
+      return;
+    }
+    if (!isValidIsoDate(joinedAt)) {
+      document.getElementById('mf-joined')?.focus();
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const payload = {
+        full_name: fullName,
+        phone,
+        email: emailTrimmed || undefined,
+        date_of_birth: dob || undefined,
+        joined_at: joinedAt,
+        notes,
+        status,
+      };
+      const result = editingMember
+        ? await gymService.updateMember(editingMember.id, payload)
+        : await gymService.createMember(payload);
+      onSaved(result);
+    } catch (err) {
+      setSubmitError(err instanceof ServiceError ? err.message : 'Unable to save member.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <ModalDialog
+      open={open}
+      title={editingMember ? `Edit ${editingMember.full_name}` : 'Add New Member'}
+      onClose={onClose}
+      wide
+    >
+      <form className="form-stack" onSubmit={handleSubmit} noValidate>
+        {submitError ? (
+          <div className="alert alert-error" role="alert">
+            <span>{submitError}</span>
+          </div>
+        ) : null}
+
+        <div className="form-row">
+          <div className="field">
+            <label htmlFor="mf-name" className="field-label">
+              Full name <span aria-hidden="true">*</span>
+            </label>
+            <input
+              id="mf-name"
+              name="full_name"
+              type="text"
+              className="field-input"
+              required
+              autoFocus
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              onBlur={() => setTouched((t) => ({ ...t, fullName: true }))}
+              aria-invalid={nameError ? 'true' : 'false'}
+              aria-describedby={nameError ? nameErrorId : undefined}
+            />
+            {nameError ? (
+              <div id={nameErrorId} className="field-error">
+                {nameError}
+              </div>
+            ) : null}
+          </div>
+
+          <div className="field">
+            <label htmlFor="mf-phone" className="field-label">
+              Mobile number (India) <span aria-hidden="true">*</span>
+            </label>
+            <span id="mf-phone-hint" className="field-hint">
+              10-digit mobile number (e.g. 9880123456)
+            </span>
+            <input
+              id="mf-phone"
+              name="phone"
+              type="tel"
+              inputMode="tel"
+              className="field-input"
+              required
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              onBlur={() => setTouched((t) => ({ ...t, phone: true }))}
+              aria-invalid={phoneError ? 'true' : 'false'}
+              aria-describedby={phoneError ? `mf-phone-hint ${phoneErrorId}` : 'mf-phone-hint'}
+            />
+            {phoneError ? (
+              <div id={phoneErrorId} className="field-error">
+                {phoneError}
+              </div>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="form-row">
+          <div className="field">
+            <label htmlFor="mf-email" className="field-label">
+              Email (optional)
+            </label>
+            <input
+              id="mf-email"
+              name="email"
+              type="email"
+              className="field-input"
+              spellCheck={false}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              onBlur={() => setTouched((t) => ({ ...t, email: true }))}
+              aria-invalid={emailError ? 'true' : 'false'}
+              aria-describedby={emailError ? emailErrorId : undefined}
+            />
+            {emailError ? (
+              <div id={emailErrorId} className="field-error">
+                {emailError}
+              </div>
+            ) : null}
+          </div>
+
+          <div className="field">
+            <label htmlFor="mf-joined" className="field-label">
+              Joined date <span aria-hidden="true">*</span>
+            </label>
+            <input
+              id="mf-joined"
+              name="joined_at"
+              type="date"
+              className="field-input"
+              required
+              value={joinedAt}
+              onChange={(e) => setJoinedAt(e.target.value)}
+              onBlur={() => setTouched((t) => ({ ...t, joinedAt: true }))}
+              aria-invalid={joinedError ? 'true' : 'false'}
+              aria-describedby={joinedError ? joinedErrorId : undefined}
+            />
+            {joinedError ? (
+              <div id={joinedErrorId} className="field-error">
+                {joinedError}
+              </div>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="form-row">
+          <div className="field">
+            <label htmlFor="mf-dob" className="field-label">
+              Date of birth (optional)
+            </label>
+            <input
+              id="mf-dob"
+              name="date_of_birth"
+              type="date"
+              className="field-input"
+              value={dob}
+              onChange={(e) => setDob(e.target.value)}
+            />
+          </div>
+
+          <fieldset className="radio-group">
+            <legend>Account status</legend>
+            <label className="radio-option">
+              <input
+                type="radio"
+                name="member_status"
+                value="active"
+                checked={status === 'active'}
+                onChange={() => setStatus('active')}
+              />
+              <span>Active</span>
+            </label>
+            <label className="radio-option">
+              <input
+                type="radio"
+                name="member_status"
+                value="inactive"
+                checked={status === 'inactive'}
+                onChange={() => setStatus('inactive')}
+              />
+              <span>Inactive</span>
+            </label>
+          </fieldset>
+        </div>
+
+        <div className="field">
+          <label htmlFor="mf-notes" className="field-label">
+            Reception notes (optional)
+          </label>
+          <textarea
+            id="mf-notes"
+            name="notes"
+            className="field-textarea"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+          />
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.625rem' }}>
+          <button type="button" className="btn btn-secondary" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="btn btn-primary" disabled={saving}>
+            {saving ? 'Saving…' : editingMember ? 'Save Member Changes' : 'Create Member'}
+          </button>
+        </div>
+      </form>
+    </ModalDialog>
+  );
+}

@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  addDaysToIsoDate,
+  calculateMembershipEndDate,
+  suggestRenewalStartDate,
+} from '../src/lib/date.ts';
+import { addPaise, formatInrFromPaise, parseInrToPaise } from '../src/lib/money.ts';
+import { formatIndiaPhone, normalizeIndiaPhone } from '../src/lib/phone.ts';
+
+test('exact INR paise parsing avoids floating-point drift', () => {
+  const a = parseInrToPaise('19.99');
+  const b = parseInrToPaise('0.01');
+  assert.equal(a.ok, true);
+  assert.equal(b.ok, true);
+  if (a.ok && b.ok) {
+    assert.equal(a.paise, 1999);
+    assert.equal(b.paise, 1);
+    assert.equal(addPaise(a.paise, b.paise), 2000);
+    assert.equal(formatInrFromPaise(addPaise(a.paise, b.paise)), '₹20');
+  }
+
+  const formatted = parseInrToPaise('₹1,24,999.50');
+  assert.equal(formatted.ok, true);
+  if (formatted.ok) {
+    assert.equal(formatted.paise, 12499950);
+    assert.equal(formatInrFromPaise(formatted.paise, { showDecimals: 'always' }), '₹1,24,999.50');
+  }
+
+  assert.equal(parseInrToPaise('-100').ok, false);
+  assert.equal(parseInrToPaise('12.345').ok, false);
+});
+
+test('India mobile normalization and formatting', () => {
+  const valid = normalizeIndiaPhone('+91 98801-23456');
+  assert.equal(valid.ok, true);
+  if (valid.ok) {
+    assert.equal(valid.digits10, '9880123456');
+    assert.equal(formatIndiaPhone(valid.digits10), '+91 98801 23456');
+  }
+
+  assert.equal(normalizeIndiaPhone('09880123456').ok, true);
+  assert.equal(normalizeIndiaPhone('1234567890').ok, false);
+  assert.equal(normalizeIndiaPhone('98801').ok, false);
+});
+
+test('inclusive plan end date and renewal continuity', () => {
+  const end1 = calculateMembershipEndDate('2026-12-01', 30);
+  assert.equal(end1, '2026-12-30');
+
+  // Renewing while active continues seamlessly the day after existing end_date
+  const renewStart = suggestRenewalStartDate(end1, '2026-12-15');
+  assert.equal(renewStart, '2026-12-31');
+  const end2 = calculateMembershipEndDate(renewStart, 30);
+  assert.equal(end2, '2027-01-29');
+
+  // Two consecutive 30-day plans cover 60 continuous calendar days
+  assert.equal(addDaysToIsoDate('2026-12-01', 59), end2);
+
+  // Renewing an already-expired plan starts today
+  assert.equal(suggestRenewalStartDate('2026-11-20', '2026-12-01'), '2026-12-01');
+});

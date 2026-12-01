@@ -1,0 +1,15 @@
+# Dependencies & local artifacts
+node_modules/
+.corrupt-node-modules/
+dist/
+*.tsbuildinfo
+
+# Environment & secrets (never commit credentials)
+.env
+.env.*
+!.env.example
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
