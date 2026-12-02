@@ -216,16 +216,7 @@ export function MemberFormDialog({
                 the reception QR code to mark daily attendance.
               </span>
             </div>
-          ) : (
-            <div className="alert alert-info">
-              <span>
-                <strong>Inactive until plan assigned:</strong> Saving assigns the next sequential{' '}
-                <strong>Member Attendance ID</strong> (e.g. <span className="mono">1</span>,{' '}
-                <span className="mono">2</span>), displays it immediately, and prompts you to{' '}
-                <strong>Assign Plan Now</strong>.
-              </span>
-            </div>
-          )}
+          ) : null}
 
           {submitError ? (
             <div className="alert alert-error" role="alert">
@@ -334,22 +325,22 @@ export function MemberFormDialog({
             </div>
           </div>
 
-          <div className="form-row">
-            <div className="field">
-              <label htmlFor="mf-dob" className="field-label">
-                Date of birth (optional)
-              </label>
-              <input
-                id="mf-dob"
-                name="date_of_birth"
-                type="date"
-                className="field-input"
-                value={dob}
-                onChange={(e) => setDob(e.target.value)}
-              />
-            </div>
+          {editingMember ? (
+            <div className="form-row">
+              <div className="field">
+                <label htmlFor="mf-dob" className="field-label">
+                  Date of birth (optional)
+                </label>
+                <input
+                  id="mf-dob"
+                  name="date_of_birth"
+                  type="date"
+                  className="field-input"
+                  value={dob}
+                  onChange={(e) => setDob(e.target.value)}
+                />
+              </div>
 
-            {editingMember ? (
               <fieldset className="radio-group">
                 <legend>Account status</legend>
                 <label className="radio-option">
@@ -373,25 +364,22 @@ export function MemberFormDialog({
                   <span>Inactive</span>
                 </label>
               </fieldset>
-            ) : (
-              <div className="field">
-                <span className="field-label">Initial account status</span>
-                <div
-                  className="field-input"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    background: 'var(--bg-subtle)',
-                    color: 'var(--text-secondary)',
-                  }}
-                >
-                  <strong>Inactive</strong>
-                  <span style={{ fontSize: '0.78rem' }}>Activates on plan assignment</span>
-                </div>
-              </div>
-            )}
-          </div>
+            </div>
+          ) : (
+            <div className="field">
+              <label htmlFor="mf-dob" className="field-label">
+                Date of birth (optional)
+              </label>
+              <input
+                id="mf-dob"
+                name="date_of_birth"
+                type="date"
+                className="field-input"
+                value={dob}
+                onChange={(e) => setDob(e.target.value)}
+              />
+            </div>
+          )}
 
           <div className="field">
             <label htmlFor="mf-notes" className="field-label">

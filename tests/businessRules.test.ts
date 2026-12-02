@@ -6,6 +6,7 @@ import {
   getIstMonthKey,
   shiftMonthKey,
 } from '../src/lib/calendar.ts';
+import { buildReceptionQrCheckinUrl, isPreviewOrLocalOrigin } from '../src/lib/qrUrl.ts';
 import {
   addDaysToIsoDate,
   buildIstCheckinTimestamp,
@@ -159,4 +160,29 @@ test('dynamic monthly attendance calendar builds aligned weekday offsets and mon
   assert.equal(feb2026.filter(Boolean).length, 28);
   const feb2024 = buildCalendarMonthCells('2024-02', '2026-12-02');
   assert.equal(feb2024.filter(Boolean).length, 29);
+});
+
+test('reception QR links stay isolated per gym tenant and bypass Vercel preview/local auth', () => {
+  assert.equal(isPreviewOrLocalOrigin('127.0.0.1'), true);
+  assert.equal(isPreviewOrLocalOrigin('localhost'), true);
+  assert.equal(isPreviewOrLocalOrigin('gym-saas-git-main-vanshptl2250s-projects.vercel.app'), true);
+  assert.equal(isPreviewOrLocalOrigin('thegymsaas.vercel.app'), false);
+
+  const fromPreviewGymA = buildReceptionQrCheckinUrl(
+    'https://gym-saas-abc123-vanshptl2250s-projects.vercel.app/attendance',
+    'gym-uuid-a',
+  );
+  const fromPreviewGymB = buildReceptionQrCheckinUrl(
+    'https://gym-saas-abc123-vanshptl2250s-projects.vercel.app/attendance',
+    'gym-uuid-b',
+  );
+
+  assert.equal(fromPreviewGymA.redirectedFromPreviewOrLocal, true);
+  assert.equal(fromPreviewGymA.url, 'https://thegymsaas.vercel.app/?checkin=gym-uuid-a');
+  assert.equal(fromPreviewGymB.url, 'https://thegymsaas.vercel.app/?checkin=gym-uuid-b');
+  assert.notEqual(fromPreviewGymA.url, fromPreviewGymB.url);
+
+  const fromProd = buildReceptionQrCheckinUrl('https://thegymsaas.vercel.app/', 'gym-uuid-a');
+  assert.equal(fromProd.redirectedFromPreviewOrLocal, false);
+  assert.equal(fromProd.url, 'https://thegymsaas.vercel.app/?checkin=gym-uuid-a');
 });

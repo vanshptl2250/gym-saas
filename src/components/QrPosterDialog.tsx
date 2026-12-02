@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react';
+import { buildReceptionQrCheckinUrl } from '../lib/qrUrl';
 import type { GymTenant } from '../types/domain';
 import { CopyButton } from './CopyButton';
 import { ModalDialog } from './ModalDialog';
@@ -20,15 +21,16 @@ export function QrPosterDialog({
   const [qrError, setQrError] = useState<string | null>(null);
   const urlCodeId = useId();
 
-  const url = new URL(window.location.href);
-  url.search = '';
-  url.hash = '';
-  url.searchParams.set('checkin', gym.id);
-  const checkinUrl = url.toString();
+  const { url: checkinUrl, redirectedFromPreviewOrLocal } = buildReceptionQrCheckinUrl(
+    window.location.href,
+    gym.id,
+    import.meta.env.VITE_PUBLIC_APP_URL,
+  );
 
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
+    setQrDataUrl(null);
     setQrError(null);
 
     import('qrcode')
@@ -58,7 +60,7 @@ export function QrPosterDialog({
   return (
     <ModalDialog
       open={open}
-      title="Gym Reception Attendance QR Code"
+      title={`Reception QR Code — ${gym.name}`}
       onClose={onClose}
       footer={
         <>
@@ -94,14 +96,14 @@ export function QrPosterDialog({
             {gym.name}
           </h2>
           <p style={{ margin: '0.25rem 0 0.85rem', fontSize: '0.875rem', color: '#475569' }}>
-            {gym.city} • Daily Member Reception Attendance (IST)
+            {gym.city} • Dedicated Gym QR ({gym.id.slice(0, 8)}…)
           </p>
 
           <div className="qr-code-frame">
             {qrDataUrl ? (
               <img
                 src={qrDataUrl}
-                alt={`Reception attendance QR code for ${gym.name}`}
+                alt={`Dedicated reception attendance QR code for ${gym.name}`}
                 width={220}
                 height={220}
               />
@@ -136,7 +138,7 @@ export function QrPosterDialog({
 
         <div className="card no-print" style={{ background: 'var(--bg-subtle)', padding: '0.75rem 0.9rem' }}>
           <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBlockEnd: '0.35rem' }}>
-            Direct Reception Check-in Link
+            Dedicated Public Check-in Link for {gym.name}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
             <code
@@ -148,10 +150,15 @@ export function QrPosterDialog({
             </code>
             <CopyButton
               targetId={urlCodeId}
-              label="Copy reception check-in URL"
+              label={`Copy check-in URL for ${gym.name}`}
               compactLabel="Copy link"
             />
           </div>
+          {redirectedFromPreviewOrLocal ? (
+            <p style={{ margin: '0.4rem 0 0', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+              Targets your public production URL so members scanning on mobile go straight to Member ID check-in without Vercel or staff login.
+            </p>
+          ) : null}
         </div>
       </div>
     </ModalDialog>
