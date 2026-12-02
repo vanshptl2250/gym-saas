@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { formatIndiaPhone } from '../lib/phone';
 import { gymService, ServiceError } from '../services/serviceManager';
-import type { DuplicateCheckinRule, GymTenant, UserProfile, UserRole } from '../types/domain';
+import type { GymTenant, UserProfile, UserRole } from '../types/domain';
 
 interface SettingsViewProps {
   refreshKey: number;
@@ -21,7 +21,6 @@ export function SettingsView({
   const [name, setName] = useState('');
   const [city, setCity] = useState('');
   const [phone, setPhone] = useState('');
-  const [rule, setRule] = useState<DuplicateCheckinRule>('block_same_day');
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -39,7 +38,6 @@ export function SettingsView({
         setName(res.gym.name);
         setCity(res.gym.city);
         setPhone(res.gym.phone);
-        setRule(res.gym.duplicate_checkin_rule);
       })
       .catch((err) => {
         if (!cancelled) {
@@ -65,9 +63,9 @@ export function SettingsView({
         name,
         city,
         phone,
-        duplicate_checkin_rule: rule,
+        duplicate_checkin_rule: 'block_same_day',
       });
-      onNotify('success', 'Gym profile and check-in rules saved.');
+      onNotify('success', 'Gym profile updated.');
       onDataMutated();
     } catch (err) {
       setError(err instanceof ServiceError ? err.message : 'Could not update settings.');
@@ -90,7 +88,7 @@ export function SettingsView({
         <div>
           <h1 className="page-title">Settings &amp; Staff Access</h1>
           <p className="page-subtitle">
-            Single-branch MVP gym configuration, attendance policy, and staff directory.
+            Single-branch MVP gym profile configuration and staff directory.
           </p>
         </div>
       </div>
@@ -98,8 +96,7 @@ export function SettingsView({
       {!isOwner ? (
         <div className="alert alert-info" style={{ marginBlockEnd: '1rem' }}>
           <span>
-            Signed in as Receptionist. Only a Gym Owner / Admin can modify gym profile settings or
-            check-in policies.
+            Signed in as Receptionist. Only a Gym Owner / Admin can modify gym profile settings.
           </span>
         </div>
       ) : null}
@@ -107,7 +104,7 @@ export function SettingsView({
       <div className="two-col-grid">
         <section className="card" aria-labelledby="gym-settings-h">
           <h2 id="gym-settings-h" className="card-title" style={{ marginBlockEnd: '0.875rem' }}>
-            Gym Profile &amp; Rules
+            Gym Profile
           </h2>
 
           {error ? (
@@ -176,32 +173,6 @@ export function SettingsView({
               </div>
             </div>
 
-            <fieldset className="radio-group">
-              <legend>Duplicate same-day check-in rule</legend>
-              <label className="radio-option">
-                <input
-                  type="radio"
-                  name="dup_rule"
-                  value="block_same_day"
-                  disabled={!isOwner}
-                  checked={rule === 'block_same_day'}
-                  onChange={() => setRule('block_same_day')}
-                />
-                <span>Block duplicate same-day check-in (default)</span>
-              </label>
-              <label className="radio-option">
-                <input
-                  type="radio"
-                  name="dup_rule"
-                  value="allow_with_note"
-                  disabled={!isOwner}
-                  checked={rule === 'allow_with_note'}
-                  onChange={() => setRule('allow_with_note')}
-                />
-                <span>Allow multiple check-ins per day</span>
-              </label>
-            </fieldset>
-
             {isOwner ? (
               <div>
                 <button type="submit" className="btn btn-primary" disabled={saving}>
@@ -234,7 +205,9 @@ export function SettingsView({
                 {staff.map((s) => (
                   <tr key={s.auth_user_id}>
                     <th scope="row">{s.full_name}</th>
-                    <td data-label="Email">{s.email}</td>
+                    <td data-label="Email" style={{ overflowWrap: 'anywhere' }}>
+                      {s.email}
+                    </td>
                     <td data-label="Role">
                       <span className="badge badge-info">
                         {s.role === 'owner' ? 'Owner / Admin' : 'Receptionist'}

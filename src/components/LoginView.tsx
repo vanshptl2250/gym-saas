@@ -3,6 +3,7 @@ import type { SchemaHealth, WorkspaceSetupPrompt } from '../services/gymService'
 import { gymService, ServiceError } from '../services/serviceManager';
 import type { SessionContext } from '../types/domain';
 import { IconCheck, IconDumbbell, IconShield } from './Icons';
+import { ThemeToggle } from './ThemeToggle';
 
 interface LoginViewProps {
   onSignedIn: (session: SessionContext) => void;
@@ -172,7 +173,7 @@ export function LoginView({ onSignedIn, onNeedsWorkspaceSetup }: LoginViewProps)
                   <IconCheck />
                   <span>
                     <strong>Fast morning desk check-in:</strong> Search by name, code, or mobile
-                    digits with duplicate same-day protection.
+                    digits with once-per-day attendance protection &amp; previous-day logging.
                   </span>
                 </li>
                 <li>
@@ -191,16 +192,19 @@ export function LoginView({ onSignedIn, onNeedsWorkspaceSetup }: LoginViewProps)
           </aside>
 
           <section className="auth-card" aria-labelledby="auth-heading">
-            <div className="brand-mark" style={{ marginBlockEnd: '1rem' }}>
-              <span className="brand-badge" aria-hidden="true">
-                <IconDumbbell />
-              </span>
-              <div>
-                <div style={{ fontSize: '1.125rem' }}>Gym OS</div>
-                <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                  Run Your Gym Better
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', marginBlockEnd: '1rem' }}>
+              <div className="brand-mark">
+                <span className="brand-badge" aria-hidden="true">
+                  <IconDumbbell />
+                </span>
+                <div>
+                  <div style={{ fontSize: '1.125rem' }}>Gym OS</div>
+                  <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
+                    Run Your Gym Better
+                  </div>
                 </div>
               </div>
+              <ThemeToggle compact />
             </div>
 
             {!schemaHealth.ready ? (

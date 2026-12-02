@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { formatIndiaDate, formatIndiaTime, getIstGreeting } from '../lib/date';
+import { formatIndiaDate, formatIndiaTime, getIstGreeting, getTodayIstIso } from '../lib/date';
 import { formatInrFromPaise } from '../lib/money';
 import { formatIndiaPhone } from '../lib/phone';
 import { gymService, ServiceError } from '../services/serviceManager';
@@ -55,10 +55,13 @@ export function DashboardView({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const todayIst = getTodayIstIso();
   const [chartRange, setChartRange] = useState<'7d' | '14d'>('7d');
   const [deskTab, setDeskTab] = useState<'checkins' | 'expiring' | 'dues'>('checkins');
   const [checkinModalOpen, setCheckinModalOpen] = useState(false);
+  const [checkinDate, setCheckinDate] = useState(todayIst);
   const [checkinNote, setCheckinNote] = useState('');
+  const [checkinError, setCheckinError] = useState<string | null>(null);
   const [checkinBusy, setCheckinBusy] = useState(false);
 
   const allMembers = quickMembers.length > 0 ? quickMembers : fallbackMembers;
@@ -94,20 +97,29 @@ export function DashboardView({
     }
   }, [checkinModalOpen, allMembers.length]);
 
+  function openCheckinModal() {
+    setCheckinDate(getTodayIstIso());
+    setCheckinNote('');
+    setCheckinError(null);
+    setCheckinModalOpen(true);
+  }
+
   async function handleInstantCheckin(member: MemberSummary) {
     setCheckinBusy(true);
+    setCheckinError(null);
     try {
-      const record = await gymService.checkInMember(member.id, checkinNote);
+      const targetDate = checkinDate || getTodayIstIso();
+      const record = await gymService.checkInMember(member.id, checkinNote, targetDate);
       setCheckinNote('');
+      setCheckinError(null);
       setCheckinModalOpen(false);
       onNotify(
         'success',
-        `Checked in ${record.member_name} (${record.member_code}) at ${formatIndiaTime(record.checked_in_at)}.`,
+        `Marked ${record.member_name} (${record.member_code}) present on ${formatIndiaDate(record.checkin_date_ist)} at ${formatIndiaTime(record.checked_in_at)}.`,
       );
       onDataMutated();
     } catch (err) {
-      onNotify(
-        'error',
+      setCheckinError(
         err instanceof ServiceError ? err.message : 'Unable to mark attendance.',
       );
     } finally {
@@ -291,7 +303,7 @@ export function DashboardView({
             <button
               type="button"
               className="btn btn-quick-white"
-              onClick={() => setCheckinModalOpen(true)}
+              onClick={openCheckinModal}
             >
               <IconAttendance />
               <span>Mark Attendance</span>
@@ -404,7 +416,7 @@ export function DashboardView({
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"
-                  onClick={() => setCheckinModalOpen(true)}
+                  onClick={openCheckinModal}
                 >
                   Mark Check-in
                 </button>
@@ -577,7 +589,7 @@ export function DashboardView({
       {/* Instant Check-in Modal (triggered from Mark Attendance quick action) */}
       <ModalDialog
         open={checkinModalOpen}
-        title="Instant Reception Check-in"
+        title="Mark Member Attendance"
         onClose={() => setCheckinModalOpen(false)}
         footer={
           <button
@@ -591,9 +603,14 @@ export function DashboardView({
       >
         <div className="form-stack">
           <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-            Search any member by name, code, or mobile number and click to log today&apos;s IST
-            check-in immediately.
+            Search any member by name, code, or mobile number and select Today or a previous IST
+            date (once per day per member).
           </p>
+          {checkinError ? (
+            <div className="alert alert-error" role="alert">
+              <span>{checkinError}</span>
+            </div>
+          ) : null}
           <MemberQuickLookup
             members={allMembers}
             label="Member to check in"
@@ -602,22 +619,40 @@ export function DashboardView({
                 ? 'Loading member directory…'
                 : 'Search name, code, or phone…'
             }
-            actionLabel="Check in →"
+            actionLabel={checkinDate === todayIst ? 'Check in →' : `Mark ${formatIndiaDate(checkinDate)} →`}
             busy={checkinBusy}
             onSelectMember={handleInstantCheckin}
           />
-          <div className="field">
-            <label htmlFor="modal-checkin-note" className="field-label">
-              Desk note (optional)
-            </label>
-            <input
-              id="modal-checkin-note"
-              type="text"
-              className="field-input"
-              placeholder="e.g. Morning floor"
-              value={checkinNote}
-              onChange={(e) => setCheckinNote(e.target.value)}
-            />
+          <div className="form-row">
+            <div className="field">
+              <label htmlFor="modal-checkin-date" className="field-label">
+                Attendance date (IST)
+              </label>
+              <input
+                id="modal-checkin-date"
+                type="date"
+                className="field-input"
+                max={todayIst}
+                value={checkinDate}
+                onChange={(e) => {
+                  setCheckinDate(e.target.value);
+                  setCheckinError(null);
+                }}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="modal-checkin-note" className="field-label">
+                Desk note (optional)
+              </label>
+              <input
+                id="modal-checkin-note"
+                type="text"
+                className="field-input"
+                placeholder="e.g. Morning floor"
+                value={checkinNote}
+                onChange={(e) => setCheckinNote(e.target.value)}
+              />
+            </div>
           </div>
         </div>
       </ModalDialog>

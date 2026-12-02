@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { formatIndiaDate, formatIndiaTime, getTodayIstIso } from '../lib/date';
+import { addDaysToIsoDate, formatIndiaDate, formatIndiaTime, getTodayIstIso } from '../lib/date';
 import { gymService, ServiceError } from '../services/serviceManager';
 import type { AttendanceView, MemberSummary } from '../types/domain';
 import { ValidityStatusBadge } from './Badges';
@@ -20,7 +20,9 @@ export function AttendanceView({
   onDataMutated,
 }: AttendanceViewProps) {
   const todayIst = getTodayIstIso();
+  const yesterdayIst = addDaysToIsoDate(todayIst, -1);
   const [selectedDate, setSelectedDate] = useState(todayIst);
+  const [markDate, setMarkDate] = useState(todayIst);
   const [records, setRecords] = useState<AttendanceView[]>([]);
   const [members, setMembers] = useState<MemberSummary[]>([]);
   const [note, setNote] = useState('');
@@ -54,15 +56,31 @@ export function AttendanceView({
     };
   }, [refreshKey, selectedDate]);
 
+  function handleMarkDateChange(nextDate: string) {
+    setMarkDate(nextDate);
+    if (nextDate) {
+      setSelectedDate(nextDate);
+    }
+  }
+
+  function handleViewDateChange(nextDate: string) {
+    setSelectedDate(nextDate);
+    if (nextDate && nextDate <= todayIst) {
+      setMarkDate(nextDate);
+    }
+  }
+
   async function handleInstantCheckin(member: MemberSummary) {
     setCheckinBusy(true);
     try {
-      const rec = await gymService.checkInMember(member.id, note);
+      const targetDate = markDate || getTodayIstIso();
+      const rec = await gymService.checkInMember(member.id, note, targetDate);
       setNote('');
-      setSelectedDate(getTodayIstIso());
+      setSelectedDate(rec.checkin_date_ist);
+      setMarkDate(rec.checkin_date_ist);
       onNotify(
         'success',
-        `Checked in ${rec.member_name} (${rec.member_code}) at ${formatIndiaTime(rec.checked_in_at)}.`,
+        `Marked ${rec.member_name} (${rec.member_code}) present on ${formatIndiaDate(rec.checkin_date_ist)} at ${formatIndiaTime(rec.checked_in_at)}.`,
       );
       onDataMutated();
     } catch (err) {
@@ -78,15 +96,35 @@ export function AttendanceView({
         <div>
           <h1 className="page-title">Attendance Desk</h1>
           <p className="page-subtitle">
-            Search any member to log arrival at reception and review daily check-in history (IST).
+            Mark once-per-day member attendance for today or missed previous days, and review daily check-in history (IST).
           </p>
         </div>
       </div>
 
       <section className="card" style={{ marginBlockEnd: '1rem' }} aria-labelledby="att-form-h">
-        <h2 id="att-form-h" className="card-title" style={{ marginBlockEnd: '0.75rem' }}>
-          Mark Check-in (Today IST)
-        </h2>
+        <div className="card-header" style={{ marginBlockEnd: '0.75rem' }}>
+          <h2 id="att-form-h" className="card-title">
+            Mark Check-in (Today or Previous Days IST)
+          </h2>
+          <div className="pill-row" role="group" aria-label="Quick attendance date presets">
+            <button
+              type="button"
+              className="filter-pill filter-pill-sm"
+              aria-pressed={markDate === todayIst}
+              onClick={() => handleMarkDateChange(todayIst)}
+            >
+              Today
+            </button>
+            <button
+              type="button"
+              className="filter-pill filter-pill-sm"
+              aria-pressed={markDate === yesterdayIst}
+              onClick={() => handleMarkDateChange(yesterdayIst)}
+            >
+              Yesterday
+            </button>
+          </div>
+        </div>
 
         <div className="toolbar" style={{ marginBlockEnd: 0 }}>
           <MemberQuickLookup
@@ -97,12 +135,26 @@ export function AttendanceView({
                 ? 'No members registered yet…'
                 : 'Search name, code, or phone…'
             }
-            actionLabel="Check in →"
+            actionLabel={markDate === todayIst ? 'Check in →' : `Mark ${formatIndiaDate(markDate)} →`}
             busy={checkinBusy}
             onSelectMember={handleInstantCheckin}
           />
 
-          <div className="field" style={{ flex: '1 1 180px', maxInlineSize: '260px' }}>
+          <div className="field" style={{ flex: '0 1 180px', maxInlineSize: '200px' }}>
+            <label htmlFor="att-mark-date" className="field-label">
+              Check-in date (IST)
+            </label>
+            <input
+              id="att-mark-date"
+              type="date"
+              className="field-input"
+              max={todayIst}
+              value={markDate}
+              onChange={(e) => handleMarkDateChange(e.target.value)}
+            />
+          </div>
+
+          <div className="field" style={{ flex: '1 1 180px', maxInlineSize: '240px' }}>
             <label htmlFor="att-note" className="field-label">
               Note (optional)
             </label>
@@ -127,8 +179,9 @@ export function AttendanceView({
             id="att-date"
             type="date"
             className="field-input"
+            max={todayIst}
             value={selectedDate}
-            onChange={(e) => setSelectedDate(e.target.value)}
+            onChange={(e) => handleViewDateChange(e.target.value)}
           />
         </div>
         {selectedDate !== todayIst ? (
@@ -136,7 +189,7 @@ export function AttendanceView({
             type="button"
             className="btn btn-secondary btn-sm"
             style={{ alignSelf: 'flex-end' }}
-            onClick={() => setSelectedDate(todayIst)}
+            onClick={() => handleViewDateChange(todayIst)}
           >
             Jump to Today
           </button>

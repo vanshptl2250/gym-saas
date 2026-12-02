@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { formatIndiaDate, formatIndiaDateTime, formatIndiaTime } from '../lib/date';
+import { useEffect, useState, type FormEvent } from 'react';
+import { formatIndiaDate, formatIndiaDateTime, formatIndiaTime, getTodayIstIso } from '../lib/date';
 import { formatInrFromPaise } from '../lib/money';
 import { formatPaymentMethod } from '../lib/paymentMethod';
 import { formatIndiaPhone } from '../lib/phone';
@@ -39,10 +39,13 @@ export function MemberDetailView({
   onNotify,
   onDataMutated,
 }: MemberDetailViewProps) {
+  const todayIst = getTodayIstIso();
   const [detail, setDetail] = useState<MemberDetailResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [checkingIn, setCheckingIn] = useState(false);
+  const [attDate, setAttDate] = useState(todayIst);
+  const [attNote, setAttNote] = useState('');
   const [activeTab, setActiveTab] = useState<'memberships' | 'payments' | 'attendance'>('memberships');
 
   useEffect(() => {
@@ -67,14 +70,17 @@ export function MemberDetailView({
     };
   }, [memberId, refreshKey]);
 
-  async function handleCheckin() {
+  async function handleCheckin(targetDate?: string, noteText = '') {
     if (!detail) return;
     setCheckingIn(true);
     try {
-      const att = await gymService.checkInMember(detail.member.id);
+      const att = await gymService.checkInMember(detail.member.id, noteText, targetDate);
+      if (targetDate) {
+        setAttNote('');
+      }
       onNotify(
         'success',
-        `Checked in ${detail.member.full_name} at ${formatIndiaTime(att.checked_in_at)}.`,
+        `Marked ${detail.member.full_name} present on ${formatIndiaDate(att.checkin_date_ist)} at ${formatIndiaTime(att.checked_in_at)}.`,
       );
       onDataMutated();
     } catch (err) {
@@ -82,6 +88,11 @@ export function MemberDetailView({
     } finally {
       setCheckingIn(false);
     }
+  }
+
+  function handleBackdatedSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    void handleCheckin(attDate || todayIst, attNote);
   }
 
   if (loading) {
@@ -146,7 +157,7 @@ export function MemberDetailView({
               type="button"
               className="btn btn-secondary"
               disabled={checkingIn}
-              onClick={handleCheckin}
+              onClick={() => handleCheckin()}
             >
               {checkingIn ? 'Checking in…' : 'Mark Check-in'}
             </button>
@@ -404,6 +415,52 @@ export function MemberDetailView({
           aria-labelledby="tab-att"
           hidden={activeTab !== 'attendance'}
         >
+          <form
+            className="toolbar"
+            style={{
+              padding: '0.75rem',
+              borderRadius: 'var(--radius-sm)',
+              background: 'var(--bg-subtle)',
+              border: '1px solid var(--border-subtle)',
+            }}
+            onSubmit={handleBackdatedSubmit}
+          >
+            <div className="field" style={{ flex: '0 1 180px' }}>
+              <label htmlFor="member-att-date" className="field-label">
+                Date (Today or previous IST)
+              </label>
+              <input
+                id="member-att-date"
+                type="date"
+                className="field-input"
+                max={todayIst}
+                value={attDate}
+                onChange={(e) => setAttDate(e.target.value)}
+              />
+            </div>
+            <div className="field" style={{ flex: '1 1 180px' }}>
+              <label htmlFor="member-att-note" className="field-label">
+                Note (optional)
+              </label>
+              <input
+                id="member-att-note"
+                type="text"
+                className="field-input"
+                placeholder="e.g. Missed check-in log"
+                value={attNote}
+                onChange={(e) => setAttNote(e.target.value)}
+              />
+            </div>
+            <button
+              type="submit"
+              className="btn btn-primary btn-sm"
+              style={{ alignSelf: 'flex-end' }}
+              disabled={checkingIn || !attDate}
+            >
+              {checkingIn ? 'Saving…' : 'Mark Attendance'}
+            </button>
+          </form>
+
           {attendance.length === 0 ? (
             <div className="empty-state">
               <div className="empty-icon" aria-hidden="true">

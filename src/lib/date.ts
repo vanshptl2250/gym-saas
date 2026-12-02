@@ -174,3 +174,35 @@ export function getIstGreeting(now: Date = new Date()): string {
   }
   return 'Good Evening!';
 }
+
+/**
+ * Builds an ISO-8601 UTC timestamp whose IST (Asia/Kolkata) calendar date equals `dateIso`.
+ * Uses live current time for today, or 09:00 AM IST for backdated check-ins.
+ */
+export function buildIstCheckinTimestamp(
+  dateIso: string,
+  todayIst: string = getTodayIstIso(),
+  now: Date = new Date(),
+): string {
+  if (!isValidIsoDate(dateIso)) {
+    throw new Error(`Invalid check-in date: ${dateIso}`);
+  }
+  if (dateIso === todayIst) {
+    return now.toISOString();
+  }
+  return new Date(`${dateIso}T09:00:00+05:30`).toISOString();
+}
+
+export function validateAttendanceDate(
+  dateIso?: string,
+  todayIst: string = getTodayIstIso(),
+): { ok: true; dateIso: string } | { ok: false; error: string } {
+  const targetDate = dateIso?.trim() || todayIst;
+  if (!isValidIsoDate(targetDate)) {
+    return { ok: false, error: 'Select a valid attendance date.' };
+  }
+  if (targetDate > todayIst) {
+    return { ok: false, error: 'Attendance cannot be marked for a future date.' };
+  }
+  return { ok: true, dateIso: targetDate };
+}

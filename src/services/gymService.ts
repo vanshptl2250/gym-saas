@@ -126,7 +126,7 @@ export interface GymDataService {
   reversePayment(paymentId: string, reason: string): Promise<PaymentView>;
 
   listAttendance(dateIso?: string): Promise<AttendanceView[]>;
-  checkInMember(memberId: string, note?: string): Promise<AttendanceView>;
+  checkInMember(memberId: string, note?: string, dateIso?: string): Promise<AttendanceView>;
 
   getReports(fromDate: string, toDate: string): Promise<ReportsSnapshot>;
 
@@ -135,6 +135,6 @@ export interface GymDataService {
     name: string;
     city: string;
     phone: string;
-    duplicate_checkin_rule: DuplicateCheckinRule;
+    duplicate_checkin_rule?: DuplicateCheckinRule;
   }): Promise<GymTenant>;
 }

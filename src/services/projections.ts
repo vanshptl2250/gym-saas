@@ -142,7 +142,7 @@ export function buildMemberSummary(
 
   const memberAttendance = allAttendance
     .filter((a) => a.member_id === member.id)
-    .sort((a, b) => b.checked_in_at.localeCompare(a.checked_in_at));
+    .sort((a, b) => Date.parse(b.checked_in_at) - Date.parse(a.checked_in_at));
 
   return {
     ...member,
@@ -233,7 +233,7 @@ export function buildDashboardSummaryFromData(
 
   const todayCheckins = attendance
     .filter((a) => a.checkin_date_ist === todayIst)
-    .sort((a, b) => b.checked_in_at.localeCompare(a.checked_in_at))
+    .sort((a, b) => Date.parse(b.checked_in_at) - Date.parse(a.checked_in_at))
     .map((a) => buildAttendanceView(a, summaries, staff));
 
   const dailyCounts = new Map<string, number>();

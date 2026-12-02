@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { SUPPORT_CONTACT_CONFIG } from '../config/supportConfig';
 import { formatIndiaDate, getTodayIstIso } from '../lib/date';
 import { formatInrFromPaise } from '../lib/money';
+import { formatIndiaPhone } from '../lib/phone';
 import type { MemberSummary, SessionContext } from '../types/domain';
 import { ValidityStatusBadge } from './Badges';
 import {
@@ -19,6 +21,7 @@ import {
 } from './Icons';
 import { MemberQuickLookup } from './MemberQuickLookup';
 import { ModalDialog } from './ModalDialog';
+import { ThemeToggle } from './ThemeToggle';
 
 export type AppRoute =
   | 'dashboard'
@@ -216,7 +219,7 @@ export function AppShell({
               Need Help?
             </div>
             <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-              Desk Shortcuts &amp; Support
+              Contact, Formulas &amp; Guide
             </div>
             <button
               type="button"
@@ -230,7 +233,19 @@ export function AppShell({
               Get Help
             </button>
           </div>
-        ) : null}
+        ) : (
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => {
+              closeDrawer();
+              setHelpOpen(true);
+            }}
+          >
+            <IconHeadset width="16" height="16" />
+            <span>Need Help? Contact &amp; Guide</span>
+          </button>
+        )}
 
         <div className="sidebar-account-row">
           <span className="avatar-circle" aria-hidden="true">
@@ -284,6 +299,7 @@ export function AppShell({
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+          <ThemeToggle compact />
           <button
             type="button"
             className="icon-bell-btn"
@@ -338,6 +354,7 @@ export function AppShell({
             />
 
             <div className="header-right-cluster">
+              <ThemeToggle />
               <button
                 type="button"
                 className="icon-bell-btn bell-anchor"
@@ -530,10 +547,11 @@ export function AppShell({
         </div>
       </dialog>
 
-      {/* Help & Desk Shortcuts Dialog */}
+      {/* Help, Contact Support & Formula Details Dialog */}
       <ModalDialog
         open={helpOpen}
-        title="Gym OS Desk Guide & Shortcuts"
+        title="Need Help? Support Contacts & Formula Guide"
+        wide
         onClose={() => setHelpOpen(false)}
         footer={
           <button type="button" className="btn btn-primary" onClick={() => setHelpOpen(false)}>
@@ -543,18 +561,66 @@ export function AppShell({
       >
         <div className="form-stack">
           <div className="alert alert-info">
+            <span>{SUPPORT_CONTACT_CONFIG.bannerNote}</span>
+          </div>
+
+          <div>
+            <div className="help-section-label">
+              <span>Support Contact Details</span>
+              <span className="badge badge-neutral">
+                Branch: {formatIndiaPhone(session.gym.phone)} ({session.gym.city})
+              </span>
+            </div>
+            <div className="help-contact-grid">
+              {SUPPORT_CONTACT_CONFIG.channels.map((ch) => (
+                <div key={ch.id} className="help-contact-card">
+                  <span className="help-contact-kicker">{ch.label}</span>
+                  {ch.href ? (
+                    <a
+                      href={ch.href}
+                      className="help-contact-value"
+                      target={ch.href.startsWith('http') ? '_blank' : undefined}
+                      rel={ch.href.startsWith('http') ? 'noopener noreferrer' : undefined}
+                    >
+                      {ch.value}
+                    </a>
+                  ) : (
+                    <span className="help-contact-value" style={{ color: 'var(--text-primary)' }}>
+                      {ch.value}
+                    </span>
+                  )}
+                  <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                    {ch.note}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <div className="help-section-label">
+              <span>Gym OS Calculation &amp; Rule Formulas (Examples)</span>
+            </div>
+            <div className="help-formula-list">
+              {SUPPORT_CONTACT_CONFIG.formulas.map((item) => (
+                <div key={item.id} className="help-formula-card">
+                  <div style={{ fontWeight: 700, fontSize: '0.875rem', color: 'var(--text-primary)' }}>
+                    {item.title}
+                  </div>
+                  <div className="help-formula-expr">{item.formula}</div>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                    {item.example}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="alert alert-success">
             <span>
               <strong>Fast Member Search:</strong> Press <kbd>Ctrl</kbd>+<kbd>K</kbd> or{' '}
               <kbd>/</kbd> anywhere to jump straight to any member&apos;s profile, dues, or plans.
             </span>
-          </div>
-          <div>
-            <strong>How Validity &amp; Payments Work</strong>
-            <ul style={{ margin: '0.4rem 0 0', paddingInlineStart: '1.25rem', color: 'var(--text-secondary)' }}>
-              <li>Membership validity dates (IST) track calendar access independently of unpaid balance.</li>
-              <li>Payment ledger entries are immutable; Owners can post auditable reversals when needed.</li>
-              <li>Duplicate same-day attendance rules can be adjusted anytime under Settings.</li>
-            </ul>
           </div>
         </div>
       </ModalDialog>

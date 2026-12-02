@@ -2,8 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   addDaysToIsoDate,
+  buildIstCheckinTimestamp,
   calculateMembershipEndDate,
   suggestRenewalStartDate,
+  toIstDateFromTimestamp,
+  validateAttendanceDate,
 } from '../src/lib/date.ts';
 import { addPaise, formatInrFromPaise, parseInrToPaise } from '../src/lib/money.ts';
 import { formatIndiaPhone, normalizeIndiaPhone } from '../src/lib/phone.ts';
@@ -59,4 +62,34 @@ test('inclusive plan end date and renewal continuity', () => {
 
   // Renewing an already-expired plan starts today
   assert.equal(suggestRenewalStartDate('2026-11-20', '2026-12-01'), '2026-12-01');
+});
+
+test('previous-day attendance date validation and IST timestamp generation', () => {
+  const todayIst = '2026-12-02';
+  const yesterdayIst = addDaysToIsoDate(todayIst, -1);
+  const olderDayIst = addDaysToIsoDate(todayIst, -10);
+  const futureDayIst = addDaysToIsoDate(todayIst, 1);
+
+  assert.deepEqual(validateAttendanceDate(undefined, todayIst), {
+    ok: true,
+    dateIso: todayIst,
+  });
+  assert.deepEqual(validateAttendanceDate(yesterdayIst, todayIst), {
+    ok: true,
+    dateIso: yesterdayIst,
+  });
+  assert.deepEqual(validateAttendanceDate(olderDayIst, todayIst), {
+    ok: true,
+    dateIso: olderDayIst,
+  });
+
+  const invalidRes = validateAttendanceDate('2026-02-30', todayIst);
+  assert.equal(invalidRes.ok, false);
+
+  const futureRes = validateAttendanceDate(futureDayIst, todayIst);
+  assert.equal(futureRes.ok, false);
+
+  // Backdated UTC timestamp converts deterministically back to the chosen IST calendar date
+  const backdatedTs = buildIstCheckinTimestamp(yesterdayIst, todayIst);
+  assert.equal(toIstDateFromTimestamp(backdatedTs), yesterdayIst);
 });

@@ -74,7 +74,8 @@ export const gymService: GymDataService = {
   recordPayment: (input) => getActiveService().recordPayment(input),
   reversePayment: (paymentId, reason) => getActiveService().reversePayment(paymentId, reason),
   listAttendance: (dateIso) => getActiveService().listAttendance(dateIso),
-  checkInMember: (memberId, note) => getActiveService().checkInMember(memberId, note),
+  checkInMember: (memberId, note, dateIso) =>
+    getActiveService().checkInMember(memberId, note, dateIso),
   getReports: (fromDate, toDate) => getActiveService().getReports(fromDate, toDate),
   getGymSettings: () => getActiveService().getGymSettings(),
   updateGymSettings: (patch) => getActiveService().updateGymSettings(patch),

@@ -1,8 +1,10 @@
 import {
+  buildIstCheckinTimestamp,
   calculateMembershipEndDate,
+  formatIndiaDate,
   getTodayIstIso,
   isValidIsoDate,
-  toIstDateFromTimestamp,
+  validateAttendanceDate,
 } from '../lib/date';
 import { assertIntegerPaise } from '../lib/money';
 import { normalizeIndiaPhone } from '../lib/phone';
@@ -257,7 +259,7 @@ export class DemoGymService implements GymDataService {
 
     const memberAttendance = attendance
       .filter((a) => a.member_id === member.id)
-      .sort((a, b) => b.checked_in_at.localeCompare(a.checked_in_at))
+      .sort((a, b) => Date.parse(b.checked_in_at) - Date.parse(a.checked_in_at))
       .map((a) => buildAttendanceView(a, [summary], staff));
 
     return {
@@ -620,11 +622,11 @@ export class DemoGymService implements GymDataService {
 
     return attendance
       .filter((a) => !dateIso || a.checkin_date_ist === targetDate)
-      .sort((a, b) => b.checked_in_at.localeCompare(a.checked_in_at))
+      .sort((a, b) => Date.parse(b.checked_in_at) - Date.parse(a.checked_in_at))
       .map((a) => buildAttendanceView(a, summaries, staff));
   }
 
-  async checkInMember(memberId: string, note = ''): Promise<AttendanceView> {
+  async checkInMember(memberId: string, note = '', dateIso?: string): Promise<AttendanceView> {
     const { gym, user } = this.requireAuth();
     const member = this.state.members.find((m) => m.id === memberId);
     if (!member) {
@@ -636,32 +638,38 @@ export class DemoGymService implements GymDataService {
       throw new ServiceError('VALIDATION', `${member.full_name} is currently marked inactive.`);
     }
 
-    const nowIso = new Date().toISOString();
-    const todayIst = toIstDateFromTimestamp(nowIso);
+    const todayIst = getTodayIstIso();
+    const dateCheck = validateAttendanceDate(dateIso, todayIst);
+    if (!dateCheck.ok) {
+      throw new ServiceError('VALIDATION', dateCheck.error);
+    }
+    const targetDate = dateCheck.dateIso;
 
-    if (gym.duplicate_checkin_rule === 'block_same_day') {
-      const existingToday = this.state.attendance.find(
-        (a) => a.gym_id === gym.id && a.member_id === member.id && a.checkin_date_ist === todayIst,
+    const existingOnDate = this.state.attendance.find(
+      (a) => a.gym_id === gym.id && a.member_id === member.id && a.checkin_date_ist === targetDate,
+    );
+    if (existingOnDate) {
+      throw new ServiceError(
+        'CONFLICT',
+        `${member.full_name} already has attendance marked on ${formatIndiaDate(targetDate)}. Only one check-in per day is allowed.`,
       );
-      if (existingToday) {
-        throw new ServiceError(
-          'CONFLICT',
-          `${member.full_name} is already checked in today (${todayIst}). Change duplicate rule in Settings if multiple same-day check-ins are allowed.`,
-        );
-      }
     }
 
+    const checkedInAtIso = buildIstCheckinTimestamp(targetDate, todayIst);
     const record: Attendance = {
       id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       gym_id: gym.id,
       member_id: member.id,
-      checked_in_at: nowIso,
-      checkin_date_ist: todayIst,
+      checked_in_at: checkedInAtIso,
+      checkin_date_ist: targetDate,
       recorded_by: user.auth_user_id,
       note: note.trim(),
     };
 
     this.state.attendance.unshift(record);
+    this.state.attendance.sort(
+      (a, b) => Date.parse(b.checked_in_at) - Date.parse(a.checked_in_at),
+    );
     this.persist();
 
     const { memberships, payments, attendance, staff } = this.scopedRecords();
@@ -700,7 +708,7 @@ export class DemoGymService implements GymDataService {
     name: string;
     city: string;
     phone: string;
-    duplicate_checkin_rule: DuplicateCheckinRule;
+    duplicate_checkin_rule?: DuplicateCheckinRule;
   }): Promise<GymTenant> {
     this.requireOwner();
     const name = patch.name.trim();
@@ -717,7 +725,7 @@ export class DemoGymService implements GymDataService {
       name,
       city: patch.city.trim() || 'India',
       phone: phoneCheck.digits10,
-      duplicate_checkin_rule: patch.duplicate_checkin_rule,
+      duplicate_checkin_rule: 'block_same_day',
     };
     this.persist();
     return { ...this.state.gym };

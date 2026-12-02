@@ -4,6 +4,7 @@ import type { WorkspaceSetupPrompt } from '../services/gymService';
 import { gymService, ServiceError } from '../services/serviceManager';
 import type { SessionContext } from '../types/domain';
 import { IconCheck, IconDumbbell } from './Icons';
+import { ThemeToggle } from './ThemeToggle';
 
 interface WorkspaceSetupViewProps {
   prompt: WorkspaceSetupPrompt;
@@ -67,9 +68,12 @@ export function WorkspaceSetupView({
         <span>
           Signed in as <strong>{prompt.email}</strong> • Step 2 of 2: Gym Workspace Setup
         </span>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={onSignOut}>
-          Sign out
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <ThemeToggle compact />
+          <button type="button" className="btn btn-secondary btn-sm" onClick={onSignOut}>
+            Sign out
+          </button>
+        </div>
       </div>
 
       <main className="auth-main">

@@ -71,7 +71,7 @@ export function AttendanceLineChart({ points }: AttendanceLineChartProps) {
                 y1={y}
                 x2={width - padRight}
                 y2={y}
-                stroke="#e5ebf5"
+                stroke="var(--border-subtle)"
                 strokeWidth="1"
                 strokeDasharray={tick === 0 ? undefined : '3 3'}
               />
@@ -79,8 +79,9 @@ export function AttendanceLineChart({ points }: AttendanceLineChartProps) {
                 x={padLeft - 8}
                 y={y + 4}
                 textAnchor="end"
-                fontSize="11"
-                fill="#64748b"
+                fontSize="11.5"
+                fontWeight="500"
+                fill="var(--text-secondary)"
               >
                 {tick}
               </text>
@@ -130,8 +131,8 @@ export function AttendanceLineChart({ points }: AttendanceLineChartProps) {
                 cx={pt.x}
                 cy={pt.y}
                 r={isCurrent ? 5.5 : 3.5}
-                fill={isCurrent ? '#1366f1' : '#ffffff'}
-                stroke="#1366f1"
+                fill={isCurrent ? 'var(--accent)' : 'var(--bg-surface)'}
+                stroke="var(--accent)"
                 strokeWidth={isCurrent ? 2.5 : 2}
               />
               {showXLabel ? (
@@ -139,9 +140,9 @@ export function AttendanceLineChart({ points }: AttendanceLineChartProps) {
                   x={pt.x}
                   y={height - 8}
                   textAnchor="middle"
-                  fontSize="11"
+                  fontSize="11.5"
                   fontWeight={isCurrent ? '700' : '500'}
-                  fill={isCurrent ? '#0f172a' : '#64748b'}
+                  fill={isCurrent ? 'var(--text-primary)' : 'var(--text-secondary)'}
                 >
                   {points.length <= 7 ? pt.day_label : pt.date.slice(8)}
                 </text>
@@ -234,7 +235,7 @@ export function MembershipDonutChart({ breakdown, totalMembers }: MembershipDonu
             cy="70"
             r={radius}
             fill="none"
-            stroke="#e5ebf5"
+            stroke="var(--border-subtle)"
             strokeWidth="22"
           />
           {total > 0

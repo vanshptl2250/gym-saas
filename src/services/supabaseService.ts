@@ -1,5 +1,12 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { calculateMembershipEndDate, getTodayIstIso, isValidIsoDate } from '../lib/date';
+import {
+  buildIstCheckinTimestamp,
+  calculateMembershipEndDate,
+  formatIndiaDate,
+  getTodayIstIso,
+  isValidIsoDate,
+  validateAttendanceDate,
+} from '../lib/date';
 import { assertIntegerPaise } from '../lib/money';
 import { normalizeIndiaPhone } from '../lib/phone';
 import type {
@@ -78,7 +85,7 @@ function mapPgError(error: unknown, fallbackMessage: string): ServiceError {
     return new ServiceError('FORBIDDEN', 'Permission denied by database Row Level Security policy.');
   }
   if (msg.toLowerCase().includes('already checked in')) {
-    return new ServiceError('CONFLICT', msg);
+    return new ServiceError('CONFLICT', msg.replace(/\btoday\b/i, 'on'));
   }
   if (msg.toLowerCase().includes('only') && msg.toLowerCase().includes('owner')) {
     return new ServiceError('FORBIDDEN', msg);
@@ -1071,18 +1078,48 @@ export class SupabaseGymService implements GymDataService {
 
     return attendance
       .filter((a) => !dateIso || a.checkin_date_ist === targetDate)
+      .sort((a, b) => Date.parse(b.checked_in_at) - Date.parse(a.checked_in_at))
       .map((a) => buildAttendanceView(a, summaries, staff));
   }
 
-  async checkInMember(memberId: string, note = ''): Promise<AttendanceView> {
+  async checkInMember(memberId: string, note = '', dateIso?: string): Promise<AttendanceView> {
     const { gym } = await this.requireContext();
     const sb = this.client();
+    const todayIst = getTodayIstIso();
+    const dateCheck = validateAttendanceDate(dateIso, todayIst);
+    if (!dateCheck.ok) {
+      throw new ServiceError('VALIDATION', dateCheck.error);
+    }
+    const targetDate = dateCheck.dateIso;
+
+    const currentDataset = await this.fetchGymDataset();
+    const targetMember = currentDataset.members.find((m) => m.id === memberId);
+    if (!targetMember) {
+      throw new ServiceError('NOT_FOUND', 'Member record not found.');
+    }
+    if (targetMember.status !== 'active') {
+      throw new ServiceError('VALIDATION', `${targetMember.full_name} is currently marked inactive.`);
+    }
+
+    const existingOnDate = currentDataset.attendance.find(
+      (a) => a.member_id === memberId && a.checkin_date_ist === targetDate,
+    );
+    if (existingOnDate) {
+      throw new ServiceError(
+        'CONFLICT',
+        `${targetMember.full_name} already has attendance marked on ${formatIndiaDate(targetDate)}. Only one check-in per day is allowed.`,
+      );
+    }
+
+    const checkedInAtIso = buildIstCheckinTimestamp(targetDate, todayIst);
 
     const { data, error } = await sb
       .from('attendance')
       .insert({
         gym_id: gym.id,
         member_id: memberId,
+        checked_in_at: checkedInAtIso,
+        checkin_date_ist: targetDate,
         note: note.trim(),
       })
       .select('*')
@@ -1093,9 +1130,12 @@ export class SupabaseGymService implements GymDataService {
 
     let dataset: GymDataset;
     if (this.cachedDataset && this.cachedDataset.gymId === gym.id) {
+      const nextAttendance = [inserted, ...this.cachedDataset.data.attendance].sort(
+        (a, b) => Date.parse(b.checked_in_at) - Date.parse(a.checked_in_at),
+      );
       dataset = {
         ...this.cachedDataset.data,
-        attendance: [inserted, ...this.cachedDataset.data.attendance],
+        attendance: nextAttendance,
       };
       this.cachedDataset = { gymId: gym.id, fetchedAt: Date.now(), data: dataset };
     } else {
@@ -1103,7 +1143,6 @@ export class SupabaseGymService implements GymDataService {
     }
 
     const member = dataset.members.find((m) => m.id === memberId);
-    const todayIst = getTodayIstIso();
     const summary = member
       ? buildMemberSummary(member, dataset.memberships, dataset.payments, dataset.attendance, todayIst)
       : null;
@@ -1142,7 +1181,7 @@ export class SupabaseGymService implements GymDataService {
     name: string;
     city: string;
     phone: string;
-    duplicate_checkin_rule: DuplicateCheckinRule;
+    duplicate_checkin_rule?: DuplicateCheckinRule;
   }): Promise<GymTenant> {
     const { gym, user } = await this.requireContext();
     if (user.role !== 'owner') {
@@ -1160,7 +1199,7 @@ export class SupabaseGymService implements GymDataService {
         name: patch.name.trim(),
         city: patch.city.trim() || 'India',
         phone: phoneCheck.digits10,
-        duplicate_checkin_rule: patch.duplicate_checkin_rule,
+        duplicate_checkin_rule: 'block_same_day',
       })
       .eq('id', gym.id)
       .select('*')
