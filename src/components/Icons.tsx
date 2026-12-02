@@ -3,8 +3,8 @@ import type { SVGProps } from 'react';
 function IconBase({ children, ...props }: SVGProps<SVGSVGElement>) {
   return (
     <svg
-      width="20"
-      height="20"
+      width="19"
+      height="19"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -19,13 +19,23 @@ function IconBase({ children, ...props }: SVGProps<SVGSVGElement>) {
   );
 }
 
+export function IconDumbbell(props: SVGProps<SVGSVGElement>) {
+  return (
+    <IconBase {...props}>
+      <path d="M6.5 6.5v11" />
+      <path d="M17.5 6.5v11" />
+      <path d="M3.5 8.5v7" />
+      <path d="M20.5 8.5v7" />
+      <path d="M6.5 12h11" />
+    </IconBase>
+  );
+}
+
 export function IconDashboard() {
   return (
     <IconBase>
-      <rect x="3" y="3" width="7" height="9" rx="1" />
-      <rect x="14" y="3" width="7" height="5" rx="1" />
-      <rect x="14" y="12" width="7" height="9" rx="1" />
-      <rect x="3" y="16" width="7" height="5" rx="1" />
+      <path d="M3 10.5 12 3l9 7.5" />
+      <path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5" />
     </IconBase>
   );
 }
@@ -44,8 +54,8 @@ export function IconMembers() {
 export function IconPlans() {
   return (
     <IconBase>
-      <rect x="3" y="5" width="18" height="14" rx="2" />
-      <path d="M3 10h18" />
+      <path d="m2 17 3-10 5 5 2-7 2 7 5-5 3 10Z" />
+      <path d="M4 20h16" />
     </IconBase>
   );
 }
@@ -53,10 +63,9 @@ export function IconPlans() {
 export function IconPayments() {
   return (
     <IconBase>
-      <path d="M6 3h12" />
-      <path d="M6 8h12" />
-      <path d="m6 13 8.5 8" />
-      <path d="M6 13h3a4 4 0 0 0 0-8" />
+      <rect x="2" y="5" width="20" height="14" rx="2" />
+      <path d="M2 10h20" />
+      <path d="M6 15h4" />
     </IconBase>
   );
 }
@@ -64,8 +73,11 @@ export function IconPayments() {
 export function IconAttendance() {
   return (
     <IconBase>
-      <path d="M9 11l3 3L22 4" />
-      <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+      <rect x="3" y="4" width="18" height="18" rx="2" />
+      <path d="M16 2v4" />
+      <path d="M8 2v4" />
+      <path d="M3 10h18" />
+      <path d="m9 16 2 2 4-4" />
     </IconBase>
   );
 }
@@ -90,6 +102,40 @@ export function IconSettings() {
   );
 }
 
+export function IconBell() {
+  return (
+    <IconBase>
+      <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+      <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+    </IconBase>
+  );
+}
+
+export function IconBolt() {
+  return (
+    <IconBase>
+      <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />
+    </IconBase>
+  );
+}
+
+export function IconCalendarClock() {
+  return (
+    <IconBase>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </IconBase>
+  );
+}
+
+export function IconHeadset() {
+  return (
+    <IconBase>
+      <path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" />
+    </IconBase>
+  );
+}
+
 export function IconMenu() {
   return (
     <IconBase>
@@ -105,6 +151,40 @@ export function IconClose() {
     <IconBase>
       <path d="M18 6 6 18" />
       <path d="m6 6 12 12" />
+    </IconBase>
+  );
+}
+
+export function IconSearch() {
+  return (
+    <IconBase>
+      <circle cx="11" cy="11" r="8" />
+      <path d="m21 21-4.3-4.3" />
+    </IconBase>
+  );
+}
+
+export function IconCheck() {
+  return (
+    <IconBase>
+      <path d="M20 6 9 17l-5-5" />
+    </IconBase>
+  );
+}
+
+export function IconPlus() {
+  return (
+    <IconBase>
+      <path d="M12 5v14" />
+      <path d="M5 12h14" />
+    </IconBase>
+  );
+}
+
+export function IconShield() {
+  return (
+    <IconBase>
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
     </IconBase>
   );
 }

@@ -167,8 +167,62 @@ function normalizeAttendanceRow(row: Record<string, unknown>): Attendance {
   };
 }
 
+const DATASET_TTL_MS = 30_000;
+
+interface GymDataset {
+  session: SessionContext;
+  members: Member[];
+  memberships: MemberMembership[];
+  payments: Payment[];
+  attendance: Attendance[];
+  staff: UserProfile[];
+}
+
+function sortPlans(plans: MembershipPlan[]): MembershipPlan[] {
+  return [...plans].sort((a, b) => {
+    if (a.active !== b.active) return a.active ? -1 : 1;
+    return a.duration_days - b.duration_days;
+  });
+}
+
 export class SupabaseGymService implements GymDataService {
   public readonly mode = 'supabase' as const;
+
+  private cachedSession: SessionContext | null | undefined = undefined;
+  private cachedSessionUserId: string | null = null;
+  private sessionPromise: Promise<SessionContext | null> | null = null;
+  private authListenerAttached = false;
+  private schemaReadyCache = false;
+
+  private cachedDataset: { gymId: string; fetchedAt: number; data: GymDataset } | null = null;
+  private datasetPromise: Promise<GymDataset> | null = null;
+  private cachedPlans: { gymId: string; fetchedAt: number; data: MembershipPlan[] } | null = null;
+  private plansPromise: Promise<MembershipPlan[]> | null = null;
+
+  private invalidateDataCaches(): void {
+    this.cachedDataset = null;
+    this.datasetPromise = null;
+    this.cachedPlans = null;
+    this.plansPromise = null;
+  }
+
+  private invalidateAll(): void {
+    this.cachedSession = undefined;
+    this.cachedSessionUserId = null;
+    this.sessionPromise = null;
+    this.invalidateDataCaches();
+  }
+
+  private attachAuthListener(sb: SupabaseClient): void {
+    if (this.authListenerAttached) return;
+    this.authListenerAttached = true;
+    sb.auth.onAuthStateChange((event, authSession) => {
+      const nextUid = authSession?.user?.id ?? null;
+      if (event === 'SIGNED_OUT' || nextUid !== this.cachedSessionUserId) {
+        this.invalidateAll();
+      }
+    });
+  }
 
   private client(): SupabaseClient {
     const sb = getSupabaseClient();
@@ -182,14 +236,25 @@ export class SupabaseGymService implements GymDataService {
   }
 
   async getSchemaStatus(): Promise<SchemaHealth> {
-    const sb = this.client();
-    const { data: userData } = await sb.auth.getUser();
+    if (this.schemaReadyCache) {
+      return { ready: true };
+    }
+    const sb = getSupabaseClient();
+    if (!sb) {
+      return {
+        ready: false,
+        reason:
+          'Database connection environment variables (VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY) are missing. Add them to .env / Vercel Environment Variables and redeploy.',
+      };
+    }
+    const { data: sessionData } = await sb.auth.getSession();
+    const authUser = sessionData.session?.user ?? null;
 
-    if (userData.user) {
+    if (authUser) {
       const { error: profErr } = await sb
         .from('user_profiles')
         .select('auth_user_id')
-        .eq('auth_user_id', userData.user.id)
+        .eq('auth_user_id', authUser.id)
         .maybeSingle();
 
       if (profErr) {
@@ -209,6 +274,7 @@ export class SupabaseGymService implements GymDataService {
         }
         return { ready: false, reason: profErr.message };
       }
+      this.schemaReadyCache = true;
       return { ready: true };
     }
 
@@ -222,59 +288,106 @@ export class SupabaseGymService implements GymDataService {
         };
       }
       if (error.code === '42501') {
+        this.schemaReadyCache = true;
         return { ready: true };
       }
       return { ready: false, reason: error.message };
     }
+    this.schemaReadyCache = true;
     return { ready: true };
   }
 
   async getSession(): Promise<SessionContext | null> {
-    const sb = this.client();
-    const { data: userData, error: userErr } = await sb.auth.getUser();
-    if (userErr || !userData.user) {
+    const sb = getSupabaseClient();
+    if (!sb) {
+      this.invalidateAll();
+      this.cachedSession = null;
+      return null;
+    }
+    this.attachAuthListener(sb);
+    const { data: sessionData, error: sessionErr } = await sb.auth.getSession();
+    const authUser = sessionData.session?.user ?? null;
+    if (sessionErr || !authUser) {
+      this.invalidateAll();
+      this.cachedSession = null;
       return null;
     }
 
-    const { data: profile, error: profErr } = await sb
-      .from('user_profiles')
-      .select('*')
-      .eq('auth_user_id', userData.user.id)
-      .maybeSingle();
-
-    if (profErr) {
-      throw mapPgError(profErr, 'Unable to verify staff profile.');
+    if (this.cachedSession !== undefined && this.cachedSessionUserId === authUser.id) {
+      return this.cachedSession;
     }
-    if (!profile || !profile.active) {
-      return null;
+    if (this.sessionPromise) {
+      return this.sessionPromise;
     }
 
-    const { data: gym, error: gymErr } = await sb
-      .from('gyms')
-      .select('*')
-      .eq('id', profile.gym_id)
-      .single();
+    this.sessionPromise = (async () => {
+      try {
+        const { data: profileRow, error: profErr } = await sb
+          .from('user_profiles')
+          .select('*, gym:gyms(*)')
+          .eq('auth_user_id', authUser.id)
+          .maybeSingle();
 
-    if (gymErr || !gym) {
-      throw mapPgError(gymErr, 'Unable to load gym tenant.');
-    }
+        if (profErr) {
+          throw mapPgError(profErr, 'Unable to verify staff profile.');
+        }
+        if (!profileRow || !profileRow.active) {
+          this.cachedSession = null;
+          this.cachedSessionUserId = authUser.id;
+          return null;
+        }
 
-    return {
-      mode: 'supabase',
-      user: profile as UserProfile,
-      gym: gym as GymTenant,
-    };
+        const rawRow = { ...(profileRow as Record<string, unknown>) };
+        const embeddedGym =
+          rawRow.gym && !Array.isArray(rawRow.gym) ? (rawRow.gym as GymTenant) : null;
+        delete rawRow.gym;
+
+        let gym = embeddedGym;
+        if (!gym) {
+          const { data: gymData, error: gymErr } = await sb
+            .from('gyms')
+            .select('*')
+            .eq('id', String(rawRow.gym_id))
+            .single();
+
+          if (gymErr || !gymData) {
+            throw mapPgError(gymErr, 'Unable to load gym tenant.');
+          }
+          gym = gymData as GymTenant;
+        }
+
+        const ctx: SessionContext = {
+          mode: 'supabase',
+          user: rawRow as unknown as UserProfile,
+          gym,
+        };
+        this.cachedSession = ctx;
+        this.cachedSessionUserId = authUser.id;
+        this.schemaReadyCache = true;
+        return ctx;
+      } finally {
+        this.sessionPromise = null;
+      }
+    })();
+
+    return this.sessionPromise;
   }
 
   async getPendingWorkspaceSetup(): Promise<WorkspaceSetupPrompt | null> {
-    const sb = this.client();
-    const { data: userData } = await sb.auth.getUser();
-    if (!userData.user) return null;
+    const sb = getSupabaseClient();
+    if (!sb) return null;
+    const { data: sessionData } = await sb.auth.getSession();
+    const authUser = sessionData.session?.user ?? null;
+    if (!authUser) return null;
+
+    if (this.cachedSession && this.cachedSessionUserId === authUser.id) {
+      return null;
+    }
 
     const { data: profile, error } = await sb
       .from('user_profiles')
       .select('auth_user_id, active')
-      .eq('auth_user_id', userData.user.id)
+      .eq('auth_user_id', authUser.id)
       .maybeSingle();
 
     if (error) {
@@ -287,9 +400,9 @@ export class SupabaseGymService implements GymDataService {
       return null;
     }
 
-    const metaName = (userData.user.user_metadata?.full_name as string | undefined) ?? '';
+    const metaName = (authUser.user_metadata?.full_name as string | undefined) ?? '';
     return {
-      email: userData.user.email ?? '',
+      email: authUser.email ?? '',
       suggestedName: metaName,
     };
   }
@@ -304,6 +417,7 @@ export class SupabaseGymService implements GymDataService {
 
   async signInWithCredentials(email: string, password: string): Promise<SessionContext> {
     const sb = this.client();
+    this.invalidateAll();
     const { data, error } = await sb.auth.signInWithPassword({
       email: email.trim(),
       password,
@@ -331,6 +445,7 @@ export class SupabaseGymService implements GymDataService {
     if (fullName.length < 2) {
       throw new ServiceError('VALIDATION', 'Enter your full name (minimum 2 characters).');
     }
+    this.invalidateAll();
     const { data, error } = await sb.auth.signUp({
       email: input.email.trim(),
       password: input.password,
@@ -391,6 +506,7 @@ export class SupabaseGymService implements GymDataService {
       throw mapPgError(error, 'Unable to create gym workspace.');
     }
 
+    this.invalidateAll();
     const session = await this.getSession();
     if (!session) {
       throw new ServiceError('UNAUTHORIZED', 'Workspace created, please sign in again.');
@@ -400,35 +516,64 @@ export class SupabaseGymService implements GymDataService {
 
   async signOut(): Promise<void> {
     const sb = this.client();
+    this.invalidateAll();
+    this.cachedSession = null;
     await sb.auth.signOut();
   }
 
-  private async fetchGymDataset() {
+  private async fetchGymDataset(force = false): Promise<GymDataset> {
     const session = await this.requireContext();
+    const now = Date.now();
+    if (
+      !force &&
+      this.cachedDataset &&
+      this.cachedDataset.gymId === session.gym.id &&
+      now - this.cachedDataset.fetchedAt < DATASET_TTL_MS
+    ) {
+      return { ...this.cachedDataset.data, session };
+    }
+
+    if (!force && this.datasetPromise) {
+      return this.datasetPromise;
+    }
+
     const sb = this.client();
+    this.datasetPromise = (async () => {
+      try {
+        const [membersRes, membershipsRes, paymentsRes, attendanceRes, staffRes] = await Promise.all([
+          sb.from('members').select('*').order('created_at', { ascending: false }),
+          sb.from('member_memberships').select('*').order('start_date', { ascending: false }),
+          sb.from('payments').select('*').order('created_at', { ascending: false }),
+          sb.from('attendance').select('*').order('checked_in_at', { ascending: false }),
+          sb.from('user_profiles').select('*'),
+        ]);
 
-    const [membersRes, membershipsRes, paymentsRes, attendanceRes, staffRes] = await Promise.all([
-      sb.from('members').select('*').order('created_at', { ascending: false }),
-      sb.from('member_memberships').select('*').order('start_date', { ascending: false }),
-      sb.from('payments').select('*').order('created_at', { ascending: false }),
-      sb.from('attendance').select('*').order('checked_in_at', { ascending: false }),
-      sb.from('user_profiles').select('*'),
-    ]);
+        if (membersRes.error) throw mapPgError(membersRes.error, 'Unable to load members.');
+        if (membershipsRes.error) throw mapPgError(membershipsRes.error, 'Unable to load memberships.');
+        if (paymentsRes.error) throw mapPgError(paymentsRes.error, 'Unable to load payments.');
+        if (attendanceRes.error) throw mapPgError(attendanceRes.error, 'Unable to load attendance.');
+        if (staffRes.error) throw mapPgError(staffRes.error, 'Unable to load staff.');
 
-    if (membersRes.error) throw mapPgError(membersRes.error, 'Unable to load members.');
-    if (membershipsRes.error) throw mapPgError(membershipsRes.error, 'Unable to load memberships.');
-    if (paymentsRes.error) throw mapPgError(paymentsRes.error, 'Unable to load payments.');
-    if (attendanceRes.error) throw mapPgError(attendanceRes.error, 'Unable to load attendance.');
-    if (staffRes.error) throw mapPgError(staffRes.error, 'Unable to load staff.');
+        const dataset: GymDataset = {
+          session,
+          members: (membersRes.data ?? []).map((r) => normalizeMemberRow(r)),
+          memberships: (membershipsRes.data ?? []).map((r) => normalizeMembershipRow(r)),
+          payments: (paymentsRes.data ?? []).map((r) => normalizePaymentRow(r)),
+          attendance: (attendanceRes.data ?? []).map((r) => normalizeAttendanceRow(r)),
+          staff: (staffRes.data ?? []) as UserProfile[],
+        };
+        this.cachedDataset = {
+          gymId: session.gym.id,
+          fetchedAt: Date.now(),
+          data: dataset,
+        };
+        return dataset;
+      } finally {
+        this.datasetPromise = null;
+      }
+    })();
 
-    return {
-      session,
-      members: (membersRes.data ?? []).map((r) => normalizeMemberRow(r)),
-      memberships: (membershipsRes.data ?? []).map((r) => normalizeMembershipRow(r)),
-      payments: (paymentsRes.data ?? []).map((r) => normalizePaymentRow(r)),
-      attendance: (attendanceRes.data ?? []).map((r) => normalizeAttendanceRow(r)),
-      staff: (staffRes.data ?? []) as UserProfile[],
-    };
+    return this.datasetPromise;
   }
 
   async getDashboardSummary(): Promise<DashboardSummary> {
@@ -531,11 +676,22 @@ export class SupabaseGymService implements GymDataService {
     if (error || !data) {
       throw mapPgError(error, 'Unable to create member.');
     }
-    return normalizeMemberRow(data);
+    const created = normalizeMemberRow(data);
+    if (this.cachedDataset && this.cachedDataset.gymId === gym.id) {
+      this.cachedDataset = {
+        gymId: gym.id,
+        fetchedAt: Date.now(),
+        data: {
+          ...this.cachedDataset.data,
+          members: [created, ...this.cachedDataset.data.members],
+        },
+      };
+    }
+    return created;
   }
 
   async updateMember(memberId: string, input: MemberInput): Promise<Member> {
-    await this.requireContext();
+    const { gym } = await this.requireContext();
     const sb = this.client();
     const fullName = input.full_name.trim();
     if (fullName.length < 2) {
@@ -567,20 +723,53 @@ export class SupabaseGymService implements GymDataService {
     if (error || !data) {
       throw mapPgError(error, 'Unable to update member.');
     }
-    return normalizeMemberRow(data);
+    const updated = normalizeMemberRow(data);
+    if (this.cachedDataset && this.cachedDataset.gymId === gym.id) {
+      this.cachedDataset = {
+        gymId: gym.id,
+        fetchedAt: Date.now(),
+        data: {
+          ...this.cachedDataset.data,
+          members: this.cachedDataset.data.members.map((m) => (m.id === memberId ? updated : m)),
+        },
+      };
+    }
+    return updated;
   }
 
   async listPlans(): Promise<MembershipPlan[]> {
-    await this.requireContext();
-    const sb = this.client();
-    const { data, error } = await sb
-      .from('membership_plans')
-      .select('*')
-      .order('active', { ascending: false })
-      .order('duration_days', { ascending: true });
+    const { gym } = await this.requireContext();
+    const now = Date.now();
+    if (
+      this.cachedPlans &&
+      this.cachedPlans.gymId === gym.id &&
+      now - this.cachedPlans.fetchedAt < DATASET_TTL_MS
+    ) {
+      return this.cachedPlans.data;
+    }
+    if (this.plansPromise) {
+      return this.plansPromise;
+    }
 
-    if (error) throw mapPgError(error, 'Unable to load plans.');
-    return (data ?? []).map((r) => normalizePlanRow(r));
+    const sb = this.client();
+    this.plansPromise = (async () => {
+      try {
+        const { data, error } = await sb
+          .from('membership_plans')
+          .select('*')
+          .order('active', { ascending: false })
+          .order('duration_days', { ascending: true });
+
+        if (error) throw mapPgError(error, 'Unable to load plans.');
+        const plans = (data ?? []).map((r) => normalizePlanRow(r));
+        this.cachedPlans = { gymId: gym.id, fetchedAt: Date.now(), data: plans };
+        return plans;
+      } finally {
+        this.plansPromise = null;
+      }
+    })();
+
+    return this.plansPromise;
   }
 
   async createPlan(input: PlanInput): Promise<MembershipPlan> {
@@ -605,32 +794,56 @@ export class SupabaseGymService implements GymDataService {
       .single();
 
     if (error || !data) throw mapPgError(error, 'Unable to create plan.');
-    return normalizePlanRow(data);
+    const created = normalizePlanRow(data);
+    if (this.cachedPlans && this.cachedPlans.gymId === gym.id) {
+      this.cachedPlans = {
+        gymId: gym.id,
+        fetchedAt: Date.now(),
+        data: sortPlans([...this.cachedPlans.data, created]),
+      };
+    }
+    return created;
   }
 
   async togglePlanActive(planId: string): Promise<MembershipPlan> {
-    const { user } = await this.requireContext();
+    const { gym, user } = await this.requireContext();
     if (user.role !== 'owner') {
       throw new ServiceError('FORBIDDEN', 'Only a Gym Owner / Admin can archive plans.');
     }
     const sb = this.client();
-    const { data: existing, error: readErr } = await sb
-      .from('membership_plans')
-      .select('*')
-      .eq('id', planId)
-      .single();
+    const cachedPlan =
+      this.cachedPlans?.gymId === gym.id
+        ? this.cachedPlans.data.find((p) => p.id === planId)
+        : undefined;
 
-    if (readErr || !existing) throw mapPgError(readErr, 'Plan not found.');
+    let currentActive = cachedPlan?.active;
+    if (currentActive === undefined) {
+      const { data: existing, error: readErr } = await sb
+        .from('membership_plans')
+        .select('active')
+        .eq('id', planId)
+        .single();
+      if (readErr || !existing) throw mapPgError(readErr, 'Plan not found.');
+      currentActive = Boolean(existing.active);
+    }
 
     const { data, error } = await sb
       .from('membership_plans')
-      .update({ active: !existing.active })
+      .update({ active: !currentActive })
       .eq('id', planId)
       .select('*')
       .single();
 
     if (error || !data) throw mapPgError(error, 'Unable to update plan.');
-    return normalizePlanRow(data);
+    const updated = normalizePlanRow(data);
+    if (this.cachedPlans && this.cachedPlans.gymId === gym.id) {
+      this.cachedPlans = {
+        gymId: gym.id,
+        fetchedAt: Date.now(),
+        data: sortPlans(this.cachedPlans.data.map((p) => (p.id === planId ? updated : p))),
+      };
+    }
+    return updated;
   }
 
   async assignOrRenewMembership(input: AssignMembershipInput): Promise<MemberMembership> {
@@ -640,14 +853,19 @@ export class SupabaseGymService implements GymDataService {
       throw new ServiceError('VALIDATION', 'Enter a valid start date.');
     }
 
-    const { data: planRow, error: planErr } = await sb
-      .from('membership_plans')
-      .select('*')
-      .eq('id', input.plan_id)
-      .single();
+    const plans = await this.listPlans();
+    const cachedPlan = plans.find((p) => p.id === input.plan_id);
+    let plan = cachedPlan;
+    if (!plan) {
+      const { data: planRow, error: planErr } = await sb
+        .from('membership_plans')
+        .select('*')
+        .eq('id', input.plan_id)
+        .single();
 
-    if (planErr || !planRow) throw mapPgError(planErr, 'Selected plan not found.');
-    const plan = normalizePlanRow(planRow);
+      if (planErr || !planRow) throw mapPgError(planErr, 'Selected plan not found.');
+      plan = normalizePlanRow(planRow);
+    }
 
     const endDate = calculateMembershipEndDate(input.start_date, plan.duration_days);
     const { data: msData, error: msErr } = await sb
@@ -668,21 +886,47 @@ export class SupabaseGymService implements GymDataService {
     if (msErr || !msData) throw mapPgError(msErr, 'Unable to assign membership.');
     const createdMembership = normalizeMembershipRow(msData);
 
+    let initialPaymentRow: Payment | null = null;
     if (input.initial_payment && input.initial_payment.amount_paise > 0) {
       const amt = assertIntegerPaise(input.initial_payment.amount_paise, 'initial payment');
-      const { error: payErr } = await sb.from('payments').insert({
-        gym_id: gym.id,
-        member_id: input.member_id,
-        membership_id: createdMembership.id,
-        receipt_number: 'AUTO',
-        entry_type: 'payment',
-        amount_paise: amt,
-        payment_date: input.initial_payment.payment_date,
-        method: input.initial_payment.method,
-        reference: input.initial_payment.reference.trim(),
-        notes: input.initial_payment.notes.trim() || `Payment against ${plan.name}`,
-      });
+      const { data: payData, error: payErr } = await sb
+        .from('payments')
+        .insert({
+          gym_id: gym.id,
+          member_id: input.member_id,
+          membership_id: createdMembership.id,
+          receipt_number: 'AUTO',
+          entry_type: 'payment',
+          amount_paise: amt,
+          payment_date: input.initial_payment.payment_date,
+          method: input.initial_payment.method,
+          reference: input.initial_payment.reference.trim(),
+          notes: input.initial_payment.notes.trim() || `Payment against ${plan.name}`,
+        })
+        .select('*')
+        .single();
       if (payErr) throw mapPgError(payErr, 'Membership assigned, but initial payment failed.');
+      if (payData) {
+        initialPaymentRow = normalizePaymentRow(payData);
+      }
+    }
+
+    if (this.cachedDataset && this.cachedDataset.gymId === gym.id) {
+      const nextMemberships = [createdMembership, ...this.cachedDataset.data.memberships].sort((a, b) =>
+        b.start_date.localeCompare(a.start_date),
+      );
+      const nextPayments = initialPaymentRow
+        ? [initialPaymentRow, ...this.cachedDataset.data.payments]
+        : this.cachedDataset.data.payments;
+      this.cachedDataset = {
+        gymId: gym.id,
+        fetchedAt: Date.now(),
+        data: {
+          ...this.cachedDataset.data,
+          memberships: nextMemberships,
+          payments: nextPayments,
+        },
+      };
     }
 
     return createdMembership;
@@ -739,8 +983,17 @@ export class SupabaseGymService implements GymDataService {
     if (error || !data) throw mapPgError(error, 'Unable to record payment.');
     const recorded = normalizePaymentRow(data);
 
-    const { members, memberships, payments, staff } = await this.fetchGymDataset();
-    return buildPaymentView(recorded, members, memberships, payments, staff);
+    let dataset: GymDataset;
+    if (this.cachedDataset && this.cachedDataset.gymId === gym.id) {
+      dataset = {
+        ...this.cachedDataset.data,
+        payments: [recorded, ...this.cachedDataset.data.payments],
+      };
+      this.cachedDataset = { gymId: gym.id, fetchedAt: Date.now(), data: dataset };
+    } else {
+      dataset = await this.fetchGymDataset(true);
+    }
+    return buildPaymentView(recorded, dataset.members, dataset.memberships, dataset.payments, dataset.staff);
   }
 
   async reversePayment(paymentId: string, reason: string): Promise<PaymentView> {
@@ -757,14 +1010,22 @@ export class SupabaseGymService implements GymDataService {
     }
 
     const sb = this.client();
-    const { data: origRow, error: origErr } = await sb
-      .from('payments')
-      .select('*')
-      .eq('id', paymentId)
-      .single();
+    const cachedOrig =
+      this.cachedDataset?.gymId === gym.id
+        ? this.cachedDataset.data.payments.find((p) => p.id === paymentId)
+        : undefined;
 
-    if (origErr || !origRow) throw mapPgError(origErr, 'Original payment not found.');
-    const orig = normalizePaymentRow(origRow);
+    let orig = cachedOrig;
+    if (!orig) {
+      const { data: origRow, error: origErr } = await sb
+        .from('payments')
+        .select('*')
+        .eq('id', paymentId)
+        .single();
+
+      if (origErr || !origRow) throw mapPgError(origErr, 'Original payment not found.');
+      orig = normalizePaymentRow(origRow);
+    }
 
     const { data, error } = await sb
       .from('payments')
@@ -787,8 +1048,17 @@ export class SupabaseGymService implements GymDataService {
     if (error || !data) throw mapPgError(error, 'Unable to post reversal.');
     const reversal = normalizePaymentRow(data);
 
-    const { members, memberships, payments, staff } = await this.fetchGymDataset();
-    return buildPaymentView(reversal, members, memberships, payments, staff);
+    let dataset: GymDataset;
+    if (this.cachedDataset && this.cachedDataset.gymId === gym.id) {
+      dataset = {
+        ...this.cachedDataset.data,
+        payments: [reversal, ...this.cachedDataset.data.payments],
+      };
+      this.cachedDataset = { gymId: gym.id, fetchedAt: Date.now(), data: dataset };
+    } else {
+      dataset = await this.fetchGymDataset(true);
+    }
+    return buildPaymentView(reversal, dataset.members, dataset.memberships, dataset.payments, dataset.staff);
   }
 
   async listAttendance(dateIso?: string): Promise<AttendanceView[]> {
@@ -821,14 +1091,24 @@ export class SupabaseGymService implements GymDataService {
     if (error || !data) throw mapPgError(error, 'Unable to mark attendance.');
     const inserted = normalizeAttendanceRow(data);
 
-    const { members, memberships, payments, attendance, staff } = await this.fetchGymDataset();
-    const member = members.find((m) => m.id === memberId);
+    let dataset: GymDataset;
+    if (this.cachedDataset && this.cachedDataset.gymId === gym.id) {
+      dataset = {
+        ...this.cachedDataset.data,
+        attendance: [inserted, ...this.cachedDataset.data.attendance],
+      };
+      this.cachedDataset = { gymId: gym.id, fetchedAt: Date.now(), data: dataset };
+    } else {
+      dataset = await this.fetchGymDataset(true);
+    }
+
+    const member = dataset.members.find((m) => m.id === memberId);
     const todayIst = getTodayIstIso();
     const summary = member
-      ? buildMemberSummary(member, memberships, payments, attendance, todayIst)
+      ? buildMemberSummary(member, dataset.memberships, dataset.payments, dataset.attendance, todayIst)
       : null;
 
-    return buildAttendanceView(inserted, summary ? [summary] : [], staff);
+    return buildAttendanceView(inserted, summary ? [summary] : [], dataset.staff);
   }
 
   async getReports(fromDate: string, toDate: string): Promise<ReportsSnapshot> {
@@ -887,6 +1167,19 @@ export class SupabaseGymService implements GymDataService {
       .single();
 
     if (error || !data) throw mapPgError(error, 'Unable to update gym settings.');
-    return data as GymTenant;
+    const updatedGym = data as GymTenant;
+    if (this.cachedSession) {
+      this.cachedSession = { ...this.cachedSession, gym: updatedGym };
+    }
+    if (this.cachedDataset && this.cachedDataset.gymId === updatedGym.id) {
+      this.cachedDataset = {
+        ...this.cachedDataset,
+        data: {
+          ...this.cachedDataset.data,
+          session: { ...this.cachedDataset.data.session, gym: updatedGym },
+        },
+      };
+    }
+    return updatedGym;
   }
 }

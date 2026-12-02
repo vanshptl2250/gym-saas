@@ -2,20 +2,23 @@ import { useEffect, useId, useState, type FormEvent } from 'react';
 import { formatInrFromPaise, parseInrToPaise } from '../lib/money';
 import { gymService, ServiceError } from '../services/serviceManager';
 import type { MembershipPlan, UserRole } from '../types/domain';
+import { IconPlans, IconPlus } from './Icons';
 import { ModalDialog } from './ModalDialog';
 
 interface PlansViewProps {
   refreshKey: number;
   userRole: UserRole;
+  onNotify: (tone: 'success' | 'error' | 'info', text: string) => void;
   onDataMutated: () => void;
 }
 
-export function PlansView({ refreshKey, userRole, onDataMutated }: PlansViewProps) {
+export function PlansView({ refreshKey, userRole, onNotify, onDataMutated }: PlansViewProps) {
   const [plans, setPlans] = useState<MembershipPlan[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
-  const [toggleError, setToggleError] = useState<string | null>(null);
+  const [confirmTogglePlan, setConfirmTogglePlan] = useState<MembershipPlan | null>(null);
+  const [toggling, setToggling] = useState(false);
 
   const [name, setName] = useState('');
   const [durationDays, setDurationDays] = useState('30');
@@ -25,13 +28,18 @@ export function PlansView({ refreshKey, userRole, onDataMutated }: PlansViewProp
   const [formError, setFormError] = useState<string | null>(null);
   const priceErrorId = useId();
 
+  const [hasLoaded, setHasLoaded] = useState(false);
+
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
+    setLoading(!hasLoaded);
     gymService
       .listPlans()
       .then((res) => {
-        if (!cancelled) setPlans(res);
+        if (!cancelled) {
+          setPlans(res);
+          setHasLoaded(true);
+        }
       })
       .catch((err) => {
         if (!cancelled) {
@@ -68,7 +76,7 @@ export function PlansView({ refreshKey, userRole, onDataMutated }: PlansViewProp
 
     setSaving(true);
     try {
-      await gymService.createPlan({
+      const created = await gymService.createPlan({
         name,
         duration_days: days,
         price_paise: parsedPrice.paise,
@@ -79,6 +87,7 @@ export function PlansView({ refreshKey, userRole, onDataMutated }: PlansViewProp
       setPriceInput('2500');
       setDescription('');
       setCreateOpen(false);
+      onNotify('success', `Created plan "${created.name}".`);
       onDataMutated();
     } catch (err) {
       setFormError(err instanceof ServiceError ? err.message : 'Could not create plan.');
@@ -87,13 +96,21 @@ export function PlansView({ refreshKey, userRole, onDataMutated }: PlansViewProp
     }
   }
 
-  async function handleToggle(planId: string) {
-    setToggleError(null);
+  async function handleConfirmToggle() {
+    if (!confirmTogglePlan) return;
+    setToggling(true);
     try {
-      await gymService.togglePlanActive(planId);
+      const updated = await gymService.togglePlanActive(confirmTogglePlan.id);
+      onNotify(
+        'success',
+        `${updated.name} is now ${updated.active ? 'active' : 'archived'}.`,
+      );
+      setConfirmTogglePlan(null);
       onDataMutated();
     } catch (err) {
-      setToggleError(err instanceof ServiceError ? err.message : 'Unable to update plan.');
+      onNotify('error', err instanceof ServiceError ? err.message : 'Unable to update plan.');
+    } finally {
+      setToggling(false);
     }
   }
 
@@ -110,19 +127,14 @@ export function PlansView({ refreshKey, userRole, onDataMutated }: PlansViewProp
         <div className="header-actions">
           {isOwner ? (
             <button type="button" className="btn btn-primary" onClick={() => setCreateOpen(true)}>
-              + New Plan
+              <IconPlus />
+              <span>New Plan</span>
             </button>
           ) : (
             <span className="badge badge-neutral">Owner access required to edit plans</span>
           )}
         </div>
       </div>
-
-      {toggleError ? (
-        <div className="alert alert-error" role="alert" style={{ marginBlockEnd: '1rem' }}>
-          <span>{toggleError}</span>
-        </div>
-      ) : null}
 
       {loading ? (
         <div className="loading-state" role="status">
@@ -134,61 +146,63 @@ export function PlansView({ refreshKey, userRole, onDataMutated }: PlansViewProp
         </div>
       ) : plans.length === 0 ? (
         <div className="empty-state">
+          <div className="empty-icon" aria-hidden="true">
+            <IconPlans />
+          </div>
           <h3>No membership plans configured</h3>
           <p>Create your first monthly or quarterly INR plan to assign to members.</p>
+          {isOwner ? (
+            <button type="button" className="btn btn-primary" onClick={() => setCreateOpen(true)}>
+              + Create Plan
+            </button>
+          ) : null}
         </div>
       ) : (
-        <div className="table-wrapper" tabIndex={0} role="region" aria-label="Membership plans">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th scope="col">Plan Name</th>
-                <th scope="col" className="num-col">
-                  Duration
-                </th>
-                <th scope="col" className="num-col">
-                  Fee (INR)
-                </th>
-                <th scope="col">Status</th>
-                <th scope="col">Description</th>
-                {isOwner ? (
-                  <th scope="col" className="num-col">
-                    Action
-                  </th>
-                ) : null}
-              </tr>
-            </thead>
-            <tbody>
-              {plans.map((p) => (
-                <tr key={p.id}>
-                  <th scope="row">{p.name}</th>
-                  <td data-label="Duration" className="num-col tabular-nums">
-                    {p.duration_days} days
-                  </td>
-                  <td data-label="Fee (INR)" className="num-col tabular-nums">
-                    <strong>{formatInrFromPaise(p.price_paise, { showDecimals: 'always' })}</strong>
-                  </td>
-                  <td data-label="Status">
-                    <span className={`badge ${p.active ? 'badge-success' : 'badge-neutral'}`}>
-                      {p.active ? 'Active' : 'Archived'}
-                    </span>
-                  </td>
-                  <td data-label="Description">{p.description || '—'}</td>
-                  {isOwner ? (
-                    <td data-label="Action" className="num-col">
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => handleToggle(p.id)}
-                      >
-                        {p.active ? 'Archive' : 'Activate'}
-                      </button>
-                    </td>
-                  ) : null}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="plans-grid">
+          {plans.map((p) => (
+            <article
+              key={p.id}
+              className={`plan-card${p.active ? '' : ' plan-card-archived'}`}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
+                <h2 className="card-title" style={{ fontSize: '1.05rem' }}>
+                  {p.name}
+                </h2>
+                <span className={`badge ${p.active ? 'badge-success' : 'badge-neutral'}`}>
+                  <span className="badge-dot" aria-hidden="true" />
+                  {p.active ? 'Active' : 'Archived'}
+                </span>
+              </div>
+
+              <div>
+                <div className="kpi-value tabular-nums">
+                  {formatInrFromPaise(p.price_paise)}
+                </div>
+                <div className="kpi-meta tabular-nums">
+                  {p.duration_days} calendar days
+                  {p.duration_days > 30
+                    ? ` • ~${formatInrFromPaise(Math.round((p.price_paise * 30) / p.duration_days))} / 30d`
+                    : ''}
+                </div>
+              </div>
+
+              <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-secondary)', flex: 1 }}>
+                {p.description || 'Standard gym floor membership.'}
+              </p>
+
+              {isOwner ? (
+                <div style={{ paddingBlockStart: '0.5rem', borderBlockStart: '1px solid var(--border-subtle)', display: 'flex', justifyContent: 'flex-end' }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setConfirmTogglePlan(p)}
+                  >
+                    {p.active ? 'Archive Plan' : 'Reactivate Plan'}
+                  </button>
+                </div>
+              ) : null}
+            </article>
+          ))}
         </div>
       )}
 
@@ -284,6 +298,46 @@ export function PlansView({ refreshKey, userRole, onDataMutated }: PlansViewProp
             </button>
           </div>
         </form>
+      </ModalDialog>
+
+      <ModalDialog
+        open={Boolean(confirmTogglePlan)}
+        title={
+          confirmTogglePlan?.active
+            ? `Archive "${confirmTogglePlan.name}"?`
+            : `Reactivate "${confirmTogglePlan?.name ?? ''}"?`
+        }
+        onClose={() => setConfirmTogglePlan(null)}
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              autoFocus
+              onClick={() => setConfirmTogglePlan(null)}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className={confirmTogglePlan?.active ? 'btn btn-danger' : 'btn btn-primary'}
+              disabled={toggling}
+              onClick={handleConfirmToggle}
+            >
+              {toggling
+                ? 'Updating…'
+                : confirmTogglePlan?.active
+                  ? 'Archive Plan'
+                  : 'Reactivate Plan'}
+            </button>
+          </>
+        }
+      >
+        <p style={{ margin: 0 }}>
+          {confirmTogglePlan?.active
+            ? 'Archived plans remain intact on existing member memberships but cannot be assigned to new renewals.'
+            : 'Reactivating this plan makes it available again for new member assignments and renewals.'}
+        </p>
       </ModalDialog>
     </div>
   );

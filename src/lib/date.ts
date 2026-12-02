@@ -33,6 +33,23 @@ const INDIA_TIME_FORMATTER = new Intl.DateTimeFormat('en-IN', {
   hour12: true,
 });
 
+const INDIA_WEEKDAY_FORMATTER = new Intl.DateTimeFormat('en-IN', {
+  timeZone: 'Asia/Kolkata',
+  weekday: 'short',
+});
+
+const INDIA_DAY_MONTH_FORMATTER = new Intl.DateTimeFormat('en-IN', {
+  timeZone: 'Asia/Kolkata',
+  day: '2-digit',
+  month: 'short',
+});
+
+const INDIA_HOUR_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Asia/Kolkata',
+  hour: 'numeric',
+  hour12: false,
+});
+
 export function getTodayIstIso(now: Date = new Date()): string {
   return IST_DATE_FORMATTER.format(now);
 }
@@ -135,4 +152,25 @@ export function toIstDateFromTimestamp(isoTimestamp: string): string {
     return getTodayIstIso();
   }
   return IST_DATE_FORMATTER.format(parsed);
+}
+
+export function formatIndiaWeekday(isoDate: string): string {
+  if (!isValidIsoDate(isoDate)) return isoDate;
+  const [y, m, d] = isoDate.split('-').map(Number);
+  return INDIA_WEEKDAY_FORMATTER.format(new Date(Date.UTC(y, m - 1, d, 12, 0, 0)));
+}
+
+export function formatIndiaShortDay(isoDate: string): string {
+  if (!isValidIsoDate(isoDate)) return isoDate;
+  const [y, m, d] = isoDate.split('-').map(Number);
+  return INDIA_DAY_MONTH_FORMATTER.format(new Date(Date.UTC(y, m - 1, d, 12, 0, 0)));
+}
+
+export function getIstGreeting(now: Date = new Date()): string {
+  const hour = Number.parseInt(INDIA_HOUR_FORMATTER.format(now), 10);
+  if (Number.isFinite(hour)) {
+    if (hour >= 4 && hour < 12) return 'Good Morning!';
+    if (hour >= 12 && hour < 17) return 'Good Afternoon!';
+  }
+  return 'Good Evening!';
 }

@@ -1,14 +1,8 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import type { SchemaHealth, WorkspaceSetupPrompt } from '../services/gymService';
-import {
-  getBackendMode,
-  gymService,
-  ServiceError,
-  setBackendMode,
-  type BackendMode,
-} from '../services/serviceManager';
-import { configuredSupabaseUrl, isSupabaseConfigured } from '../services/supabaseClient';
-import type { SessionContext, UserRole } from '../types/domain';
+import { gymService, ServiceError } from '../services/serviceManager';
+import type { SessionContext } from '../types/domain';
+import { IconCheck, IconDumbbell, IconShield } from './Icons';
 
 interface LoginViewProps {
   onSignedIn: (session: SessionContext) => void;
@@ -16,7 +10,6 @@ interface LoginViewProps {
 }
 
 export function LoginView({ onSignedIn, onNeedsWorkspaceSetup }: LoginViewProps) {
-  const [mode, setMode] = useState<BackendMode>(getBackendMode());
   const [authTab, setAuthTab] = useState<'signin' | 'signup'>('signin');
 
   const [fullName, setFullName] = useState('');
@@ -40,10 +33,6 @@ export function LoginView({ onSignedIn, onNeedsWorkspaceSetup }: LoginViewProps)
   const passwordHintId = useId();
 
   async function checkSchema() {
-    if (getBackendMode() !== 'supabase') {
-      setSchemaHealth({ ready: true });
-      return;
-    }
     setCheckingSchema(true);
     try {
       const health = await (gymService.getSchemaStatus?.() ?? Promise.resolve({ ready: true }));
@@ -55,21 +44,13 @@ export function LoginView({ onSignedIn, onNeedsWorkspaceSetup }: LoginViewProps)
 
   useEffect(() => {
     checkSchema();
-  }, [mode]);
-
-  function switchMode(nextMode: BackendMode) {
-    setBackendMode(nextMode);
-    setMode(nextMode);
-    setAuthTab('signin');
-    setErrorMessage(null);
-    setInfoMessage(null);
-  }
+  }, []);
 
   const emailTrimmed = email.trim();
   const fullNameInvalid = Boolean(touched.fullName) && fullName.trim().length < 2;
   const emailInvalid =
     Boolean(touched.email) && (!emailTrimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrimmed));
-  const minPasswordLen = mode === 'supabase' && authTab === 'signup' ? 6 : 4;
+  const minPasswordLen = authTab === 'signup' ? 6 : 4;
   const passwordInvalid = Boolean(touched.password) && password.trim().length < minPasswordLen;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -78,7 +59,7 @@ export function LoginView({ onSignedIn, onNeedsWorkspaceSetup }: LoginViewProps)
     setErrorMessage(null);
     setInfoMessage(null);
 
-    if (mode === 'supabase' && authTab === 'signup' && fullName.trim().length < 2) {
+    if (authTab === 'signup' && fullName.trim().length < 2) {
       document.getElementById('login-fullname')?.focus();
       return;
     }
@@ -93,7 +74,7 @@ export function LoginView({ onSignedIn, onNeedsWorkspaceSetup }: LoginViewProps)
 
     setSubmitting(true);
     try {
-      if (mode === 'supabase' && authTab === 'signup') {
+      if (authTab === 'signup') {
         const res = await gymService.signUpOwner?.({
           full_name: fullName,
           email: emailTrimmed,
@@ -120,11 +101,7 @@ export function LoginView({ onSignedIn, onNeedsWorkspaceSetup }: LoginViewProps)
           const session = await gymService.signInWithCredentials(emailTrimmed, password);
           onSignedIn(session);
         } catch (err) {
-          if (
-            err instanceof ServiceError &&
-            err.code === 'NOT_FOUND' &&
-            mode === 'supabase'
-          ) {
+          if (err instanceof ServiceError && err.code === 'NOT_FOUND') {
             const pending = await gymService.getPendingWorkspaceSetup?.();
             if (pending) {
               onNeedsWorkspaceSetup(pending);
@@ -143,120 +120,120 @@ export function LoginView({ onSignedIn, onNeedsWorkspaceSetup }: LoginViewProps)
     }
   }
 
-  async function handleDemoRole(role: UserRole) {
-    setErrorMessage(null);
-    setSubmitting(true);
-    try {
-      if (mode !== 'demo') {
-        switchMode('demo');
-      }
-      const session = await gymService.signInDemoRole?.(role);
-      if (session) {
-        onSignedIn(session);
-      }
-    } catch (err) {
-      setErrorMessage(
-        err instanceof ServiceError ? err.message : 'Unable to launch demo workspace.',
-      );
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
   return (
     <div className="auth-page">
-      {mode === 'demo' ? (
-        <div className="demo-banner" role="status">
-          <span>
-            <span className="demo-banner-strong">DEMO PROTOTYPE MODE:</span> Running on local
-            browser storage. Switch to Supabase mode for real Auth &amp; multi-tenant PostgreSQL
-            RLS.
-          </span>
-          {isSupabaseConfigured ? (
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => switchMode('supabase')}
-            >
-              Use Live Supabase Backend
-            </button>
-          ) : null}
-        </div>
-      ) : (
-        <div
-          className="demo-banner"
-          style={{ background: '#ecfdf5', borderColor: '#6ee7b7', color: '#065f46' }}
-          role="status"
-        >
-          <span>
-            <strong>SUPABASE MODE:</strong> Connected to{' '}
-            <span className="mono">{configuredSupabaseUrl}</span>
-          </span>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => switchMode('demo')}
-          >
-            Preview Demo Mode
-          </button>
-        </div>
-      )}
-
       <main className="auth-main">
-        <section className="auth-card" aria-labelledby="auth-heading">
-          <div className="brand-mark" style={{ marginBlockEnd: '1rem' }}>
-            <span className="brand-badge" aria-hidden="true">
-              G
-            </span>
+        <div className="auth-shell">
+          <aside className="auth-hero" aria-label="Gym OS overview">
             <div>
-              <div style={{ fontSize: '1.125rem' }}>Gym OS</div>
-              <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                Reception &amp; Membership Desk (India)
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBlockEnd: '1.75rem' }}>
+                <span
+                  className="brand-badge"
+                  style={{ background: 'rgba(255,255,255,0.18)', boxShadow: 'none' }}
+                  aria-hidden="true"
+                >
+                  <IconDumbbell />
+                </span>
+                <div>
+                  <div style={{ fontSize: '1.25rem', fontWeight: 800 }}>Gym OS</div>
+                  <div style={{ fontSize: '0.82rem', opacity: 0.9 }}>
+                    Modern Gym Reception &amp; Ledger
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
 
-          {mode === 'supabase' && !schemaHealth.ready ? (
-            <div className="alert alert-error" role="alert" style={{ marginBlockEnd: '1rem' }}>
+              <h2
+                style={{
+                  margin: 0,
+                  fontSize: 'clamp(1.45rem, 1.2rem + 0.8vw, 1.85rem)',
+                  lineHeight: 1.2,
+                  fontWeight: 800,
+                }}
+              >
+                Replace paper registers with calm, dependable desk software.
+              </h2>
+
+              <ul className="auth-hero-list">
+                <li>
+                  <IconCheck />
+                  <span>
+                    <strong>Exact INR paise ledger:</strong> Zero floating-point rounding drift,
+                    manual receipts, and auditable reversals.
+                  </span>
+                </li>
+                <li>
+                  <IconCheck />
+                  <span>
+                    <strong>Separate validity &amp; dues:</strong> Track active plans with pending
+                    dues or expired paid plans cleanly.
+                  </span>
+                </li>
+                <li>
+                  <IconCheck />
+                  <span>
+                    <strong>Fast morning desk check-in:</strong> Search by name, code, or mobile
+                    digits with duplicate same-day protection.
+                  </span>
+                </li>
+                <li>
+                  <IconShield />
+                  <span>
+                    <strong>Isolated tenant security:</strong> Enforced by database Row Level
+                    Security &amp; staff role permissions.
+                  </span>
+                </li>
+              </ul>
+            </div>
+
+            <div style={{ fontSize: '0.8125rem', opacity: 0.8, paddingBlockStart: '1.25rem', borderBlockStart: '1px solid rgba(255,255,255,0.18)' }}>
+              Built for Indian fitness studios • INR (₹) • IST (Asia/Kolkata)
+            </div>
+          </aside>
+
+          <section className="auth-card" aria-labelledby="auth-heading">
+            <div className="brand-mark" style={{ marginBlockEnd: '1rem' }}>
+              <span className="brand-badge" aria-hidden="true">
+                <IconDumbbell />
+              </span>
               <div>
-                <strong>Database migration required:</strong> {schemaHealth.reason}
-                <div style={{ marginBlockStart: '0.5rem', display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    disabled={checkingSchema}
-                    onClick={checkSchema}
-                  >
-                    {checkingSchema ? 'Checking…' : 'Re-check Schema'}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => switchMode('demo')}
-                  >
-                    Open Local Demo Instead
-                  </button>
+                <div style={{ fontSize: '1.125rem' }}>Gym OS</div>
+                <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
+                  Run Your Gym Better
                 </div>
               </div>
             </div>
-          ) : null}
 
-          <h1 id="auth-heading" className="page-title" style={{ marginBlockEnd: '0.25rem' }}>
-            {mode === 'supabase' && authTab === 'signup'
-              ? 'Create owner account'
-              : 'Sign in to your gym'}
-          </h1>
-          <p className="page-subtitle" style={{ marginBlockEnd: '1rem' }}>
-            {mode === 'supabase'
-              ? 'Authenticated via Supabase Auth with PostgreSQL Row Level Security.'
-              : 'Local demo workspace with sample IronVault Fitness records.'}
-          </p>
+            {!schemaHealth.ready ? (
+              <div className="alert alert-error" role="alert" style={{ marginBlockEnd: '1rem' }}>
+                <div>
+                  <strong>Live database configuration required:</strong> {schemaHealth.reason}
+                  <div style={{ marginBlockStart: '0.5rem', display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      disabled={checkingSchema}
+                      onClick={checkSchema}
+                    >
+                      {checkingSchema ? 'Checking…' : 'Re-check Connection'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : null}
 
-          {mode === 'supabase' ? (
-            <div style={{ display: 'flex', gap: '0.5rem', marginBlockEnd: '1rem' }}>
+            <h1 id="auth-heading" className="page-title" style={{ marginBlockEnd: '0.25rem' }}>
+              {authTab === 'signup' ? 'Create owner account' : 'Sign in to your gym'}
+            </h1>
+            <p className="page-subtitle" style={{ marginBlockEnd: '0.875rem' }}>
+              Sign in with your gym staff email and password.
+            </p>
+
+            <div className="tablist" role="tablist" aria-label="Authentication mode">
               <button
                 type="button"
-                className={`btn btn-sm ${authTab === 'signin' ? 'btn-primary' : 'btn-secondary'}`}
+                role="tab"
+                className="tab-btn"
+                aria-selected={authTab === 'signin'}
                 onClick={() => {
                   setAuthTab('signin');
                   setErrorMessage(null);
@@ -266,7 +243,9 @@ export function LoginView({ onSignedIn, onNeedsWorkspaceSetup }: LoginViewProps)
               </button>
               <button
                 type="button"
-                className={`btn btn-sm ${authTab === 'signup' ? 'btn-primary' : 'btn-secondary'}`}
+                role="tab"
+                className="tab-btn"
+                aria-selected={authTab === 'signup'}
                 onClick={() => {
                   setAuthTab('signup');
                   setErrorMessage(null);
@@ -275,184 +254,130 @@ export function LoginView({ onSignedIn, onNeedsWorkspaceSetup }: LoginViewProps)
                 Register New Gym Owner
               </button>
             </div>
-          ) : null}
 
-          {infoMessage ? (
-            <div className="alert alert-success" role="status" style={{ marginBlockEnd: '1rem' }}>
-              <span>{infoMessage}</span>
-            </div>
-          ) : null}
-
-          {errorMessage ? (
-            <div className="alert alert-error" role="alert" style={{ marginBlockEnd: '1rem' }}>
-              <span>{errorMessage}</span>
-            </div>
-          ) : null}
-
-          <form className="form-stack" onSubmit={handleSubmit} noValidate>
-            {mode === 'supabase' && authTab === 'signup' ? (
-              <div className="field">
-                <label htmlFor="login-fullname" className="field-label">
-                  Owner full name <span aria-hidden="true">*</span>
-                </label>
-                <input
-                  id="login-fullname"
-                  name="full_name"
-                  type="text"
-                  className="field-input"
-                  autoComplete="name"
-                  required
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  onBlur={() => setTouched((t) => ({ ...t, fullName: true }))}
-                  aria-invalid={fullNameInvalid ? 'true' : 'false'}
-                  aria-describedby={fullNameInvalid ? fullNameErrorId : undefined}
-                />
-                {fullNameInvalid ? (
-                  <div id={fullNameErrorId} className="field-error">
-                    Error: Enter your full name (minimum 2 characters).
-                  </div>
-                ) : null}
+            {infoMessage ? (
+              <div className="alert alert-success" role="status" style={{ marginBlockEnd: '1rem' }}>
+                <span>{infoMessage}</span>
               </div>
             ) : null}
 
-            <div className="field">
-              <label htmlFor="login-email" className="field-label">
-                Staff email <span aria-hidden="true">*</span>
-              </label>
-              {mode === 'demo' ? (
-                <span id="login-email-hint" className="field-hint">
-                  Demo: owner@ironvault.demo or desk@ironvault.demo
-                </span>
-              ) : null}
-              <input
-                id="login-email"
-                name="email"
-                type="email"
-                className="field-input"
-                autoComplete="username"
-                spellCheck={false}
-                enterKeyHint="next"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                onBlur={() => setTouched((t) => ({ ...t, email: true }))}
-                aria-invalid={emailInvalid ? 'true' : 'false'}
-                aria-describedby={
-                  emailInvalid
-                    ? mode === 'demo'
-                      ? `login-email-hint ${emailErrorId}`
-                      : emailErrorId
-                    : mode === 'demo'
-                      ? 'login-email-hint'
-                      : undefined
-                }
-              />
-              {emailInvalid ? (
-                <div id={emailErrorId} className="field-error">
-                  Error: Enter a valid email address.
+            {errorMessage ? (
+              <div className="alert alert-error" role="alert" style={{ marginBlockEnd: '1rem' }}>
+                <span>{errorMessage}</span>
+              </div>
+            ) : null}
+
+            <form className="form-stack" onSubmit={handleSubmit} noValidate>
+              {authTab === 'signup' ? (
+                <div className="field">
+                  <label htmlFor="login-fullname" className="field-label">
+                    Owner full name <span aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    id="login-fullname"
+                    name="full_name"
+                    type="text"
+                    className="field-input"
+                    autoComplete="name"
+                    required
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    onBlur={() => setTouched((t) => ({ ...t, fullName: true }))}
+                    aria-invalid={fullNameInvalid ? 'true' : 'false'}
+                    aria-describedby={fullNameInvalid ? fullNameErrorId : undefined}
+                  />
+                  {fullNameInvalid ? (
+                    <div id={fullNameErrorId} className="field-error">
+                      Error: Enter your full name (minimum 2 characters).
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
-            </div>
 
-            <div className="field">
-              <label htmlFor="login-password" className="field-label">
-                Password <span aria-hidden="true">*</span>
-              </label>
-              <span id={passwordHintId} className="field-hint">
-                {mode === 'demo' ? (
-                  <>
-                    Demo password: <span className="mono">demo1234</span>
-                  </>
-                ) : authTab === 'signup' ? (
-                  'Minimum 6 characters.'
-                ) : (
-                  'Enter your Supabase Auth password.'
-                )}
-              </span>
-              <div className="password-wrap">
+              <div className="field">
+                <label htmlFor="login-email" className="field-label">
+                  Staff email <span aria-hidden="true">*</span>
+                </label>
                 <input
-                  id="login-password"
-                  name="password"
-                  type={showPassword ? 'text' : 'password'}
+                  id="login-email"
+                  name="email"
+                  type="email"
                   className="field-input"
-                  autoComplete={authTab === 'signup' ? 'new-password' : 'current-password'}
-                  enterKeyHint="done"
+                  autoComplete="username"
+                  spellCheck={false}
+                  enterKeyHint="next"
                   required
-                  minLength={minPasswordLen}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  onBlur={() => setTouched((t) => ({ ...t, password: true }))}
-                  aria-invalid={passwordInvalid ? 'true' : 'false'}
-                  aria-describedby={
-                    passwordInvalid ? `${passwordHintId} ${passwordErrorId}` : passwordHintId
-                  }
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  onBlur={() => setTouched((t) => ({ ...t, email: true }))}
+                  aria-invalid={emailInvalid ? 'true' : 'false'}
+                  aria-describedby={emailInvalid ? emailErrorId : undefined}
                 />
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  aria-pressed={showPassword}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  onClick={() => setShowPassword((prev) => !prev)}
-                >
-                  {showPassword ? 'Hide' : 'Show'}
-                </button>
+                {emailInvalid ? (
+                  <div id={emailErrorId} className="field-error">
+                    Error: Enter a valid email address.
+                  </div>
+                ) : null}
               </div>
-              {passwordInvalid ? (
-                <div id={passwordErrorId} className="field-error">
-                  Error: Password must be at least {minPasswordLen} characters.
-                </div>
-              ) : null}
-            </div>
 
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={submitting || (mode === 'supabase' && !schemaHealth.ready)}
-            >
-              {submitting
-                ? authTab === 'signup'
-                  ? 'Creating account…'
-                  : 'Signing in…'
-                : authTab === 'signup'
-                  ? 'Create Account'
-                  : 'Sign in'}
-            </button>
-          </form>
-
-          {mode === 'demo' ? (
-            <>
-              <hr
-                style={{
-                  border: 0,
-                  borderBlockStart: '1px solid var(--border-subtle)',
-                  marginBlock: '1.25rem',
-                }}
-              />
-              <div className="form-stack" style={{ gap: '0.625rem' }}>
-                <div style={{ fontSize: '0.875rem', fontWeight: 700 }}>
-                  Quick local demo access (no backend)
+              <div className="field">
+                <label htmlFor="login-password" className="field-label">
+                  Password <span aria-hidden="true">*</span>
+                </label>
+                <span id={passwordHintId} className="field-hint">
+                  {authTab === 'signup' ? 'Minimum 6 characters.' : 'Enter your account password.'}
+                </span>
+                <div className="password-wrap">
+                  <input
+                    id="login-password"
+                    name="password"
+                    type={showPassword ? 'text' : 'password'}
+                    className="field-input"
+                    autoComplete={authTab === 'signup' ? 'new-password' : 'current-password'}
+                    enterKeyHint="done"
+                    required
+                    minLength={minPasswordLen}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    onBlur={() => setTouched((t) => ({ ...t, password: true }))}
+                    aria-invalid={passwordInvalid ? 'true' : 'false'}
+                    aria-describedby={
+                      passwordInvalid ? `${passwordHintId} ${passwordErrorId}` : passwordHintId
+                    }
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    aria-pressed={showPassword}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    onClick={() => setShowPassword((prev) => !prev)}
+                  >
+                    {showPassword ? 'Hide' : 'Show'}
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  disabled={submitting}
-                  onClick={() => handleDemoRole('owner')}
-                >
-                  Enter Demo as Gym Owner / Admin
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  disabled={submitting}
-                  onClick={() => handleDemoRole('receptionist')}
-                >
-                  Enter Demo as Receptionist
-                </button>
+                {passwordInvalid ? (
+                  <div id={passwordErrorId} className="field-error">
+                    Error: Password must be at least {minPasswordLen} characters.
+                  </div>
+                ) : null}
               </div>
-            </>
-          ) : null}
-        </section>
+
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={submitting || !schemaHealth.ready}
+              >
+                {submitting
+                  ? authTab === 'signup'
+                    ? 'Creating account…'
+                    : 'Signing in…'
+                  : authTab === 'signup'
+                    ? 'Create Account'
+                    : 'Sign in'}
+              </button>
+            </form>
+          </section>
+        </div>
       </main>
     </div>
   );

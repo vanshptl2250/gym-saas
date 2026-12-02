@@ -1,45 +1,45 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { formatIndiaDate, formatIndiaTime, getTodayIstIso } from '../lib/date';
-import { formatIndiaPhone } from '../lib/phone';
 import { gymService, ServiceError } from '../services/serviceManager';
 import type { AttendanceView, MemberSummary } from '../types/domain';
 import { ValidityStatusBadge } from './Badges';
+import { IconAttendance } from './Icons';
+import { MemberQuickLookup } from './MemberQuickLookup';
 
 interface AttendanceViewProps {
   refreshKey: number;
   onOpenMember: (memberId: string) => void;
+  onNotify: (tone: 'success' | 'error' | 'info', text: string) => void;
   onDataMutated: () => void;
 }
 
 export function AttendanceView({
   refreshKey,
   onOpenMember,
+  onNotify,
   onDataMutated,
 }: AttendanceViewProps) {
-  const [selectedDate, setSelectedDate] = useState(getTodayIstIso());
+  const todayIst = getTodayIstIso();
+  const [selectedDate, setSelectedDate] = useState(todayIst);
   const [records, setRecords] = useState<AttendanceView[]>([]);
   const [members, setMembers] = useState<MemberSummary[]>([]);
-  const [selectedMemberId, setSelectedMemberId] = useState('');
   const [note, setNote] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [checkinBusy, setCheckinBusy] = useState(false);
-  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(
-    null,
-  );
+
+  const [hasLoaded, setHasLoaded] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
+    setLoading(!hasLoaded);
     setError(null);
     Promise.all([gymService.listAttendance(selectedDate), gymService.listMembers()])
       .then(([attList, memList]) => {
         if (cancelled) return;
         setRecords(attList);
         setMembers(memList);
-        if (!selectedMemberId && memList.length > 0) {
-          setSelectedMemberId(memList[0].id);
-        }
+        setHasLoaded(true);
       })
       .catch((err) => {
         if (!cancelled) {
@@ -54,25 +54,19 @@ export function AttendanceView({
     };
   }, [refreshKey, selectedDate]);
 
-  async function handleCheckin(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (!selectedMemberId) return;
+  async function handleInstantCheckin(member: MemberSummary) {
     setCheckinBusy(true);
-    setFeedback(null);
     try {
-      const rec = await gymService.checkInMember(selectedMemberId, note);
+      const rec = await gymService.checkInMember(member.id, note);
       setNote('');
       setSelectedDate(getTodayIstIso());
-      setFeedback({
-        type: 'success',
-        text: `Checked in ${rec.member_name} (${rec.member_code}) at ${formatIndiaTime(rec.checked_in_at)}.`,
-      });
+      onNotify(
+        'success',
+        `Checked in ${rec.member_name} (${rec.member_code}) at ${formatIndiaTime(rec.checked_in_at)}.`,
+      );
       onDataMutated();
     } catch (err) {
-      setFeedback({
-        type: 'error',
-        text: err instanceof ServiceError ? err.message : 'Unable to mark check-in.',
-      });
+      onNotify('error', err instanceof ServiceError ? err.message : 'Unable to mark check-in.');
     } finally {
       setCheckinBusy(false);
     }
@@ -84,46 +78,31 @@ export function AttendanceView({
         <div>
           <h1 className="page-title">Attendance Desk</h1>
           <p className="page-subtitle">
-            Record reception check-ins and inspect daily attendance logs (IST).
+            Search any member to log arrival at reception and review daily check-in history (IST).
           </p>
         </div>
       </div>
 
       <section className="card" style={{ marginBlockEnd: '1rem' }} aria-labelledby="att-form-h">
-        <h2 id="att-form-h" className="card-title" style={{ marginBlockEnd: '0.875rem' }}>
+        <h2 id="att-form-h" className="card-title" style={{ marginBlockEnd: '0.75rem' }}>
           Mark Check-in (Today IST)
         </h2>
 
-        {feedback ? (
-          <div
-            className={`alert ${feedback.type === 'success' ? 'alert-success' : 'alert-error'}`}
-            role={feedback.type === 'error' ? 'alert' : 'status'}
-            style={{ marginBlockEnd: '0.875rem' }}
-          >
-            <span>{feedback.text}</span>
-          </div>
-        ) : null}
+        <div className="toolbar" style={{ marginBlockEnd: 0 }}>
+          <MemberQuickLookup
+            members={members}
+            label="Member"
+            placeholder={
+              members.length === 0
+                ? 'No members registered yet…'
+                : 'Search name, code, or phone…'
+            }
+            actionLabel="Check in →"
+            busy={checkinBusy}
+            onSelectMember={handleInstantCheckin}
+          />
 
-        <form className="toolbar" style={{ marginBlockEnd: 0 }} onSubmit={handleCheckin}>
-          <div className="field" style={{ flex: '2 1 240px' }}>
-            <label htmlFor="att-member" className="field-label">
-              Member
-            </label>
-            <select
-              id="att-member"
-              className="field-select"
-              value={selectedMemberId}
-              onChange={(e) => setSelectedMemberId(e.target.value)}
-            >
-              {members.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.member_code} — {m.full_name} ({formatIndiaPhone(m.phone)})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="field" style={{ flex: '1 1 180px' }}>
+          <div className="field" style={{ flex: '1 1 180px', maxInlineSize: '260px' }}>
             <label htmlFor="att-note" className="field-label">
               Note (optional)
             </label>
@@ -136,13 +115,7 @@ export function AttendanceView({
               onChange={(e) => setNote(e.target.value)}
             />
           </div>
-
-          <div style={{ alignSelf: 'flex-end' }}>
-            <button type="submit" className="btn btn-primary" disabled={checkinBusy}>
-              {checkinBusy ? 'Recording…' : 'Mark Check-in'}
-            </button>
-          </div>
-        </form>
+        </div>
       </section>
 
       <div className="card toolbar">
@@ -158,6 +131,16 @@ export function AttendanceView({
             onChange={(e) => setSelectedDate(e.target.value)}
           />
         </div>
+        {selectedDate !== todayIst ? (
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            style={{ alignSelf: 'flex-end' }}
+            onClick={() => setSelectedDate(todayIst)}
+          >
+            Jump to Today
+          </button>
+        ) : null}
         <div style={{ alignSelf: 'flex-end', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
           Showing <strong>{records.length}</strong> check-in{records.length === 1 ? '' : 's'} for{' '}
           {formatIndiaDate(selectedDate)}
@@ -174,8 +157,11 @@ export function AttendanceView({
         </div>
       ) : records.length === 0 ? (
         <div className="empty-state">
+          <div className="empty-icon" aria-hidden="true">
+            <IconAttendance />
+          </div>
           <h3>No check-ins on {formatIndiaDate(selectedDate)}</h3>
-          <p>Mark a member check-in above or select another date.</p>
+          <p>Search a member above to log an arrival, or choose another date.</p>
         </div>
       ) : (
         <div className="table-wrapper" tabIndex={0} role="region" aria-label="Daily attendance list">

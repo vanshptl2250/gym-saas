@@ -1,4 +1,9 @@
-import { diffIsoDatesInDays } from '../lib/date';
+import {
+  addDaysToIsoDate,
+  diffIsoDatesInDays,
+  formatIndiaDate,
+  formatIndiaWeekday,
+} from '../lib/date';
 import { assertIntegerPaise, sumPaise } from '../lib/money';
 import type {
   Attendance,
@@ -231,6 +236,29 @@ export function buildDashboardSummaryFromData(
     .sort((a, b) => b.checked_in_at.localeCompare(a.checked_in_at))
     .map((a) => buildAttendanceView(a, summaries, staff));
 
+  const dailyCounts = new Map<string, number>();
+  for (const att of attendance) {
+    dailyCounts.set(att.checkin_date_ist, (dailyCounts.get(att.checkin_date_ist) ?? 0) + 1);
+  }
+  const attendanceSeries14d = [];
+  for (let offset = -13; offset <= 0; offset += 1) {
+    const iso = addDaysToIsoDate(todayIst, offset);
+    attendanceSeries14d.push({
+      date: iso,
+      day_label: formatIndiaWeekday(iso),
+      full_label: formatIndiaDate(iso),
+      count: dailyCounts.get(iso) ?? 0,
+    });
+  }
+
+  const membershipBreakdown = {
+    active: summaries.filter((m) => m.validity === 'active').length,
+    expiring_soon: expiringWithin7Days,
+    expired: expiredMemberships,
+    upcoming: summaries.filter((m) => m.validity === 'upcoming').length,
+    no_plan: summaries.filter((m) => m.validity === 'none').length,
+  };
+
   return {
     today_ist: todayIst,
     total_members: summaries.length,
@@ -242,6 +270,8 @@ export function buildDashboardSummaryFromData(
     today_checkins_count: todayCheckins.length,
     today_collections_paise: sumPaise(todayPayments.map((p) => p.amount_paise)),
     month_collections_paise: sumPaise(monthPayments.map((p) => p.amount_paise)),
+    attendance_series_14d: attendanceSeries14d,
+    membership_breakdown: membershipBreakdown,
     expiring_members: expiringMembers,
     dues_members: duesMembers,
     recent_checkins: todayCheckins.slice(0, 8),

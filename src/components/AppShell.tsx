@@ -1,10 +1,15 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { formatIndiaDate, getTodayIstIso } from '../lib/date';
-import type { SessionContext, UserRole } from '../types/domain';
+import { formatInrFromPaise } from '../lib/money';
+import type { MemberSummary, SessionContext } from '../types/domain';
+import { ValidityStatusBadge } from './Badges';
 import {
   IconAttendance,
+  IconBell,
   IconClose,
   IconDashboard,
+  IconDumbbell,
+  IconHeadset,
   IconMembers,
   IconMenu,
   IconPayments,
@@ -12,6 +17,7 @@ import {
   IconReports,
   IconSettings,
 } from './Icons';
+import { MemberQuickLookup } from './MemberQuickLookup';
 import { ModalDialog } from './ModalDialog';
 
 export type AppRoute =
@@ -27,25 +33,33 @@ export type AppRoute =
 interface NavItem {
   id: Exclude<AppRoute, 'member-detail'>;
   label: string;
+  shortLabel: string;
   icon: ReactNode;
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { id: 'dashboard', label: 'Dashboard', icon: <IconDashboard /> },
-  { id: 'members', label: 'Members', icon: <IconMembers /> },
-  { id: 'plans', label: 'Membership Plans', icon: <IconPlans /> },
-  { id: 'payments', label: 'Payments & Receipts', icon: <IconPayments /> },
-  { id: 'attendance', label: 'Attendance', icon: <IconAttendance /> },
-  { id: 'reports', label: 'Reports', icon: <IconReports /> },
-  { id: 'settings', label: 'Settings & Staff', icon: <IconSettings /> },
+  { id: 'dashboard', label: 'Dashboard', shortLabel: 'Home', icon: <IconDashboard /> },
+  { id: 'members', label: 'Members', shortLabel: 'Members', icon: <IconMembers /> },
+  { id: 'attendance', label: 'Attendance', shortLabel: 'Check-in', icon: <IconAttendance /> },
+  { id: 'payments', label: 'Payments', shortLabel: 'Payments', icon: <IconPayments /> },
+  { id: 'plans', label: 'Membership Plans', shortLabel: 'Plans', icon: <IconPlans /> },
+  { id: 'reports', label: 'Reports', shortLabel: 'Reports', icon: <IconReports /> },
+  { id: 'settings', label: 'Settings', shortLabel: 'Settings', icon: <IconSettings /> },
 ];
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'U';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
 
 interface AppShellProps {
   session: SessionContext;
   activeRoute: AppRoute;
+  quickMembers: MemberSummary[];
   onNavigate: (route: AppRoute) => void;
-  onSwitchDemoRole: (role: UserRole) => void;
-  onResetDemoData: () => Promise<void>;
+  onOpenMember: (memberId: string) => void;
   onSignOut: () => Promise<void>;
   children: ReactNode;
 }
@@ -53,23 +67,36 @@ interface AppShellProps {
 export function AppShell({
   session,
   activeRoute,
+  quickMembers,
   onNavigate,
-  onSwitchDemoRole,
-  onResetDemoData,
+  onOpenMember,
   onSignOut,
   children,
 }: AppShellProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
-  const [resetting, setResetting] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
 
   const drawerDialogRef = useRef<HTMLDialogElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLElement>(null);
+  const alertsPopoverRef = useRef<HTMLDivElement>(null);
+  const accountPopoverRef = useRef<HTMLDivElement>(null);
 
   const currentNavId = activeRoute === 'member-detail' ? 'members' : activeRoute;
   const todayLabel = formatIndiaDate(getTodayIstIso());
-  const isDemo = session.mode === 'demo';
+
+  const alertMembers = useMemo(
+    () =>
+      quickMembers
+        .filter(
+          (m) =>
+            m.validity === 'expiring_soon' ||
+            m.validity === 'expired' ||
+            m.outstanding_dues_paise > 0,
+        )
+        .slice(0, 8),
+    [quickMembers],
+  );
 
   useEffect(() => {
     const drawer = drawerDialogRef.current;
@@ -145,6 +172,15 @@ export function AppShell({
     closeDrawer();
   }
 
+  function hidePopovers() {
+    try {
+      alertsPopoverRef.current?.hidePopover?.();
+      accountPopoverRef.current?.hidePopover?.();
+    } catch {
+      // Ignore if popover is closed or unsupported.
+    }
+  }
+
   function renderNavList() {
     return (
       <ul className="nav-list">
@@ -159,7 +195,7 @@ export function AppShell({
                 onClick={() => handleNavClick(item.id)}
               >
                 {item.icon}
-                <span>{item.label}</span>
+                <span className="truncate-line">{item.label}</span>
               </button>
             </li>
           );
@@ -168,27 +204,52 @@ export function AppShell({
     );
   }
 
-  function renderAccountFooter() {
-    const otherRole: UserRole = session.user.role === 'owner' ? 'receptionist' : 'owner';
+  function renderSupportCard(compactMode = false) {
     return (
       <div className="sidebar-footer">
-        <div>
-          <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>{session.user.full_name}</div>
-          <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
-            Role: <strong>{session.user.role === 'owner' ? 'Owner / Admin' : 'Receptionist'}</strong>
-          </div>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.375rem' }}>
-          {isDemo ? (
+        {!compactMode ? (
+          <div className="sidebar-support-card">
+            <div className="support-icon-badge" aria-hidden="true">
+              <IconHeadset />
+            </div>
+            <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-primary)' }}>
+              Need Help?
+            </div>
+            <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+              Desk Shortcuts &amp; Support
+            </div>
             <button
               type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => onSwitchDemoRole(otherRole)}
+              className="btn btn-primary btn-sm"
+              style={{ width: '100%', marginBlockStart: '0.35rem' }}
+              onClick={() => {
+                closeDrawer();
+                setHelpOpen(true);
+              }}
             >
-              Switch to {otherRole === 'owner' ? 'Owner' : 'Receptionist'}
+              Get Help
             </button>
-          ) : null}
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onSignOut}>
+          </div>
+        ) : null}
+
+        <div className="sidebar-account-row">
+          <span className="avatar-circle" aria-hidden="true">
+            {getInitials(session.user.full_name)}
+          </span>
+          <div style={{ minInlineSize: 0, flex: 1 }}>
+            <div style={{ fontWeight: 700, fontSize: '0.84rem' }} className="truncate-line">
+              {session.user.full_name}
+            </div>
+            <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
+              {session.user.role === 'owner' ? 'Owner / Admin' : 'Receptionist'}
+            </div>
+          </div>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            style={{ paddingInline: '0.5rem', minBlockSize: '32px' }}
+            onClick={onSignOut}
+          >
             Sign out
           </button>
         </div>
@@ -202,24 +263,8 @@ export function AppShell({
         Skip to main content
       </a>
 
-      {isDemo ? (
-        <div className="demo-banner no-print" role="status">
-          <span>
-            <span className="demo-banner-strong">DEMO DATA MODE:</span> Local browser prototype for{' '}
-            <strong>{session.gym.name}</strong>. Do not store real member or payment records here.
-          </span>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => setConfirmResetOpen(true)}
-          >
-            Reset Demo Data
-          </button>
-        </div>
-      ) : null}
-
       <header className="mobile-topbar no-print">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', minInlineSize: 0 }}>
           <button
             type="button"
             className="btn btn-secondary btn-sm"
@@ -233,30 +278,42 @@ export function AppShell({
           </button>
           <div className="brand-mark">
             <span className="brand-badge" aria-hidden="true">
-              G
+              <IconDumbbell />
             </span>
-            <span>Gym OS</span>
+            <span className="truncate-line">{session.gym.name}</span>
           </div>
         </div>
-        <span className="badge badge-neutral">
-          {session.user.role === 'owner' ? 'Owner' : 'Receptionist'}
-        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+          <button
+            type="button"
+            className="icon-bell-btn"
+            popoverTarget="desk-alerts-popover"
+            aria-label={`Desk notifications (${alertMembers.length} pending alerts)`}
+            style={{ inlineSize: '36px', blockSize: '36px' }}
+          >
+            <IconBell />
+            {alertMembers.length > 0 ? (
+              <span className="bell-count tabular-nums">{alertMembers.length}</span>
+            ) : null}
+          </button>
+        </div>
       </header>
 
       <div className="shell-grid">
         <aside className="sidebar-desktop no-print" aria-label="Workspace sidebar">
-          <div className="brand-mark" style={{ marginBlockEnd: '1.25rem', paddingInline: '0.25rem' }}>
+          <div className="brand-mark" style={{ marginBlockEnd: '1rem', paddingInline: '0.35rem' }}>
             <span className="brand-badge" aria-hidden="true">
-              G
+              <IconDumbbell />
             </span>
-            <div>
-              <div style={{ fontSize: '1.05rem', lineHeight: 1.2 }}>Gym OS</div>
+            <div style={{ minInlineSize: 0 }}>
+              <div style={{ fontSize: '1.15rem', fontWeight: 800, lineHeight: 1.15 }}>Gym OS</div>
               <div
                 style={{
-                  fontSize: '0.78rem',
+                  fontSize: '0.76rem',
                   color: 'var(--text-secondary)',
                   fontWeight: 500,
                 }}
+                className="truncate-line"
               >
                 {session.gym.name}
               </div>
@@ -265,26 +322,141 @@ export function AppShell({
 
           <nav aria-label="Primary">{renderNavList()}</nav>
 
-          {renderAccountFooter()}
+          {renderSupportCard(false)}
         </aside>
 
         <div className="shell-main-column">
           <header className="desktop-header no-print">
-            <div>
-              <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>{session.gym.name}</div>
-              <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
-                {session.gym.city} • Currency: {session.gym.currency} • Today (IST): {todayLabel}
-              </div>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <span className={`badge ${isDemo ? 'badge-info' : 'badge-success'}`}>
-                {isDemo ? 'Demo Workspace' : 'Supabase Live'}
-              </span>
-              <span className="badge badge-neutral">
-                {session.user.role === 'owner' ? 'Owner / Admin' : 'Receptionist'}
-              </span>
+            <MemberQuickLookup
+              members={quickMembers}
+              label="Quick find member"
+              placeholder="Jump to member (name, ID, phone)…  Ctrl+K"
+              actionLabel="Open"
+              compact
+              enableGlobalShortcut
+              onSelectMember={(m) => onOpenMember(m.id)}
+            />
+
+            <div className="header-right-cluster">
+              <button
+                type="button"
+                className="icon-bell-btn bell-anchor"
+                popoverTarget="desk-alerts-popover"
+                aria-label={`Desk notifications (${alertMembers.length} pending alerts)`}
+                title="Expiring memberships & pending dues"
+              >
+                <IconBell />
+                {alertMembers.length > 0 ? (
+                  <span className="bell-count tabular-nums">{alertMembers.length}</span>
+                ) : null}
+              </button>
+
+              <button
+                type="button"
+                className="user-pill-btn account-anchor"
+                popoverTarget="desk-account-popover"
+              >
+                <span className="avatar-circle avatar-circle-purple" aria-hidden="true">
+                  {getInitials(session.user.full_name)}
+                </span>
+                <span style={{ fontWeight: 600, fontSize: '0.875rem' }}>
+                  {session.user.role === 'owner' ? 'Owner Desk' : 'Reception'}
+                </span>
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }} aria-hidden="true">
+                  ▾
+                </span>
+              </button>
             </div>
           </header>
+
+          {/* Anchored Desk Alerts Popover */}
+          <div
+            ref={alertsPopoverRef}
+            id="desk-alerts-popover"
+            popover="auto"
+            className="anchored-popover anchored-popover-alerts"
+            aria-label="Reception alerts"
+          >
+            <div className="popover-header">
+              <strong>Renewals &amp; Dues ({alertMembers.length})</strong>
+              <span className="badge badge-info">{todayLabel}</span>
+            </div>
+            {alertMembers.length === 0 ? (
+              <p style={{ margin: '0.5rem 0 0', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                All active plans and balances are up to date.
+              </p>
+            ) : (
+              <div className="popover-list">
+                {alertMembers.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    className="popover-item"
+                    onClick={() => {
+                      hidePopovers();
+                      onOpenMember(m.id);
+                    }}
+                  >
+                    <div style={{ minInlineSize: 0 }}>
+                      <div style={{ fontWeight: 600, fontSize: '0.875rem' }}>{m.full_name}</div>
+                      <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                        <span className="mono">{m.member_code}</span>
+                        {m.outstanding_dues_paise > 0
+                          ? ` • Due ${formatInrFromPaise(m.outstanding_dues_paise)}`
+                          : ''}
+                      </div>
+                    </div>
+                    <ValidityStatusBadge validity={m.validity} daysRemaining={m.days_remaining} />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Anchored User Account Popover */}
+          <div
+            ref={accountPopoverRef}
+            id="desk-account-popover"
+            popover="auto"
+            className="anchored-popover anchored-popover-account"
+            aria-label="Account menu"
+          >
+            <div className="popover-account-head">
+              <div style={{ fontWeight: 700 }}>{session.user.full_name}</div>
+              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                {session.user.email}
+              </div>
+              <div style={{ marginBlockStart: '0.35rem', display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                <span className="badge badge-neutral">
+                  {session.user.role === 'owner' ? 'Owner / Admin' : 'Receptionist'}
+                </span>
+                <span className="badge badge-info">{session.gym.city}</span>
+              </div>
+            </div>
+            <div className="popover-actions">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  hidePopovers();
+                  onNavigate('settings');
+                }}
+              >
+                Gym Settings &amp; Staff
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                style={{ color: 'var(--danger)' }}
+                onClick={() => {
+                  hidePopovers();
+                  onSignOut();
+                }}
+              >
+                Sign out
+              </button>
+            </div>
+          </div>
 
           <main id="main-content" tabIndex={-1} className="main-content">
             {children}
@@ -292,6 +464,26 @@ export function AppShell({
         </div>
       </div>
 
+      {/* Mobile Bottom Quick Bar */}
+      <nav className="mobile-bottom-nav no-print" aria-label="Quick mobile navigation">
+        {NAV_ITEMS.slice(0, 4).map((item) => {
+          const isCurrent = currentNavId === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              className="mobile-bottom-btn"
+              aria-current={isCurrent ? 'page' : undefined}
+              onClick={() => onNavigate(item.id)}
+            >
+              {item.icon}
+              <span>{item.shortLabel}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Mobile Navigation Drawer (<dialog>) */}
       <dialog
         ref={drawerDialogRef}
         id="mobile-nav-drawer"
@@ -303,74 +495,68 @@ export function AppShell({
           }
         }}
         onCancel={(e) => {
-          if (e.cancelable) {
-            e.preventDefault();
-            closeDrawer();
-          }
+          e.preventDefault();
+          closeDrawer();
         }}
       >
         <div ref={scrollerRef} className="Drawer-scroller">
-          <nav ref={sheetRef} className="Drawer-sheet" aria-label="Mobile navigation">
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <nav ref={sheetRef} className="Drawer-sheet" aria-label="Mobile menu">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
               <div className="brand-mark">
                 <span className="brand-badge" aria-hidden="true">
-                  G
+                  <IconDumbbell />
                 </span>
-                <span>{session.gym.name}</span>
+                <div style={{ minInlineSize: 0 }}>
+                  <div style={{ fontWeight: 800 }}>Gym OS</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }} className="truncate-line">
+                    {session.gym.name}
+                  </div>
+                </div>
               </div>
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
                 aria-label="Close navigation menu"
-                autoFocus
                 onClick={closeDrawer}
               >
                 <IconClose />
               </button>
             </div>
+
             {renderNavList()}
-            {renderAccountFooter()}
+
+            {renderSupportCard(true)}
           </nav>
         </div>
       </dialog>
 
+      {/* Help & Desk Shortcuts Dialog */}
       <ModalDialog
-        open={confirmResetOpen}
-        title="Reset local demo data?"
-        onClose={() => setConfirmResetOpen(false)}
+        open={helpOpen}
+        title="Gym OS Desk Guide & Shortcuts"
+        onClose={() => setHelpOpen(false)}
         footer={
-          <>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              autoFocus
-              onClick={() => setConfirmResetOpen(false)}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="btn btn-danger"
-              disabled={resetting}
-              onClick={async () => {
-                setResetting(true);
-                try {
-                  await onResetDemoData();
-                  setConfirmResetOpen(false);
-                } finally {
-                  setResetting(false);
-                }
-              }}
-            >
-              {resetting ? 'Resetting…' : 'Reset Demo Data'}
-            </button>
-          </>
+          <button type="button" className="btn btn-primary" onClick={() => setHelpOpen(false)}>
+            Got it
+          </button>
         }
       >
-        <p style={{ margin: 0 }}>
-          This restores the sample IronVault Fitness members, plans, manual payments, and attendance
-          records in your browser and discards any local demo changes you added.
-        </p>
+        <div className="form-stack">
+          <div className="alert alert-info">
+            <span>
+              <strong>Fast Member Search:</strong> Press <kbd>Ctrl</kbd>+<kbd>K</kbd> or{' '}
+              <kbd>/</kbd> anywhere to jump straight to any member&apos;s profile, dues, or plans.
+            </span>
+          </div>
+          <div>
+            <strong>How Validity &amp; Payments Work</strong>
+            <ul style={{ margin: '0.4rem 0 0', paddingInlineStart: '1.25rem', color: 'var(--text-secondary)' }}>
+              <li>Membership validity dates (IST) track calendar access independently of unpaid balance.</li>
+              <li>Payment ledger entries are immutable; Owners can post auditable reversals when needed.</li>
+              <li>Duplicate same-day attendance rules can be adjusted anytime under Settings.</li>
+            </ul>
+          </div>
+        </div>
       </ModalDialog>
     </div>
   );

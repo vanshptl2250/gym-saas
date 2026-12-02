@@ -41,6 +41,7 @@ export function RecordPaymentDialog({
 
   useEffect(() => {
     if (!open) return;
+    let cancelled = false;
     setError(null);
     setTouchedAmount(false);
     setPaymentDate(getTodayIstIso());
@@ -48,14 +49,25 @@ export function RecordPaymentDialog({
     setReference('');
     setNotes('');
 
-    gymService.listMembers().then((list) => {
-      setMembers(list);
-      const initialId =
-        preselectedMemberId && list.some((m) => m.id === preselectedMemberId)
-          ? preselectedMemberId
-          : list[0]?.id ?? '';
-      setMemberId(initialId);
-    });
+    gymService
+      .listMembers()
+      .then((list) => {
+        if (cancelled) return;
+        setMembers(list);
+        const initialId =
+          preselectedMemberId && list.some((m) => m.id === preselectedMemberId)
+            ? preselectedMemberId
+            : list[0]?.id ?? '';
+        setMemberId(initialId);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(err instanceof ServiceError ? err.message : 'Unable to load members.');
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [open, preselectedMemberId]);
 
   useEffect(() => {
@@ -64,9 +76,11 @@ export function RecordPaymentDialog({
       setMembershipId('');
       return;
     }
+    let cancelled = false;
     gymService
       .getMemberDetail(memberId)
       .then((detail) => {
+        if (cancelled) return;
         setMemberships(detail.memberships);
         const withDue = detail.memberships.find((m) => m.due_paise > 0) ?? detail.memberships[0];
         if (withDue) {
@@ -80,8 +94,11 @@ export function RecordPaymentDialog({
         }
       })
       .catch(() => {
-        setMemberships([]);
+        if (!cancelled) setMemberships([]);
       });
+    return () => {
+      cancelled = true;
+    };
   }, [open, memberId]);
 
   const parsedAmount = parseInrToPaise(amountInput);

@@ -1,6 +1,7 @@
 import { formatIndiaDate, formatIndiaDateTime } from '../lib/date';
 import { formatInrFromPaise } from '../lib/money';
 import { formatIndiaPhone } from '../lib/phone';
+import { formatPaymentMethod } from '../lib/paymentMethod';
 import type { GymTenant, PaymentView } from '../types/domain';
 import { ModalDialog } from './ModalDialog';
 
@@ -9,13 +10,6 @@ interface ReceiptDialogProps {
   gym: GymTenant;
   onClose: () => void;
 }
-
-const METHOD_LABELS: Record<PaymentView['method'], string> = {
-  upi: 'UPI',
-  cash: 'Cash',
-  card: 'Card (POS)',
-  bank_transfer: 'Bank Transfer (NEFT/IMPS)',
-};
 
 export function ReceiptDialog({ payment, gym, onClose }: ReceiptDialogProps) {
   return (
@@ -44,7 +38,13 @@ export function ReceiptDialog({ payment, gym, onClose }: ReceiptDialogProps) {
               </div>
             </div>
             <div style={{ textAlign: 'end' }}>
-              <div className="mono" style={{ fontWeight: 700 }}>
+              <span
+                className={`badge ${payment.entry_type === 'reversal' ? 'badge-danger' : 'badge-success'}`}
+                style={{ marginBlockEnd: '0.25rem' }}
+              >
+                {payment.entry_type === 'reversal' ? 'Audit Reversal' : 'Manual Receipt'}
+              </span>
+              <div className="mono" style={{ fontWeight: 700, fontSize: '0.92rem' }}>
                 {payment.receipt_number}
               </div>
               <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
@@ -63,7 +63,7 @@ export function ReceiptDialog({ payment, gym, onClose }: ReceiptDialogProps) {
             {payment.member_phone ? (
               <div className="receipt-row">
                 <dt>Mobile</dt>
-                <dd>{formatIndiaPhone(payment.member_phone)}</dd>
+                <dd className="tabular-nums">{formatIndiaPhone(payment.member_phone)}</dd>
               </div>
             ) : null}
             <div className="receipt-row">
@@ -71,15 +71,11 @@ export function ReceiptDialog({ payment, gym, onClose }: ReceiptDialogProps) {
               <dd>{payment.plan_name ?? 'General account payment'}</dd>
             </div>
             <div className="receipt-row">
-              <dt>Entry Type</dt>
-              <dd>{payment.entry_type === 'reversal' ? 'Audit Reversal' : 'Manual Payment'}</dd>
-            </div>
-            <div className="receipt-row">
               <dt>Payment Mode</dt>
-              <dd>{METHOD_LABELS[payment.method]}</dd>
+              <dd>{formatPaymentMethod(payment.method, 'long')}</dd>
             </div>
             <div className="receipt-row">
-              <dt>Reference</dt>
+              <dt>Reference / UTR</dt>
               <dd className="mono">{payment.reference || '—'}</dd>
             </div>
             <div className="receipt-row">
@@ -88,7 +84,7 @@ export function ReceiptDialog({ payment, gym, onClose }: ReceiptDialogProps) {
             </div>
             <div className="receipt-row">
               <dt>Recorded At (IST)</dt>
-              <dd>{formatIndiaDateTime(payment.created_at)}</dd>
+              <dd className="tabular-nums">{formatIndiaDateTime(payment.created_at)}</dd>
             </div>
             {payment.notes ? (
               <div className="receipt-row">

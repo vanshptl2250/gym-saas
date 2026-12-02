@@ -1,22 +1,50 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { AppShell, type AppRoute } from './components/AppShell';
-import { AssignMembershipDialog } from './components/AssignMembershipDialog';
-import { AttendanceView } from './components/AttendanceView';
 import { DashboardView } from './components/DashboardView';
 import { LoginView } from './components/LoginView';
-import { MemberDetailView } from './components/MemberDetailView';
-import { MemberFormDialog } from './components/MemberFormDialog';
-import { MembersView } from './components/MembersView';
-import { PaymentsView } from './components/PaymentsView';
-import { PlansView } from './components/PlansView';
-import { ReceiptDialog } from './components/ReceiptDialog';
-import { RecordPaymentDialog } from './components/RecordPaymentDialog';
-import { ReportsView } from './components/ReportsView';
-import { SettingsView } from './components/SettingsView';
-import { WorkspaceSetupView } from './components/WorkspaceSetupView';
+import { ToastRegion, type ToastMessage } from './components/ToastRegion';
 import type { WorkspaceSetupPrompt } from './services/gymService';
 import { gymService } from './services/serviceManager';
-import type { Member, MemberSummary, PaymentView, SessionContext, UserRole } from './types/domain';
+import type { Member, MemberSummary, PaymentView, SessionContext } from './types/domain';
+
+const WorkspaceSetupView = lazy(() =>
+  import('./components/WorkspaceSetupView').then((m) => ({ default: m.WorkspaceSetupView })),
+);
+const MembersView = lazy(() =>
+  import('./components/MembersView').then((m) => ({ default: m.MembersView })),
+);
+const MemberDetailView = lazy(() =>
+  import('./components/MemberDetailView').then((m) => ({ default: m.MemberDetailView })),
+);
+const PlansView = lazy(() =>
+  import('./components/PlansView').then((m) => ({ default: m.PlansView })),
+);
+const PaymentsView = lazy(() =>
+  import('./components/PaymentsView').then((m) => ({ default: m.PaymentsView })),
+);
+const AttendanceView = lazy(() =>
+  import('./components/AttendanceView').then((m) => ({ default: m.AttendanceView })),
+);
+const ReportsView = lazy(() =>
+  import('./components/ReportsView').then((m) => ({ default: m.ReportsView })),
+);
+const SettingsView = lazy(() =>
+  import('./components/SettingsView').then((m) => ({ default: m.SettingsView })),
+);
+const MemberFormDialog = lazy(() =>
+  import('./components/MemberFormDialog').then((m) => ({ default: m.MemberFormDialog })),
+);
+const AssignMembershipDialog = lazy(() =>
+  import('./components/AssignPlanDialog').then((m) => ({
+    default: m.AssignMembershipDialog,
+  })),
+);
+const RecordPaymentDialog = lazy(() =>
+  import('./components/RecordPaymentDialog').then((m) => ({ default: m.RecordPaymentDialog })),
+);
+const ReceiptDialog = lazy(() =>
+  import('./components/ReceiptDialog').then((m) => ({ default: m.ReceiptDialog })),
+);
 
 const ROUTE_TITLES: Record<AppRoute, string> = {
   dashboard: 'Dashboard | Gym OS',
@@ -36,6 +64,7 @@ export function App() {
   const [route, setRoute] = useState<AppRoute>('dashboard');
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [quickMembers, setQuickMembers] = useState<MemberSummary[]>([]);
 
   const [memberDialogOpen, setMemberDialogOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<Member | null>(null);
@@ -46,6 +75,16 @@ export function App() {
   const [paymentMemberId, setPaymentMemberId] = useState<string | undefined>(undefined);
 
   const [receiptPayment, setReceiptPayment] = useState<PaymentView | null>(null);
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  const pushToast = useCallback((tone: ToastMessage['tone'], text: string) => {
+    const id = `toast_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    setToasts((prev) => [...prev.slice(-3), { id, tone, text }]);
+  }, []);
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
 
   useEffect(() => {
     async function bootstrap() {
@@ -68,6 +107,54 @@ export function App() {
     bootstrap();
   }, []);
 
+  const sessionKey = session
+    ? `${session.mode}:${session.gym.id}:${session.user.auth_user_id}:${session.user.role}:${session.gym.name}`
+    : null;
+
+  useEffect(() => {
+    if (!sessionKey) {
+      setQuickMembers([]);
+      return;
+    }
+    let cancelled = false;
+    gymService
+      .listMembers()
+      .then((list) => {
+        if (!cancelled) setQuickMembers(list);
+      })
+      .catch(() => {
+        if (!cancelled) setQuickMembers([]);
+      });
+    void gymService.listPlans().catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionKey, refreshKey]);
+
+  // Warm-import secondary routes/dialogs quietly during idle time so route navigation is instant.
+  useEffect(() => {
+    if (!sessionKey) return;
+    const warm = () => {
+      void import('./components/MembersView');
+      void import('./components/PaymentsView');
+      void import('./components/AttendanceView');
+      void import('./components/PlansView');
+      void import('./components/MemberDetailView');
+      void import('./components/ReportsView');
+      void import('./components/SettingsView');
+      void import('./components/MemberFormDialog');
+      void import('./components/AssignPlanDialog');
+      void import('./components/RecordPaymentDialog');
+      void import('./components/ReceiptDialog');
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(warm, { timeout: 1500 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = window.setTimeout(warm, 180);
+    return () => window.clearTimeout(timer);
+  }, [sessionKey]);
+
   useEffect(() => {
     if (workspacePrompt) {
       document.title = 'Set Up Gym Workspace | Gym OS';
@@ -79,7 +166,22 @@ export function App() {
   function bumpRefresh() {
     setRefreshKey((k) => k + 1);
     gymService.getSession().then((s) => {
-      if (s) setSession(s);
+      if (!s) return;
+      setSession((prev) => {
+        if (
+          prev &&
+          prev.mode === s.mode &&
+          prev.user.auth_user_id === s.user.auth_user_id &&
+          prev.user.role === s.user.role &&
+          prev.gym.name === s.gym.name &&
+          prev.gym.city === s.gym.city &&
+          prev.gym.phone === s.gym.phone &&
+          prev.gym.duplicate_checkin_rule === s.gym.duplicate_checkin_rule
+        ) {
+          return prev;
+        }
+        return s;
+      });
     });
   }
 
@@ -103,21 +205,6 @@ export function App() {
     setPaymentDialogOpen(true);
   }
 
-  async function handleSwitchRole(role: UserRole) {
-    const next = await gymService.signInDemoRole?.(role);
-    if (next) {
-      setSession(next);
-      bumpRefresh();
-    }
-  }
-
-  async function handleResetDemo() {
-    await gymService.resetDemoData?.();
-    setRoute('dashboard');
-    setSelectedMemberId(null);
-    bumpRefresh();
-  }
-
   async function handleSignOut() {
     await gymService.signOut();
     setSession(null);
@@ -125,6 +212,9 @@ export function App() {
     setRoute('dashboard');
     setSelectedMemberId(null);
   }
+
+  const anyModalOpen =
+    memberDialogOpen || Boolean(assignMember) || paymentDialogOpen || Boolean(receiptPayment);
 
   if (booting) {
     return (
@@ -138,16 +228,26 @@ export function App() {
 
   if (workspacePrompt && !session) {
     return (
-      <WorkspaceSetupView
-        prompt={workspacePrompt}
-        onCompleted={(nextSession) => {
-          setWorkspacePrompt(null);
-          setSession(nextSession);
-          setRoute('dashboard');
-          bumpRefresh();
-        }}
-        onSignOut={handleSignOut}
-      />
+      <Suspense
+        fallback={
+          <main className="auth-main">
+            <div className="loading-state" role="status">
+              <p>Loading workspace setup…</p>
+            </div>
+          </main>
+        }
+      >
+        <WorkspaceSetupView
+          prompt={workspacePrompt}
+          onCompleted={(nextSession) => {
+            setWorkspacePrompt(null);
+            setSession(nextSession);
+            setRoute('dashboard');
+            bumpRefresh();
+          }}
+          onSignOut={handleSignOut}
+        />
+      </Suspense>
     );
   }
 
@@ -167,123 +267,163 @@ export function App() {
     );
   }
 
+  const routeFallback = (
+    <div className="loading-state" role="status">
+      <p>Loading section…</p>
+    </div>
+  );
+
   return (
     <>
       <AppShell
         session={session}
         activeRoute={route}
+        quickMembers={quickMembers}
         onNavigate={(nextRoute) => setRoute(nextRoute)}
-        onSwitchDemoRole={handleSwitchRole}
-        onResetDemoData={handleResetDemo}
+        onOpenMember={openMemberProfile}
         onSignOut={handleSignOut}
       >
         {route === 'dashboard' ? (
           <DashboardView
             refreshKey={refreshKey}
+            quickMembers={quickMembers}
             onOpenMember={openMemberProfile}
             onNewMember={openNewMemberDialog}
+            onRenewMember={(m) => setAssignMember(m)}
             onRecordPayment={openRecordPaymentDialog}
             onGoToSection={(r) => setRoute(r)}
+            onNotify={pushToast}
             onDataMutated={bumpRefresh}
           />
         ) : null}
 
-        {route === 'members' ? (
-          <MembersView
-            refreshKey={refreshKey}
-            onOpenMember={openMemberProfile}
-            onNewMember={openNewMemberDialog}
-          />
-        ) : null}
+        <Suspense fallback={routeFallback}>
+          {route === 'members' ? (
+            <MembersView
+              refreshKey={refreshKey}
+              onOpenMember={openMemberProfile}
+              onNewMember={openNewMemberDialog}
+              onNotify={pushToast}
+              onDataMutated={bumpRefresh}
+            />
+          ) : null}
 
-        {route === 'member-detail' && selectedMemberId ? (
-          <MemberDetailView
-            memberId={selectedMemberId}
-            refreshKey={refreshKey}
-            onBack={() => setRoute('members')}
-            onEditMember={openEditMemberDialog}
-            onAssignOrRenew={(m) => setAssignMember(m)}
-            onRecordPayment={openRecordPaymentDialog}
-            onOpenReceipt={(p) => setReceiptPayment(p)}
-            onDataMutated={bumpRefresh}
-          />
-        ) : null}
+          {route === 'member-detail' && selectedMemberId ? (
+            <MemberDetailView
+              memberId={selectedMemberId}
+              refreshKey={refreshKey}
+              onBack={() => setRoute('members')}
+              onEditMember={openEditMemberDialog}
+              onAssignOrRenew={(m) => setAssignMember(m)}
+              onRecordPayment={openRecordPaymentDialog}
+              onOpenReceipt={(p) => setReceiptPayment(p)}
+              onNotify={pushToast}
+              onDataMutated={bumpRefresh}
+            />
+          ) : null}
 
-        {route === 'plans' ? (
-          <PlansView
-            refreshKey={refreshKey}
-            userRole={session.user.role}
-            onDataMutated={bumpRefresh}
-          />
-        ) : null}
+          {route === 'plans' ? (
+            <PlansView
+              refreshKey={refreshKey}
+              userRole={session.user.role}
+              onNotify={pushToast}
+              onDataMutated={bumpRefresh}
+            />
+          ) : null}
 
-        {route === 'payments' ? (
-          <PaymentsView
-            refreshKey={refreshKey}
-            userRole={session.user.role}
-            onRecordPayment={() => openRecordPaymentDialog()}
-            onOpenReceipt={(p) => setReceiptPayment(p)}
-            onOpenMember={openMemberProfile}
-            onDataMutated={bumpRefresh}
-          />
-        ) : null}
+          {route === 'payments' ? (
+            <PaymentsView
+              refreshKey={refreshKey}
+              userRole={session.user.role}
+              onRecordPayment={() => openRecordPaymentDialog()}
+              onOpenReceipt={(p) => setReceiptPayment(p)}
+              onOpenMember={openMemberProfile}
+              onNotify={pushToast}
+              onDataMutated={bumpRefresh}
+            />
+          ) : null}
 
-        {route === 'attendance' ? (
-          <AttendanceView
-            refreshKey={refreshKey}
-            onOpenMember={openMemberProfile}
-            onDataMutated={bumpRefresh}
-          />
-        ) : null}
+          {route === 'attendance' ? (
+            <AttendanceView
+              refreshKey={refreshKey}
+              onOpenMember={openMemberProfile}
+              onNotify={pushToast}
+              onDataMutated={bumpRefresh}
+            />
+          ) : null}
 
-        {route === 'reports' ? <ReportsView refreshKey={refreshKey} /> : null}
+          {route === 'reports' ? <ReportsView refreshKey={refreshKey} /> : null}
 
-        {route === 'settings' ? (
-          <SettingsView
-            refreshKey={refreshKey}
-            userRole={session.user.role}
-            onDataMutated={bumpRefresh}
-          />
-        ) : null}
+          {route === 'settings' ? (
+            <SettingsView
+              refreshKey={refreshKey}
+              userRole={session.user.role}
+              onNotify={pushToast}
+              onDataMutated={bumpRefresh}
+            />
+          ) : null}
+        </Suspense>
       </AppShell>
 
-      <MemberFormDialog
-        open={memberDialogOpen}
-        editingMember={editingMember}
-        onClose={() => setMemberDialogOpen(false)}
-        onSaved={(savedMember) => {
-          setMemberDialogOpen(false);
-          bumpRefresh();
-          openMemberProfile(savedMember.id);
-        }}
-      />
+      <ToastRegion toasts={toasts} suppressed={anyModalOpen} onDismiss={dismissToast} />
 
-      <AssignMembershipDialog
-        open={Boolean(assignMember)}
-        member={assignMember}
-        onClose={() => setAssignMember(null)}
-        onAssigned={() => {
-          setAssignMember(null);
-          bumpRefresh();
-        }}
-      />
+      <Suspense fallback={null}>
+        {memberDialogOpen ? (
+          <MemberFormDialog
+            open={memberDialogOpen}
+            editingMember={editingMember}
+            onClose={() => setMemberDialogOpen(false)}
+            onSaved={(savedMember) => {
+              const wasEdit = Boolean(editingMember);
+              setMemberDialogOpen(false);
+              pushToast(
+                'success',
+                wasEdit
+                  ? `Updated ${savedMember.full_name} (${savedMember.member_code}).`
+                  : `Added member ${savedMember.full_name} (${savedMember.member_code}).`,
+              );
+              bumpRefresh();
+              openMemberProfile(savedMember.id);
+            }}
+          />
+        ) : null}
 
-      <RecordPaymentDialog
-        open={paymentDialogOpen}
-        preselectedMemberId={paymentMemberId}
-        onClose={() => setPaymentDialogOpen(false)}
-        onRecorded={(recordedPayment) => {
-          setPaymentDialogOpen(false);
-          bumpRefresh();
-          setReceiptPayment(recordedPayment);
-        }}
-      />
+        {assignMember ? (
+          <AssignMembershipDialog
+            open={Boolean(assignMember)}
+            member={assignMember}
+            onClose={() => setAssignMember(null)}
+            onAssigned={() => {
+              const targetName = assignMember?.full_name ?? 'member';
+              setAssignMember(null);
+              pushToast('success', `Membership assigned for ${targetName}.`);
+              bumpRefresh();
+            }}
+          />
+        ) : null}
 
-      <ReceiptDialog
-        payment={receiptPayment}
-        gym={session.gym}
-        onClose={() => setReceiptPayment(null)}
-      />
+        {paymentDialogOpen ? (
+          <RecordPaymentDialog
+            open={paymentDialogOpen}
+            preselectedMemberId={paymentMemberId}
+            onClose={() => setPaymentDialogOpen(false)}
+            onRecorded={(recordedPayment) => {
+              setPaymentDialogOpen(false);
+              pushToast('success', `Recorded receipt ${recordedPayment.receipt_number}.`);
+              bumpRefresh();
+              setReceiptPayment(recordedPayment);
+            }}
+          />
+        ) : null}
+
+        {receiptPayment ? (
+          <ReceiptDialog
+            payment={receiptPayment}
+            gym={session.gym}
+            onClose={() => setReceiptPayment(null)}
+          />
+        ) : null}
+      </Suspense>
     </>
   );
 }

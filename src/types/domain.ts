@@ -132,6 +132,21 @@ export interface AttendanceView extends Attendance {
   recorded_by_name: string;
 }
 
+export interface DailyAttendancePoint {
+  date: string;
+  day_label: string;
+  full_label: string;
+  count: number;
+}
+
+export interface MembershipStatusBreakdown {
+  active: number;
+  expiring_soon: number;
+  expired: number;
+  upcoming: number;
+  no_plan: number;
+}
+
 export interface DashboardSummary {
   today_ist: string;
   total_members: number;
@@ -143,6 +158,8 @@ export interface DashboardSummary {
   today_checkins_count: number;
   today_collections_paise: number;
   month_collections_paise: number;
+  attendance_series_14d: DailyAttendancePoint[];
+  membership_breakdown: MembershipStatusBreakdown;
   expiring_members: MemberSummary[];
   dues_members: MemberSummary[];
   recent_checkins: AttendanceView[];

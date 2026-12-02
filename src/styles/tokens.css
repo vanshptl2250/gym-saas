@@ -1,48 +1,64 @@
 :root {
   color-scheme: light;
 
-  /* Calm, professional light SaaS palette */
-  --bg-canvas: #f5f6f8;
+  /* Surfaces & Cool Studio Canvas */
+  --bg-canvas: #f4f7fb;
   --bg-surface: #ffffff;
-  --bg-subtle: #f0f2f5;
-  --bg-hover: #f8fafc;
+  --bg-subtle: #eff4fc;
+  --bg-elevated: #ffffff;
+  --bg-hover: #f7faff;
 
-  --text-primary: #111827;
-  --text-secondary: #4b5563;
-  --text-muted: #6b7280;
+  /* Ink & Typography (WCAG AA+ contrast) */
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
 
-  --border-subtle: #e5e7eb;
-  --border-strong: #9ca3af;
-  --border-input: #6b7280;
+  /* Borders (meets >= 3:1 non-text contrast for interactive controls) */
+  --border-subtle: #e5ebf5;
+  --border-strong: #cbd5e1;
+  --border-input: #64748b;
 
-  /* Brand & semantic accents (high contrast) */
-  --accent: #0f5132;
-  --accent-hover: #0b3d25;
-  --accent-soft: #e7f4ed;
-  --accent-text: #0b3d25;
+  /* Primary Brand Accent — Gym OS Royal Blue */
+  --accent: #1366f1;
+  --accent-hover: #0d53cc;
+  --accent-soft: #eaf1ff;
+  --accent-border: #bfdbfe;
+  --accent-text: #0e4ec4;
 
-  --info: #1d4ed8;
-  --info-soft: #eff6ff;
+  /* Category Icon Tile & Semantic Accents */
+  --success: #047857;
+  --success-soft: #dcfce7;
+  --success-border: #86efac;
 
-  --warning: #92400e;
+  --purple: #7c3aed;
+  --purple-soft: #f3e8ff;
+
+  --info: #0284c7;
+  --info-soft: #e0f2fe;
+  --info-border: #bae6fd;
+
+  --warning: #b45309;
   --warning-soft: #fef3c7;
-  --warning-border: #f59e0b;
+  --warning-border: #fcd34d;
 
-  --danger: #b91c1c;
+  --danger: #dc2626;
   --danger-soft: #fee2e2;
-  --danger-border: #dc2626;
+  --danger-border: #fca5a5;
 
-  --focus-ring: #0f5132;
+  --focus-ring: #1366f1;
 
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
+  /* Radii & Airy Card Elevation */
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
 
-  --shadow-sm: 0 1px 2px rgba(17, 24, 39, 0.05);
-  --shadow-md: 0 8px 24px rgba(17, 24, 39, 0.08);
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-sm: 0 4px 14px -2px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.03);
+  --shadow-card: 0 10px 28px -8px rgba(19, 102, 241, 0.08), 0 2px 8px rgba(15, 23, 42, 0.03);
+  --shadow-md: 0 18px 36px -8px rgba(15, 23, 42, 0.14), 0 4px 12px -2px rgba(15, 23, 42, 0.05);
 
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
   --font-mono: ui-monospace, 'Cascadia Code', 'Source Code Pro', Menlo, Consolas, monospace;
 
-  --sidebar-width: 248px;
+  --sidebar-width: 256px;
 }

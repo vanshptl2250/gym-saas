@@ -6,10 +6,16 @@ import type { DuplicateCheckinRule, GymTenant, UserProfile, UserRole } from '../
 interface SettingsViewProps {
   refreshKey: number;
   userRole: UserRole;
+  onNotify: (tone: 'success' | 'error' | 'info', text: string) => void;
   onDataMutated: () => void;
 }
 
-export function SettingsView({ refreshKey, userRole, onDataMutated }: SettingsViewProps) {
+export function SettingsView({
+  refreshKey,
+  userRole,
+  onNotify,
+  onDataMutated,
+}: SettingsViewProps) {
   const [gym, setGym] = useState<GymTenant | null>(null);
   const [staff, setStaff] = useState<UserProfile[]>([]);
   const [name, setName] = useState('');
@@ -20,11 +26,10 @@ export function SettingsView({ refreshKey, userRole, onDataMutated }: SettingsVi
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
+    setLoading(!gym);
     gymService
       .getGymSettings()
       .then((res) => {
@@ -54,7 +59,6 @@ export function SettingsView({ refreshKey, userRole, onDataMutated }: SettingsVi
   async function handleSave(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
-    setSavedNotice(null);
     setSaving(true);
     try {
       await gymService.updateGymSettings({
@@ -63,7 +67,7 @@ export function SettingsView({ refreshKey, userRole, onDataMutated }: SettingsVi
         phone,
         duplicate_checkin_rule: rule,
       });
-      setSavedNotice('Gym settings updated.');
+      onNotify('success', 'Gym profile and check-in rules saved.');
       onDataMutated();
     } catch (err) {
       setError(err instanceof ServiceError ? err.message : 'Could not update settings.');
@@ -86,7 +90,7 @@ export function SettingsView({ refreshKey, userRole, onDataMutated }: SettingsVi
         <div>
           <h1 className="page-title">Settings &amp; Staff Access</h1>
           <p className="page-subtitle">
-            Single-branch MVP gym configuration, check-in rules, and staff roster.
+            Single-branch MVP gym configuration, attendance policy, and staff directory.
           </p>
         </div>
       </div>
@@ -109,11 +113,6 @@ export function SettingsView({ refreshKey, userRole, onDataMutated }: SettingsVi
           {error ? (
             <div className="alert alert-error" role="alert" style={{ marginBlockEnd: '0.875rem' }}>
               <span>{error}</span>
-            </div>
-          ) : null}
-          {savedNotice ? (
-            <div className="alert alert-success" role="status" style={{ marginBlockEnd: '0.875rem' }}>
-              <span>{savedNotice}</span>
             </div>
           ) : null}
 
@@ -215,11 +214,10 @@ export function SettingsView({ refreshKey, userRole, onDataMutated }: SettingsVi
 
         <section className="card" aria-labelledby="staff-roster-h">
           <h2 id="staff-roster-h" className="card-title" style={{ marginBlockEnd: '0.5rem' }}>
-            Staff Accounts (Demo Roster)
+            Staff Directory
           </h2>
           <p style={{ margin: '0 0 0.875rem', fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
-            Production staff invitations and Supabase Auth + RLS tenant mapping will be wired in
-            the database &amp; auth slice.
+            Active staff accounts associated with this gym workspace.
           </p>
 
           <div className="table-wrapper" tabIndex={0} role="region" aria-labelledby="staff-roster-h">
@@ -244,6 +242,7 @@ export function SettingsView({ refreshKey, userRole, onDataMutated }: SettingsVi
                     </td>
                     <td data-label="Status">
                       <span className={`badge ${s.active ? 'badge-success' : 'badge-neutral'}`}>
+                        <span className="badge-dot" aria-hidden="true" />
                         {s.active ? 'Active' : 'Disabled'}
                       </span>
                     </td>
@@ -258,7 +257,7 @@ export function SettingsView({ refreshKey, userRole, onDataMutated }: SettingsVi
             style={{ marginBlockStart: '1rem', background: 'var(--bg-subtle)' }}
           >
             <div style={{ fontWeight: 700, fontSize: '0.875rem', marginBlockEnd: '0.25rem' }}>
-              Gym Desk Contact Preview
+              Receipt Header Contact Preview
             </div>
             <div style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
               {gym?.name} • {gym ? formatIndiaPhone(gym.phone) : '—'}

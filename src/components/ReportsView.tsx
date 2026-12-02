@@ -1,19 +1,13 @@
 import { useEffect, useState } from 'react';
 import { addDaysToIsoDate, formatIndiaDate, getTodayIstIso } from '../lib/date';
 import { formatInrFromPaise } from '../lib/money';
-import { gymService, ServiceError } from '../services/serviceManager';
+import { formatPaymentMethod } from '../lib/paymentMethod';
 import type { ReportsSnapshot } from '../services/gymService';
+import { gymService, ServiceError } from '../services/serviceManager';
 
 interface ReportsViewProps {
   refreshKey: number;
 }
-
-const METHOD_NAMES: Record<string, string> = {
-  upi: 'UPI',
-  cash: 'Cash',
-  card: 'Card (POS)',
-  bank_transfer: 'Bank Transfer',
-};
 
 export function ReportsView({ refreshKey }: ReportsViewProps) {
   const today = getTodayIstIso();
@@ -25,7 +19,7 @@ export function ReportsView({ refreshKey }: ReportsViewProps) {
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
+    setLoading(!snapshot);
     setError(null);
     gymService
       .getReports(fromDate, toDate)
@@ -45,42 +39,89 @@ export function ReportsView({ refreshKey }: ReportsViewProps) {
     };
   }, [refreshKey, fromDate, toDate]);
 
+  function applyPreset(daysBack: number | 'month') {
+    if (daysBack === 'month') {
+      setFromDate(`${today.slice(0, 7)}-01`);
+      setToDate(today);
+      return;
+    }
+    setFromDate(addDaysToIsoDate(today, -daysBack));
+    setToDate(today);
+  }
+
   return (
     <div>
       <div className="page-header">
         <div>
           <h1 className="page-title">Operational Reports</h1>
           <p className="page-subtitle">
-            Real totals derived directly from manual payment entries, reversals, memberships, and
-            attendance logs.
+            Exact paise-summed totals derived directly from manual payment entries, audit
+            reversals, memberships, and attendance logs.
           </p>
         </div>
       </div>
 
-      <div className="card toolbar">
-        <div className="field" style={{ maxInlineSize: '200px' }}>
-          <label htmlFor="rep-from" className="field-label">
-            From date
-          </label>
-          <input
-            id="rep-from"
-            type="date"
-            className="field-input"
-            value={fromDate}
-            onChange={(e) => setFromDate(e.target.value)}
-          />
+      <div className="card form-stack" style={{ marginBlockEnd: '1rem', gap: '0.75rem' }}>
+        <div className="pill-row" role="group" aria-label="Date range presets">
+          <button
+            type="button"
+            className="filter-pill"
+            aria-pressed={fromDate === today && toDate === today}
+            onClick={() => applyPreset(0)}
+          >
+            Today
+          </button>
+          <button
+            type="button"
+            className="filter-pill"
+            aria-pressed={fromDate === addDaysToIsoDate(today, -6) && toDate === today}
+            onClick={() => applyPreset(6)}
+          >
+            Last 7 Days
+          </button>
+          <button
+            type="button"
+            className="filter-pill"
+            aria-pressed={fromDate === `${today.slice(0, 7)}-01` && toDate === today}
+            onClick={() => applyPreset('month')}
+          >
+            This Month
+          </button>
+          <button
+            type="button"
+            className="filter-pill"
+            aria-pressed={fromDate === addDaysToIsoDate(today, -30) && toDate === today}
+            onClick={() => applyPreset(30)}
+          >
+            Last 30 Days
+          </button>
         </div>
-        <div className="field" style={{ maxInlineSize: '200px' }}>
-          <label htmlFor="rep-to" className="field-label">
-            To date
-          </label>
-          <input
-            id="rep-to"
-            type="date"
-            className="field-input"
-            value={toDate}
-            onChange={(e) => setToDate(e.target.value)}
-          />
+
+        <div className="toolbar" style={{ marginBlockEnd: 0 }}>
+          <div className="field" style={{ maxInlineSize: '200px' }}>
+            <label htmlFor="rep-from" className="field-label">
+              From date
+            </label>
+            <input
+              id="rep-from"
+              type="date"
+              className="field-input"
+              value={fromDate}
+              onChange={(e) => setFromDate(e.target.value)}
+            />
+          </div>
+          <div className="field" style={{ maxInlineSize: '200px' }}>
+            <label htmlFor="rep-to" className="field-label">
+              To date
+            </label>
+            <input
+              id="rep-to"
+              type="date"
+              className="field-input"
+              value={toDate}
+              onChange={(e) => setToDate(e.target.value)}
+            />
+          </div>
         </div>
       </div>
 
@@ -94,8 +135,8 @@ export function ReportsView({ refreshKey }: ReportsViewProps) {
         </div>
       ) : (
         <div className="form-stack">
-          <section className="kpi-grid" aria-label="Report summary">
-            <div className="kpi-card">
+          <section className="kpi-grid-4" aria-label="Report summary">
+            <div className="kpi-card kpi-card-info">
               <span className="kpi-label">Gross Collections</span>
               <span className="kpi-value tabular-nums">
                 {formatInrFromPaise(snapshot.total_collected_paise)}
@@ -104,24 +145,24 @@ export function ReportsView({ refreshKey }: ReportsViewProps) {
                 {formatIndiaDate(snapshot.from_date)} – {formatIndiaDate(snapshot.to_date)}
               </span>
             </div>
-            <div className="kpi-card">
+            <div className="kpi-card kpi-card-warning">
               <span className="kpi-label">Audit Reversals</span>
               <span className="kpi-value tabular-nums">
                 {formatInrFromPaise(snapshot.total_reversed_paise)}
               </span>
               <span className="kpi-meta">Reversed receipts in period</span>
             </div>
-            <div className="kpi-card">
+            <div className="kpi-card kpi-card-accent">
               <span className="kpi-label">Net Collections</span>
               <span className="kpi-value tabular-nums">
                 {formatInrFromPaise(snapshot.net_collections_paise)}
               </span>
               <span className="kpi-meta">Exact paise-summed total</span>
             </div>
-            <div className="kpi-card">
-              <span className="kpi-label">Check-ins in Period</span>
+            <div className="kpi-card kpi-card-danger">
+              <span className="kpi-label">Check-ins &amp; Dues</span>
               <span className="kpi-value tabular-nums">{snapshot.attendance_in_range}</span>
-              <span className="kpi-meta">
+              <span className="kpi-meta tabular-nums">
                 Current dues: {formatInrFromPaise(snapshot.outstanding_dues_paise)}
               </span>
             </div>
@@ -139,23 +180,43 @@ export function ReportsView({ refreshKey }: ReportsViewProps) {
                     <th scope="col" className="num-col">
                       Entries
                     </th>
+                    <th scope="col">Share</th>
                     <th scope="col" className="num-col">
                       Net Amount (INR)
                     </th>
                   </tr>
                 </thead>
                 <tbody>
-                  {snapshot.by_method.map((row) => (
-                    <tr key={row.method}>
-                      <th scope="row">{METHOD_NAMES[row.method] ?? row.method}</th>
-                      <td data-label="Entries" className="num-col tabular-nums">
-                        {row.count}
-                      </td>
-                      <td data-label="Net Amount (INR)" className="num-col tabular-nums">
-                        <strong>{formatInrFromPaise(row.net_paise, { showDecimals: 'always' })}</strong>
-                      </td>
-                    </tr>
-                  ))}
+                  {snapshot.by_method.map((row) => {
+                    const pct =
+                      snapshot.net_collections_paise > 0 && row.net_paise > 0
+                        ? Math.min(
+                            100,
+                            Math.round((row.net_paise * 100) / snapshot.net_collections_paise),
+                          )
+                        : 0;
+                    return (
+                      <tr key={row.method}>
+                        <th scope="row">{formatPaymentMethod(row.method, 'long')}</th>
+                        <td data-label="Entries" className="num-col tabular-nums">
+                          {row.count}
+                        </td>
+                        <td data-label="Share" style={{ minInlineSize: '140px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                            <div className="meter-track" aria-hidden="true">
+                              <div className="meter-fill" style={{ inlineSize: `${pct}%` }} />
+                            </div>
+                            <span className="tabular-nums" style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', minInlineSize: '3ch' }}>
+                              {pct}%
+                            </span>
+                          </div>
+                        </td>
+                        <td data-label="Net Amount (INR)" className="num-col tabular-nums">
+                          <strong>{formatInrFromPaise(row.net_paise, { showDecimals: 'always' })}</strong>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

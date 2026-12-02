@@ -1,33 +1,51 @@
-import { useEffect, useState } from 'react';
-import { formatIndiaDate } from '../lib/date';
+import { useEffect, useMemo, useState } from 'react';
+import { formatIndiaDate, formatIndiaTime } from '../lib/date';
 import { formatInrFromPaise } from '../lib/money';
 import { formatIndiaPhone } from '../lib/phone';
 import { gymService, ServiceError } from '../services/serviceManager';
 import type { MemberSummary } from '../types/domain';
 import { PaymentStatusPill, ValidityStatusBadge } from './Badges';
+import { IconMembers, IconPlus, IconSearch } from './Icons';
 
 interface MembersViewProps {
   refreshKey: number;
   onOpenMember: (memberId: string) => void;
   onNewMember: () => void;
+  onNotify: (tone: 'success' | 'error' | 'info', text: string) => void;
+  onDataMutated: () => void;
 }
 
-export function MembersView({ refreshKey, onOpenMember, onNewMember }: MembersViewProps) {
-  const [members, setMembers] = useState<MemberSummary[]>([]);
+const VALIDITY_PILLS: Array<{ id: string; label: string }> = [
+  { id: 'all', label: 'All' },
+  { id: 'active', label: 'Active' },
+  { id: 'expiring_soon', label: 'Expiring 7d' },
+  { id: 'expired', label: 'Expired' },
+  { id: 'none', label: 'No plan' },
+];
+
+export function MembersView({
+  refreshKey,
+  onOpenMember,
+  onNewMember,
+  onNotify,
+  onDataMutated,
+}: MembersViewProps) {
+  const [allMembers, setAllMembers] = useState<MemberSummary[]>([]);
   const [search, setSearch] = useState('');
   const [validity, setValidity] = useState('all');
   const [duesOnly, setDuesOnly] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [checkingInId, setCheckingInId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
+    setLoading((prev) => prev && allMembers.length === 0);
     setError(null);
     gymService
-      .listMembers({ search, validity, duesOnly })
+      .listMembers()
       .then((list) => {
-        if (!cancelled) setMembers(list);
+        if (!cancelled) setAllMembers(list);
       })
       .catch((err) => {
         if (!cancelled) {
@@ -40,7 +58,36 @@ export function MembersView({ refreshKey, onOpenMember, onNewMember }: MembersVi
     return () => {
       cancelled = true;
     };
-  }, [refreshKey, search, validity, duesOnly]);
+  }, [refreshKey]);
+
+  const members = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return allMembers.filter((m) => {
+      if (query) {
+        const hay = `${m.full_name} ${m.member_code} ${m.phone} ${m.email ?? ''}`.toLowerCase();
+        if (!hay.includes(query)) return false;
+      }
+      if (validity !== 'all' && m.validity !== validity) return false;
+      if (duesOnly && m.outstanding_dues_paise <= 0) return false;
+      return true;
+    });
+  }, [allMembers, search, validity, duesOnly]);
+
+  async function handleQuickCheckin(member: MemberSummary) {
+    setCheckingInId(member.id);
+    try {
+      const rec = await gymService.checkInMember(member.id);
+      onNotify(
+        'success',
+        `Checked in ${rec.member_name} (${rec.member_code}) at ${formatIndiaTime(rec.checked_in_at)}.`,
+      );
+      onDataMutated();
+    } catch (err) {
+      onNotify('error', err instanceof ServiceError ? err.message : 'Unable to mark check-in.');
+    } finally {
+      setCheckingInId(null);
+    }
+  }
 
   return (
     <div>
@@ -48,66 +95,72 @@ export function MembersView({ refreshKey, onOpenMember, onNewMember }: MembersVi
         <div>
           <h1 className="page-title">Members Directory</h1>
           <p className="page-subtitle">
-            Search by name, member ID, or mobile number. Membership validity and payment status are
-            displayed separately.
+            Search by name, member ID, or mobile number. Validity and dues status are shown side by
+            side.
           </p>
         </div>
         <div className="header-actions">
           <button type="button" className="btn btn-primary" onClick={onNewMember}>
-            + Add Member
+            <IconPlus />
+            <span>Add Member</span>
           </button>
         </div>
       </div>
 
       <search>
-        <form
-          className="card toolbar"
-          onSubmit={(e) => {
-            e.preventDefault();
-          }}
-        >
-          <div className="field toolbar-search">
-            <label htmlFor="member-search" className="field-label">
-              Search members
+        <form className="card form-stack" style={{ marginBlockEnd: '1rem', gap: '0.75rem' }} onSubmit={(e) => e.preventDefault()}>
+          <div className="toolbar" style={{ marginBlockEnd: 0 }}>
+            <div className="field toolbar-search">
+              <label htmlFor="member-search" className="visually-hidden">
+                Search members
+              </label>
+              <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                <span
+                  style={{
+                    position: 'absolute',
+                    insetInlineStart: '0.75rem',
+                    color: 'var(--text-muted)',
+                    pointerEvents: 'none',
+                  }}
+                >
+                  <IconSearch />
+                </span>
+                <input
+                  id="member-search"
+                  type="search"
+                  className="field-input"
+                  style={{ paddingInlineStart: '2.45rem' }}
+                  placeholder="Search name, code, or phone…"
+                  spellCheck={false}
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <label className="radio-option">
+              <input
+                type="checkbox"
+                checked={duesOnly}
+                onChange={(e) => setDuesOnly(e.target.checked)}
+              />
+              <span>Outstanding dues only</span>
             </label>
-            <input
-              id="member-search"
-              type="search"
-              className="field-input"
-              placeholder="Name, IV-1001, or mobile…"
-              spellCheck={false}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
           </div>
 
-          <div className="field" style={{ minInlineSize: '180px' }}>
-            <label htmlFor="member-validity-filter" className="field-label">
-              Membership validity
-            </label>
-            <select
-              id="member-validity-filter"
-              className="field-select"
-              value={validity}
-              onChange={(e) => setValidity(e.target.value)}
-            >
-              <option value="all">All statuses</option>
-              <option value="active">Active</option>
-              <option value="expiring_soon">Expiring in 7 days</option>
-              <option value="expired">Expired</option>
-              <option value="upcoming">Upcoming</option>
-              <option value="none">No plan</option>
-            </select>
+          <div className="pill-row" role="group" aria-label="Filter by validity status">
+            {VALIDITY_PILLS.map((pill) => (
+              <button
+                key={pill.id}
+                type="button"
+                className="filter-pill"
+                aria-pressed={validity === pill.id}
+                onClick={() => setValidity(pill.id)}
+              >
+                {pill.label}
+              </button>
+            ))}
           </div>
-
-          <label className="radio-option" style={{ alignSelf: 'flex-end', minBlockSize: '48px' }}>
-            <input
-              type="checkbox"
-              checked={duesOnly}
-              onChange={(e) => setDuesOnly(e.target.checked)}
-            />
-            <span>Outstanding dues only</span>
-          </label>
         </form>
       </search>
 
@@ -121,19 +174,27 @@ export function MembersView({ refreshKey, onOpenMember, onNewMember }: MembersVi
         </div>
       ) : members.length === 0 ? (
         <div className="empty-state">
+          <div className="empty-icon" aria-hidden="true">
+            <IconMembers />
+          </div>
           <h3>No matching members</h3>
-          <p>Try clearing filters or add a new member to this gym.</p>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => {
-              setSearch('');
-              setValidity('all');
-              setDuesOnly(false);
-            }}
-          >
-            Clear Filters
-          </button>
+          <p>Try clearing filters or register a new gym member.</p>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'center' }}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => {
+                setSearch('');
+                setValidity('all');
+                setDuesOnly(false);
+              }}
+            >
+              Clear Filters
+            </button>
+            <button type="button" className="btn btn-primary" onClick={onNewMember}>
+              + Add Member
+            </button>
+          </div>
         </div>
       ) : (
         <div className="table-wrapper" tabIndex={0} role="region" aria-label="Members list">
@@ -149,7 +210,7 @@ export function MembersView({ refreshKey, onOpenMember, onNewMember }: MembersVi
                   Dues (INR)
                 </th>
                 <th scope="col" className="num-col">
-                  Profile
+                  Actions
                 </th>
               </tr>
             </thead>
@@ -163,7 +224,7 @@ export function MembersView({ refreshKey, onOpenMember, onNewMember }: MembersVi
                       {m.status === 'inactive' ? ' • Inactive account' : ''}
                     </div>
                   </th>
-                  <td data-label="Mobile" className="tabular-nums">
+                  <td data-label="Mobile" className="tabular-nums cell-nowrap">
                     {formatIndiaPhone(m.phone)}
                   </td>
                   <td data-label="Current Plan">
@@ -193,14 +254,24 @@ export function MembersView({ refreshKey, onOpenMember, onNewMember }: MembersVi
                       '₹0'
                     )}
                   </td>
-                  <td data-label="Profile" className="num-col">
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      onClick={() => onOpenMember(m.id)}
-                    >
-                      Open Profile
-                    </button>
+                  <td data-label="Actions" className="num-col">
+                    <div style={{ display: 'inline-flex', gap: '0.35rem', flexWrap: 'nowrap', justifyContent: 'flex-end' }}>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        disabled={checkingInId === m.id || m.status !== 'active'}
+                        onClick={() => handleQuickCheckin(m)}
+                      >
+                        {checkingInId === m.id ? 'Checking…' : 'Check in'}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => onOpenMember(m.id)}
+                      >
+                        Open
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}

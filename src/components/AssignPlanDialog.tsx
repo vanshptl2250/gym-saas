@@ -25,6 +25,7 @@ export function AssignMembershipDialog({
   onAssigned,
 }: AssignMembershipDialogProps) {
   const [plans, setPlans] = useState<MembershipPlan[]>([]);
+  const [loadingPlans, setLoadingPlans] = useState(true);
   const [planId, setPlanId] = useState('');
   const [startDate, setStartDate] = useState(getTodayIstIso());
 
@@ -40,7 +41,9 @@ export function AssignMembershipDialog({
 
   useEffect(() => {
     if (!open || !member) return;
+    let cancelled = false;
     setError(null);
+    setLoadingPlans((prev) => prev && plans.length === 0);
     const todayIst = getTodayIstIso();
     const suggestedStart = suggestRenewalStartDate(
       member.latest_membership?.end_date ?? null,
@@ -48,19 +51,34 @@ export function AssignMembershipDialog({
     );
     setStartDate(suggestedStart);
 
-    gymService.listPlans().then((allPlans) => {
-      const activePlans = allPlans.filter((p) => p.active);
-      setPlans(activePlans);
-      if (activePlans.length > 0) {
-        const defaultPlan = activePlans[0];
-        setPlanId(defaultPlan.id);
-        setAmountInput(paiseToInputString(defaultPlan.price_paise));
-      }
-    });
+    gymService
+      .listPlans()
+      .then((allPlans) => {
+        if (cancelled) return;
+        const activePlans = allPlans.filter((p) => p.active);
+        setPlans(activePlans);
+        if (activePlans.length > 0) {
+          const defaultPlan = activePlans[0];
+          setPlanId(defaultPlan.id);
+          setAmountInput(paiseToInputString(defaultPlan.price_paise));
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(err instanceof ServiceError ? err.message : 'Unable to load membership plans.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingPlans(false);
+      });
+
     setCollectNow(true);
     setMethod('upi');
     setReference('');
     setNotes('');
+    return () => {
+      cancelled = true;
+    };
   }, [open, member]);
 
   const selectedPlan = plans.find((p) => p.id === planId) ?? null;
@@ -157,7 +175,11 @@ export function AssignMembershipDialog({
             </div>
           ) : null}
 
-          {plans.length === 0 ? (
+          {loadingPlans && plans.length === 0 ? (
+            <div className="loading-state" role="status">
+              <p>Loading membership plans…</p>
+            </div>
+          ) : plans.length === 0 ? (
             <div className="empty-state">
               <h3>No active membership plans</h3>
               <p>Create or activate a plan under Membership Plans first.</p>
