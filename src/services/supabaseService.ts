@@ -69,6 +69,12 @@ function mapPgError(error: unknown, fallbackMessage: string): ServiceError {
     return new ServiceError('CONFLICT', msg);
   }
   if (code === '42501') {
+    if (msg.toLowerCase().includes('permission denied for table')) {
+      return new ServiceError(
+        'SCHEMA_MISSING',
+        'Database table permissions for authenticated users are not granted yet. Run supabase/migrations/002_grant_authenticated_privileges.sql in your Supabase SQL Editor.',
+      );
+    }
     return new ServiceError('FORBIDDEN', 'Permission denied by database Row Level Security policy.');
   }
   if (msg.toLowerCase().includes('already checked in')) {
@@ -177,6 +183,35 @@ export class SupabaseGymService implements GymDataService {
 
   async getSchemaStatus(): Promise<SchemaHealth> {
     const sb = this.client();
+    const { data: userData } = await sb.auth.getUser();
+
+    if (userData.user) {
+      const { error: profErr } = await sb
+        .from('user_profiles')
+        .select('auth_user_id')
+        .eq('auth_user_id', userData.user.id)
+        .maybeSingle();
+
+      if (profErr) {
+        if (profErr.code === 'PGRST205') {
+          return {
+            ready: false,
+            reason:
+              'Database schema is not created yet. Run supabase/migrations/001_initial_schema.sql in your Supabase SQL Editor.',
+          };
+        }
+        if (profErr.code === '42501' && profErr.message.toLowerCase().includes('permission denied for table')) {
+          return {
+            ready: false,
+            reason:
+              'Table permissions for authenticated users are missing. Run supabase/migrations/002_grant_authenticated_privileges.sql in your Supabase SQL Editor.',
+          };
+        }
+        return { ready: false, reason: profErr.message };
+      }
+      return { ready: true };
+    }
+
     const { error } = await sb.from('gyms').select('id').limit(1);
     if (error) {
       if (error.code === 'PGRST205') {
@@ -187,7 +222,6 @@ export class SupabaseGymService implements GymDataService {
         };
       }
       if (error.code === '42501') {
-        // RLS active & unauthenticated user blocked — schema exists!
         return { ready: true };
       }
       return { ready: false, reason: error.message };
@@ -306,6 +340,12 @@ export class SupabaseGymService implements GymDataService {
     });
     if (error) {
       throw new ServiceError('VALIDATION', error.message);
+    }
+    if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      throw new ServiceError(
+        'CONFLICT',
+        'An account with this email already exists. Switch to Sign in instead.',
+      );
     }
     if (!data.session) {
       return {

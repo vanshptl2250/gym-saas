@@ -604,3 +604,28 @@ drop policy if exists attendance_insert_gym on public.attendance;
 create policy attendance_insert_gym on public.attendance
   for insert to authenticated
   with check (gym_id = public.current_gym_id());
+
+-- ============================================================================
+-- 7. Least-Privilege Schema & Table Grants
+-- ============================================================================
+
+grant usage on schema public to authenticated;
+
+revoke all on
+  public.gyms,
+  public.user_profiles,
+  public.members,
+  public.membership_plans,
+  public.member_memberships,
+  public.payments,
+  public.attendance
+from anon, public;
+
+grant select, update on public.gyms to authenticated;
+grant select, update on public.user_profiles to authenticated;
+grant select, insert, update on public.members to authenticated;
+grant select, insert, update on public.membership_plans to authenticated;
+grant select, insert, update on public.member_memberships to authenticated;
+grant select, insert on public.payments to authenticated;
+grant select, insert on public.attendance to authenticated;
+
