@@ -98,7 +98,7 @@ export function createInitialDemoState(todayIst: string = getTodayIstIso()): Dem
     {
       id: 'mem_1',
       gym_id: gymId,
-      member_code: 'IV-1001',
+      member_code: '1',
       full_name: 'Rohan Kulkarni',
       phone: '9880123456',
       email: 'rohan.k@example.in',
@@ -111,7 +111,7 @@ export function createInitialDemoState(todayIst: string = getTodayIstIso()): Dem
     {
       id: 'mem_2',
       gym_id: gymId,
-      member_code: 'IV-1002',
+      member_code: '2',
       full_name: 'Ananya Iyer',
       phone: '9900456789',
       email: 'ananya.iyer@example.in',
@@ -124,7 +124,7 @@ export function createInitialDemoState(todayIst: string = getTodayIstIso()): Dem
     {
       id: 'mem_3',
       gym_id: gymId,
-      member_code: 'IV-1003',
+      member_code: '3',
       full_name: 'Vikramjit Singh Gill',
       phone: '9811778899',
       joined_at: addDaysToIsoDate(todayIst, -45),
@@ -136,7 +136,7 @@ export function createInitialDemoState(todayIst: string = getTodayIstIso()): Dem
     {
       id: 'mem_4',
       gym_id: gymId,
-      member_code: 'IV-1004',
+      member_code: '4',
       full_name: 'Meera Krishnan',
       phone: '9741223344',
       email: 'meera.krishnan@example.in',
@@ -149,7 +149,7 @@ export function createInitialDemoState(todayIst: string = getTodayIstIso()): Dem
     {
       id: 'mem_5',
       gym_id: gymId,
-      member_code: 'IV-1005',
+      member_code: '5',
       full_name: 'Siddharth Verma',
       phone: '9820334455',
       joined_at: addDaysToIsoDate(todayIst, -10),
@@ -161,7 +161,7 @@ export function createInitialDemoState(todayIst: string = getTodayIstIso()): Dem
     {
       id: 'mem_6',
       gym_id: gymId,
-      member_code: 'IV-1006',
+      member_code: '6',
       full_name: 'Kavya Hegde',
       phone: '9611889900',
       email: 'kavya.hegde@example.in',
@@ -627,7 +627,7 @@ export function createInitialDemoState(todayIst: string = getTodayIstIso()): Dem
     memberships,
     payments,
     attendance,
-    nextMemberSeq: 1007,
+    nextMemberSeq: 7,
     nextReceiptSeq: 11,
   };
 }

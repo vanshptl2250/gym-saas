@@ -128,7 +128,7 @@ export function QrPosterDialog({
             <li>Open your phone camera and scan this QR code at reception.</li>
             <li>
               Enter your unique <strong>Member ID</strong> provided at registration (e.g.{' '}
-              <span className="mono">IV-1001</span>).
+              <span className="mono">1</span>).
             </li>
             <li>Tap <strong>Mark My Attendance</strong> — instant once-per-day confirmation.</li>
           </ol>

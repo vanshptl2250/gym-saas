@@ -18,7 +18,7 @@ create table if not exists public.gyms (
   currency text not null default 'INR' check (currency = 'INR'),
   duplicate_checkin_rule text not null default 'block_same_day'
     check (duplicate_checkin_rule in ('block_same_day', 'allow_with_note')),
-  next_member_seq integer not null default 1001 check (next_member_seq >= 1),
+  next_member_seq integer not null default 1 check (next_member_seq >= 1),
   next_receipt_seq integer not null default 1 check (next_receipt_seq >= 1),
   created_at timestamptz not null default now()
 );
@@ -235,7 +235,7 @@ begin
       where id = new.gym_id
       returning next_member_seq - 1 into seq_num;
 
-      new.member_code := 'IV-' || seq_num::text;
+      new.member_code := seq_num::text;
     end if;
     new.created_at := now();
   end if;

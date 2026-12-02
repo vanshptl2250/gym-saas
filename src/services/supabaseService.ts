@@ -1276,7 +1276,7 @@ export class SupabaseGymService implements GymDataService {
     const cleanGymId = gymId.trim();
     const normalizedCode = memberCode.trim().replace(/\s+/g, '').toUpperCase();
     if (!normalizedCode) {
-      throw new ServiceError('VALIDATION', 'Enter your Member ID (for example IV-1001).');
+      throw new ServiceError('VALIDATION', 'Enter your Member ID (for example 1).');
     }
 
     const { data, error } = await sb.rpc('qr_check_in_by_member_code', {

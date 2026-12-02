@@ -138,8 +138,8 @@ export function MemberFormDialog({
         ) : (
           <div className="alert alert-info">
             <span>
-              Saving automatically generates a unique <strong>Member Attendance ID</strong> (e.g.{' '}
-              <span className="mono">IV-1001</span>) to share with the member for QR scan check-in.
+              Saving automatically generates a sequential <strong>Member Attendance ID</strong> (e.g.{' '}
+              <span className="mono">1</span>, <span className="mono">2</span>) to share with the member for QR scan check-in.
             </span>
           </div>
         )}

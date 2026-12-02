@@ -47,7 +47,7 @@ export function QrCheckinView({ gymId, onExitToDesk }: QrCheckinViewProps) {
     setResult(null);
 
     if (!memberCode.trim()) {
-      setError('Enter your Member ID provided at registration (for example IV-1001).');
+      setError('Enter your Member ID provided at registration (for example 1).');
       return;
     }
 
@@ -113,7 +113,7 @@ export function QrCheckinView({ gymId, onExitToDesk }: QrCheckinViewProps) {
           </h1>
           <p className="page-subtitle" style={{ marginBlockEnd: '1.15rem' }}>
             Enter the unique ID provided when your member profile was added (for example{' '}
-            <span className="mono">IV-1001</span> or <span className="mono">1001</span>) to mark
+            <span className="mono">1</span> or <span className="mono">2</span>) to mark
             today&apos;s attendance.
           </p>
 
@@ -154,14 +154,14 @@ export function QrCheckinView({ gymId, onExitToDesk }: QrCheckinViewProps) {
                 Member ID <span aria-hidden="true">*</span>
               </label>
               <span id="qr-member-hint" className="field-hint">
-                Provided at reception when your account was created (e.g. IV-1001)
+                Provided at reception when your account was created (e.g. 1)
               </span>
               <input
                 id="qr-member-id"
                 type="text"
                 className="field-input mono"
                 style={{ fontSize: '1.15rem', letterSpacing: '0.04em', textTransform: 'uppercase' }}
-                placeholder="IV-1001"
+                placeholder="1"
                 autoComplete="off"
                 autoFocus
                 required

@@ -105,10 +105,15 @@ test('expired membership deactivates account and QR Member ID matching works fle
   assert.equal(resolveEffectiveMemberStatus('active', 'expiring_soon'), 'active');
   assert.equal(resolveEffectiveMemberStatus('active', 'upcoming'), 'active');
 
-  // Reception QR Member ID matching accepts full code, lowercase, spaces, or numeric suffix
+  // Reception QR Member ID matching accepts sequential IDs (1, 2), spaces, #prefix, or legacy IV-* IDs
+  assert.equal(matchesMemberAttendanceId('1', '1'), true);
+  assert.equal(matchesMemberAttendanceId('1', ' 1 '), true);
+  assert.equal(matchesMemberAttendanceId('1', '#1'), true);
+  assert.equal(matchesMemberAttendanceId('1', 'iv-1'), true);
+  assert.equal(matchesMemberAttendanceId('1', '2'), false);
   assert.equal(matchesMemberAttendanceId('IV-1001', 'IV-1001'), true);
   assert.equal(matchesMemberAttendanceId('IV-1001', ' iv-1001 '), true);
   assert.equal(matchesMemberAttendanceId('IV-1001', '1001'), true);
   assert.equal(matchesMemberAttendanceId('IV-1001', 'IV-1002'), false);
-  assert.equal(matchesMemberAttendanceId('IV-1001', ''), false);
+  assert.equal(matchesMemberAttendanceId('1', ''), false);
 });

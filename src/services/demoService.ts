@@ -305,7 +305,7 @@ export class DemoGymService implements GymDataService {
     }
 
     const nowIso = new Date().toISOString();
-    const memberCode = `IV-${this.state.nextMemberSeq++}`;
+    const memberCode = String(this.state.nextMemberSeq++);
     const created: Member = {
       id: `mem_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       gym_id: gym.id,
@@ -725,7 +725,7 @@ export class DemoGymService implements GymDataService {
     }
     const clean = memberCode.trim().replace(/\s+/g, '').toUpperCase();
     if (!clean) {
-      throw new ServiceError('VALIDATION', 'Enter your Member ID (for example IV-1001).');
+      throw new ServiceError('VALIDATION', 'Enter your Member ID (for example 1).');
     }
     const matched = this.state.members.find((m) => matchesMemberAttendanceId(m.member_code, clean));
     if (!matched) {
