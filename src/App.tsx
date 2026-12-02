@@ -452,36 +452,39 @@ export function App() {
             open={memberDialogOpen}
             editingMember={editingMember}
             onClose={() => setMemberDialogOpen(false)}
-            onSaved={(savedMember) => {
-              const wasEdit = Boolean(editingMember);
-              setMemberDialogOpen(false);
+            onSaved={(savedMember, wasEdit) => {
               bumpRefresh();
-              if (!wasEdit && savedMember.status === 'inactive' && session.user.role === 'owner') {
-                const inactiveSummary: MemberSummary = {
-                  ...savedMember,
-                  latest_membership: null,
-                  validity: 'none',
-                  days_remaining: null,
-                  payment_status: 'no_plan',
-                  outstanding_dues_paise: 0,
-                  last_checkin_at: null,
-                };
+              if (wasEdit) {
+                setMemberDialogOpen(false);
                 pushToast(
-                  'info',
-                  `Member ${savedMember.full_name} added with ID ${savedMember.member_code} (Inactive). Assign a plan to activate.`,
+                  'success',
+                  `Updated ${savedMember.full_name} (${savedMember.member_code}).`,
                 );
-                setAssignMember(inactiveSummary);
-                setAssignPromptReason(
-                  `${savedMember.full_name} (ID: ${savedMember.member_code}) was created as an Inactive account. Select a membership plan to activate their account and enable QR check-in.`,
-                );
-                setAssignFallbackProfileId(savedMember.id);
-                return;
+                navigateDirectlyToProfile(savedMember.id);
               }
+            }}
+            onAssignPlanNow={(savedMember) => {
+              const inactiveSummary: MemberSummary = {
+                ...savedMember,
+                latest_membership: null,
+                validity: 'none',
+                days_remaining: null,
+                payment_status: 'no_plan',
+                outstanding_dues_paise: 0,
+                last_checkin_at: null,
+              };
+              setMemberDialogOpen(false);
+              setAssignMember(inactiveSummary);
+              setAssignPromptReason(
+                `${savedMember.full_name} (ID: ${savedMember.member_code}) is currently Inactive. Choose a plan and start date below to activate the account and enable QR check-in.`,
+              );
+              setAssignFallbackProfileId(savedMember.id);
+            }}
+            onViewProfile={(savedMember) => {
+              setMemberDialogOpen(false);
               pushToast(
-                'success',
-                wasEdit
-                  ? `Updated ${savedMember.full_name} (${savedMember.member_code}).`
-                  : `Added ${savedMember.full_name} — Attendance ID: ${savedMember.member_code}. Share this ID for Reception QR check-in.`,
+                'info',
+                `Added ${savedMember.full_name} with Attendance ID ${savedMember.member_code} (Inactive).`,
               );
               navigateDirectlyToProfile(savedMember.id);
             }}

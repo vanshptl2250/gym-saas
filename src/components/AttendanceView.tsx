@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { getIstMonthKey } from '../lib/calendar';
 import { addDaysToIsoDate, formatIndiaDate, formatIndiaTime, getTodayIstIso } from '../lib/date';
 import { gymService, ServiceError } from '../services/serviceManager';
-import type { AttendanceView, GymTenant, MemberSummary, UserRole } from '../types/domain';
+import type { AttendanceView as AttendanceRecordView, GymTenant, MemberSummary, UserRole } from '../types/domain';
+import { AttendanceCalendarBoard } from './AttendanceCalendarBoard';
 import { ValidityStatusBadge } from './Badges';
 import { IconAttendance, IconQrCode } from './Icons';
 import { MemberQuickLookup } from './MemberQuickLookup';
@@ -30,7 +32,8 @@ export function AttendanceView({
   const yesterdayIst = addDaysToIsoDate(todayIst, -1);
   const [selectedDate, setSelectedDate] = useState(todayIst);
   const [markDate, setMarkDate] = useState(todayIst);
-  const [records, setRecords] = useState<AttendanceView[]>([]);
+  const [calendarMonth, setCalendarMonth] = useState(() => getIstMonthKey(todayIst));
+  const [allRecords, setAllRecords] = useState<AttendanceRecordView[]>([]);
   const [members, setMembers] = useState<MemberSummary[]>([]);
   const [note, setNote] = useState('');
   const [loading, setLoading] = useState(true);
@@ -45,10 +48,10 @@ export function AttendanceView({
     let cancelled = false;
     setLoading(!hasLoaded);
     setError(null);
-    Promise.all([gymService.listAttendance(selectedDate), gymService.listMembers()])
+    Promise.all([gymService.listAttendance(), gymService.listMembers()])
       .then(([attList, memList]) => {
         if (cancelled) return;
-        setRecords(attList);
+        setAllRecords(attList);
         setMembers(memList);
         setHasLoaded(true);
       })
@@ -63,19 +66,49 @@ export function AttendanceView({
     return () => {
       cancelled = true;
     };
-  }, [refreshKey, selectedDate]);
+  }, [refreshKey]);
+
+  const recordsByDate = useMemo(() => {
+    const map = new Map<string, AttendanceRecordView[]>();
+    for (const rec of allRecords) {
+      const bucket = map.get(rec.checkin_date_ist);
+      if (bucket) {
+        bucket.push(rec);
+      } else {
+        map.set(rec.checkin_date_ist, [rec]);
+      }
+    }
+    return map;
+  }, [allRecords]);
+
+  const records = recordsByDate.get(selectedDate) ?? [];
+
+  const { monthCheckins, activeDaysInMonth } = useMemo(() => {
+    let total = 0;
+    const days = new Set<string>();
+    for (const rec of allRecords) {
+      if (rec.checkin_date_ist.startsWith(calendarMonth)) {
+        total += 1;
+        days.add(rec.checkin_date_ist);
+      }
+    }
+    return { monthCheckins: total, activeDaysInMonth: days.size };
+  }, [allRecords, calendarMonth]);
+
+  function handleSelectDateSync(nextDate: string) {
+    if (!nextDate) return;
+    setSelectedDate(nextDate);
+    setCalendarMonth(getIstMonthKey(nextDate));
+    if (nextDate <= todayIst) {
+      setMarkDate(nextDate);
+    }
+  }
 
   function handleMarkDateChange(nextDate: string) {
     setMarkDate(nextDate);
     if (nextDate) {
       setSelectedDate(nextDate);
-    }
-  }
-
-  function handleViewDateChange(nextDate: string) {
-    setSelectedDate(nextDate);
-    if (nextDate && nextDate <= todayIst) {
-      setMarkDate(nextDate);
+      setCalendarMonth(getIstMonthKey(nextDate));
     }
   }
 
@@ -85,8 +118,7 @@ export function AttendanceView({
       const targetDate = markDate || getTodayIstIso();
       const rec = await gymService.checkInMember(member.id, note, targetDate);
       setNote('');
-      setSelectedDate(rec.checkin_date_ist);
-      setMarkDate(rec.checkin_date_ist);
+      handleSelectDateSync(rec.checkin_date_ist);
       onNotify(
         'success',
         `Marked ${rec.member_name} (${rec.member_code}) present on ${formatIndiaDate(rec.checkin_date_ist)} at ${formatIndiaTime(rec.checked_in_at)}.`,
@@ -99,7 +131,7 @@ export function AttendanceView({
     }
   }
 
-  async function handleUnmark(att: AttendanceView) {
+  async function handleUnmark(att: AttendanceRecordView) {
     setUnmarkingId(att.id);
     try {
       await gymService.unmarkAttendance(att.id);
@@ -124,7 +156,7 @@ export function AttendanceView({
         <div>
           <h1 className="page-title">Attendance Desk</h1>
           <p className="page-subtitle">
-            Mark once-per-day member attendance, display the reception QR poster for self check-in, and review daily logs (IST).
+            Browse any month dynamically on the attendance calendar, mark daily check-ins (IST), or display the reception QR poster.
           </p>
         </div>
         <div className="header-actions">
@@ -171,7 +203,7 @@ export function AttendanceView({
             placeholder={
               members.length === 0
                 ? 'No members registered yet…'
-                : 'Search name, code, or phone…'
+                : 'Search name, ID, or phone…'
             }
             actionLabel={markDate === todayIst ? 'Check in →' : `Mark ${formatIndiaDate(markDate)} →`}
             busy={checkinBusy}
@@ -208,10 +240,56 @@ export function AttendanceView({
         </div>
       </section>
 
+      <div style={{ marginBlockEnd: '1rem' }}>
+        <AttendanceCalendarBoard
+          monthKey={calendarMonth}
+          todayIst={todayIst}
+          title="Dynamic Attendance Calendar Board"
+          subtitle="Click any day on the calendar to inspect its check-in list and set the check-in date above."
+          summaryPill={`${monthCheckins} check-in${monthCheckins === 1 ? '' : 's'} • ${activeDaysInMonth} active day${activeDaysInMonth === 1 ? '' : 's'}`}
+          selectedDate={selectedDate}
+          onChangeMonth={setCalendarMonth}
+          onJumpToday={() => handleSelectDateSync(todayIst)}
+          onSelectDate={handleSelectDateSync}
+          renderDayMeta={(dateIso, isFuture) => {
+            if (isFuture) {
+              return {
+                badgeText: '—',
+                intensity: 'none',
+                ariaStatus: 'Future date',
+                pressed: false,
+              };
+            }
+            const dayCount = recordsByDate.get(dateIso)?.length ?? 0;
+            const intensity =
+              dayCount === 0
+                ? 'none'
+                : dayCount <= 2
+                  ? 'low'
+                  : dayCount <= 5
+                    ? 'mid'
+                    : 'high';
+            const selected = selectedDate === dateIso;
+            return {
+              badgeText: dayCount === 0 ? '0' : `${dayCount} in`,
+              isMarked: dayCount > 0,
+              intensity,
+              pressed: selected,
+              ariaStatus: `${dayCount} check-in${dayCount === 1 ? '' : 's'}${selected ? ', selected' : ''}`,
+            };
+          }}
+          legend={[
+            { tone: 'selected', label: 'Selected Day' },
+            { tone: 'marked', label: 'Has Check-ins' },
+            { tone: 'today', label: 'Today (IST)' },
+          ]}
+        />
+      </div>
+
       <div className="card toolbar">
         <div className="field" style={{ maxInlineSize: '220px' }}>
           <label htmlFor="att-date" className="field-label">
-            View date (IST)
+            Selected day log (IST)
           </label>
           <input
             id="att-date"
@@ -219,7 +297,7 @@ export function AttendanceView({
             className="field-input"
             max={todayIst}
             value={selectedDate}
-            onChange={(e) => handleViewDateChange(e.target.value)}
+            onChange={(e) => handleSelectDateSync(e.target.value)}
           />
         </div>
         {selectedDate !== todayIst ? (
@@ -227,14 +305,14 @@ export function AttendanceView({
             type="button"
             className="btn btn-secondary btn-sm"
             style={{ alignSelf: 'flex-end' }}
-            onClick={() => handleViewDateChange(todayIst)}
+            onClick={() => handleSelectDateSync(todayIst)}
           >
             Jump to Today
           </button>
         ) : null}
         <div style={{ alignSelf: 'flex-end', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
           Showing <strong>{records.length}</strong> check-in{records.length === 1 ? '' : 's'} for{' '}
-          {formatIndiaDate(selectedDate)}
+          <strong>{formatIndiaDate(selectedDate)}</strong>
         </div>
       </div>
 
@@ -252,7 +330,7 @@ export function AttendanceView({
             <IconAttendance />
           </div>
           <h3>No check-ins on {formatIndiaDate(selectedDate)}</h3>
-          <p>Search a member above to log an arrival, or choose another date.</p>
+          <p>Search a member above to mark attendance on {formatIndiaDate(selectedDate)}, or pick another day on the calendar.</p>
         </div>
       ) : (
         <div className="table-wrapper" tabIndex={0} role="region" aria-label="Daily attendance list">

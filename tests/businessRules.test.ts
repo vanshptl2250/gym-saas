@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  buildCalendarMonthCells,
+  formatCalendarMonthTitle,
+  getIstMonthKey,
+  shiftMonthKey,
+} from '../src/lib/calendar.ts';
+import {
   addDaysToIsoDate,
   buildIstCheckinTimestamp,
   calculateMembershipEndDate,
@@ -116,4 +122,41 @@ test('expired membership deactivates account and QR Member ID matching works fle
   assert.equal(matchesMemberAttendanceId('IV-1001', '1001'), true);
   assert.equal(matchesMemberAttendanceId('IV-1001', 'IV-1002'), false);
   assert.equal(matchesMemberAttendanceId('1', ''), false);
+});
+
+test('dynamic monthly attendance calendar builds aligned weekday offsets and month rollovers', () => {
+  assert.equal(getIstMonthKey('2026-12-02'), '2026-12');
+  assert.equal(shiftMonthKey('2026-12', 1), '2027-01');
+  assert.equal(shiftMonthKey('2026-01', -1), '2025-12');
+  assert.equal(formatCalendarMonthTitle('2026-12'), 'December 2026');
+
+  // 2026-12-01 is Tuesday (Sun=0, Mon=1, Tue=2 -> 2 leading spacers + 31 days)
+  const decCells = buildCalendarMonthCells('2026-12', '2026-12-02');
+  assert.equal(decCells.length, 2 + 31);
+  assert.equal(decCells[0], null);
+  assert.equal(decCells[1], null);
+  assert.deepEqual(decCells[2], {
+    dateIso: '2026-12-01',
+    dayNumber: 1,
+    isToday: false,
+    isFuture: false,
+  });
+  assert.deepEqual(decCells[3], {
+    dateIso: '2026-12-02',
+    dayNumber: 2,
+    isToday: true,
+    isFuture: false,
+  });
+  assert.deepEqual(decCells[4], {
+    dateIso: '2026-12-03',
+    dayNumber: 3,
+    isToday: false,
+    isFuture: true,
+  });
+
+  // Leap year Feb 2024 has 29 days; non-leap Feb 2026 has 28 days (Sun start -> 0 spacers)
+  const feb2026 = buildCalendarMonthCells('2026-02', '2026-12-02');
+  assert.equal(feb2026.filter(Boolean).length, 28);
+  const feb2024 = buildCalendarMonthCells('2024-02', '2026-12-02');
+  assert.equal(feb2024.filter(Boolean).length, 29);
 });

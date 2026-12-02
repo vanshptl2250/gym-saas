@@ -1,11 +1,9 @@
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
+import { getIstMonthKey } from '../lib/calendar';
 import {
-  addDaysToIsoDate,
   formatIndiaDate,
   formatIndiaDateTime,
-  formatIndiaShortDay,
   formatIndiaTime,
-  formatIndiaWeekday,
   getTodayIstIso,
 } from '../lib/date';
 import { formatInrFromPaise } from '../lib/money';
@@ -14,6 +12,7 @@ import { formatIndiaPhone } from '../lib/phone';
 import type { MemberDetailResult } from '../services/gymService';
 import { gymService, ServiceError } from '../services/serviceManager';
 import type { AttendanceView, Member, MemberSummary, PaymentView, UserRole } from '../types/domain';
+import { AttendanceCalendarBoard } from './AttendanceCalendarBoard';
 import { LedgerEntryTypeBadge, PaymentStatusPill, ValidityStatusBadge } from './Badges';
 import { CopyButton } from './CopyButton';
 import { IconAttendance, IconPayments, IconPlans } from './Icons';
@@ -59,8 +58,27 @@ export function MemberDetailView({
   const [unmarkingId, setUnmarkingId] = useState<string | null>(null);
   const [attDate, setAttDate] = useState(todayIst);
   const [attNote, setAttNote] = useState('');
+  const [calendarMonth, setCalendarMonth] = useState(() => getIstMonthKey(todayIst));
   const [activeTab, setActiveTab] = useState<'memberships' | 'payments' | 'attendance'>('memberships');
   const memberCodeElId = useId();
+
+  const attendanceByDate = useMemo(() => {
+    const map = new Map<string, AttendanceView>();
+    for (const att of detail?.attendance ?? []) {
+      map.set(att.checkin_date_ist, att);
+    }
+    return map;
+  }, [detail]);
+
+  const monthPresentCount = useMemo(() => {
+    let count = 0;
+    for (const att of detail?.attendance ?? []) {
+      if (att.checkin_date_ist.startsWith(calendarMonth)) {
+        count += 1;
+      }
+    }
+    return count;
+  }, [detail, calendarMonth]);
 
   useEffect(() => {
     let cancelled = false;
@@ -508,53 +526,68 @@ export function MemberDetailView({
           aria-labelledby="tab-att"
           hidden={activeTab !== 'attendance'}
         >
-          {userRole === 'owner' ? (
-            <div
-              style={{
-                padding: '0.85rem',
-                borderRadius: 'var(--radius-sm)',
-                background: 'var(--bg-subtle)',
-                border: '1px solid var(--border-subtle)',
-                marginBlockEnd: '0.85rem',
+          <div style={{ marginBlockEnd: '0.85rem' }}>
+            <AttendanceCalendarBoard
+              monthKey={calendarMonth}
+              todayIst={todayIst}
+              title="Monthly Attendance Calendar"
+              subtitle={
+                userRole === 'owner'
+                  ? 'Click any date in any month to mark Present or unmark attendance.'
+                  : 'Green dates show recorded check-ins. Click a date to select it below.'
+              }
+              summaryPill={`${monthPresentCount} day${monthPresentCount === 1 ? '' : 's'} present`}
+              selectedDate={userRole === 'owner' ? null : attDate}
+              onChangeMonth={setCalendarMonth}
+              onJumpToday={() => {
+                setAttDate(todayIst);
               }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBlockEnd: '0.6rem' }}>
-                <strong style={{ fontSize: '0.875rem' }}>
-                  Quick Mark / Unmark Recent Days (Owner)
-                </strong>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                  Click any day to mark Present or unmark if recorded by mistake
-                </span>
-              </div>
-              <div className="quick-days-grid">
-                {Array.from({ length: 14 }, (_, idx) => {
-                  const dateIso = addDaysToIsoDate(todayIst, -idx);
-                  const existing = attendance.find((a) => a.checkin_date_ist === dateIso);
-                  const busy = togglingDate === dateIso;
-                  return (
-                    <button
-                      key={dateIso}
-                      type="button"
-                      className="day-toggle-chip"
-                      aria-pressed={Boolean(existing)}
-                      disabled={busy}
-                      onClick={() => handleOwnerToggleDate(dateIso, existing)}
-                    >
-                      <span style={{ fontSize: '0.72rem', opacity: 0.8 }}>
-                        {idx === 0 ? 'Today' : idx === 1 ? 'Yesterday' : formatIndiaWeekday(dateIso)}
-                      </span>
-                      <span style={{ fontWeight: 700, fontSize: '0.82rem' }}>
-                        {formatIndiaShortDay(dateIso)}
-                      </span>
-                      <span style={{ fontSize: '0.72rem', fontWeight: 600 }}>
-                        {busy ? 'Saving…' : existing ? '✓ Marked (Unmark)' : '+ Mark'}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ) : null}
+              onSelectDate={(dateIso) => {
+                if (userRole === 'owner') {
+                  void handleOwnerToggleDate(dateIso, attendanceByDate.get(dateIso));
+                } else {
+                  setAttDate(dateIso);
+                }
+              }}
+              renderDayMeta={(dateIso, isFuture) => {
+                if (isFuture) {
+                  return {
+                    badgeText: '—',
+                    intensity: 'none',
+                    ariaStatus: 'Future date',
+                    pressed: false,
+                  };
+                }
+                const existing = attendanceByDate.get(dateIso);
+                const busy = togglingDate === dateIso;
+                if (existing) {
+                  return {
+                    badgeText: userRole === 'owner' ? '✓ Unmark' : '✓ Present',
+                    isMarked: true,
+                    intensity: 'high',
+                    busy,
+                    pressed: true,
+                    ariaStatus:
+                      userRole === 'owner'
+                        ? `Present at ${formatIndiaTime(existing.checked_in_at)}, click to unmark`
+                        : `Present at ${formatIndiaTime(existing.checked_in_at)}`,
+                  };
+                }
+                return {
+                  badgeText: userRole === 'owner' ? '+ Mark' : '—',
+                  isMarked: false,
+                  intensity: 'none',
+                  busy,
+                  pressed: false,
+                  ariaStatus: userRole === 'owner' ? 'Not marked, click to mark present' : 'Not marked',
+                };
+              }}
+              legend={[
+                { tone: 'marked', label: 'Present' },
+                { tone: 'today', label: 'Today (IST)' },
+              ]}
+            />
+          </div>
 
           <form
             className="toolbar"
@@ -576,7 +609,11 @@ export function MemberDetailView({
                 className="field-input"
                 max={todayIst}
                 value={attDate}
-                onChange={(e) => setAttDate(e.target.value)}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setAttDate(next);
+                  if (next) setCalendarMonth(getIstMonthKey(next));
+                }}
               />
             </div>
             <div className="field" style={{ flex: '1 1 180px' }}>
