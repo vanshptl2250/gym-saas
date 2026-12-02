@@ -45,6 +45,15 @@ const RecordPaymentDialog = lazy(() =>
 const ReceiptDialog = lazy(() =>
   import('./components/ReceiptDialog').then((m) => ({ default: m.ReceiptDialog })),
 );
+const QrCheckinView = lazy(() =>
+  import('./components/QrCheckinView').then((m) => ({ default: m.QrCheckinView })),
+);
+
+function readQrGymIdFromUrl(): string | null {
+  if (typeof window === 'undefined') return null;
+  const val = new URL(window.location.href).searchParams.get('checkin');
+  return val && val.trim() ? val.trim() : null;
+}
 
 const ROUTE_TITLES: Record<AppRoute, string> = {
   dashboard: 'Dashboard | Gym OS',
@@ -58,6 +67,7 @@ const ROUTE_TITLES: Record<AppRoute, string> = {
 };
 
 export function App() {
+  const [qrGymId, setQrGymId] = useState<string | null>(() => readQrGymIdFromUrl());
   const [session, setSession] = useState<SessionContext | null>(null);
   const [workspacePrompt, setWorkspacePrompt] = useState<WorkspaceSetupPrompt | null>(null);
   const [booting, setBooting] = useState(true);
@@ -70,12 +80,20 @@ export function App() {
   const [editingMember, setEditingMember] = useState<Member | null>(null);
 
   const [assignMember, setAssignMember] = useState<MemberSummary | null>(null);
+  const [assignPromptReason, setAssignPromptReason] = useState<string | null>(null);
+  const [assignFallbackProfileId, setAssignFallbackProfileId] = useState<string | null>(null);
 
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
   const [paymentMemberId, setPaymentMemberId] = useState<string | undefined>(undefined);
 
   const [receiptPayment, setReceiptPayment] = useState<PaymentView | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  useEffect(() => {
+    const onPopState = () => setQrGymId(readQrGymIdFromUrl());
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   const pushToast = useCallback((tone: ToastMessage['tone'], text: string) => {
     const id = `toast_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -156,12 +174,13 @@ export function App() {
   }, [sessionKey]);
 
   useEffect(() => {
+    if (qrGymId) return;
     if (workspacePrompt) {
       document.title = 'Set Up Gym Workspace | Gym OS';
       return;
     }
     document.title = session ? ROUTE_TITLES[route] : 'Sign in | Gym OS';
-  }, [session, workspacePrompt, route]);
+  }, [qrGymId, session, workspacePrompt, route]);
 
   function bumpRefresh() {
     setRefreshKey((k) => k + 1);
@@ -185,9 +204,45 @@ export function App() {
     });
   }
 
-  function openMemberProfile(memberId: string) {
+  function navigateDirectlyToProfile(memberId: string) {
     setSelectedMemberId(memberId);
     setRoute('member-detail');
+  }
+
+  function openMemberProfile(memberId: string, knownMember?: MemberSummary) {
+    const candidate = knownMember ?? quickMembers.find((m) => m.id === memberId);
+    if (
+      session?.user.role === 'owner' &&
+      candidate &&
+      (candidate.status === 'inactive' || candidate.validity === 'expired')
+    ) {
+      setAssignMember(candidate);
+      setAssignPromptReason(
+        candidate.validity === 'expired'
+          ? `${candidate.full_name}'s membership expired, so the account is now Inactive. Renew or assign a plan to reactivate it, or skip to open the profile.`
+          : `${candidate.full_name}'s account is Inactive. Assign a membership plan first to reactivate check-in and QR access, or skip to open the profile.`,
+      );
+      setAssignFallbackProfileId(candidate.id);
+      return;
+    }
+    navigateDirectlyToProfile(memberId);
+  }
+
+  function openQrScanner(gymId: string) {
+    const url = new URL(window.location.href);
+    url.searchParams.set('checkin', gymId);
+    window.history.pushState({}, '', url.toString());
+    setQrGymId(gymId);
+  }
+
+  function exitQrScanner() {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('checkin');
+    window.history.pushState({}, '', url.toString());
+    setQrGymId(null);
+    if (session) {
+      bumpRefresh();
+    }
   }
 
   function openNewMemberDialog() {
@@ -215,6 +270,22 @@ export function App() {
 
   const anyModalOpen =
     memberDialogOpen || Boolean(assignMember) || paymentDialogOpen || Boolean(receiptPayment);
+
+  if (qrGymId) {
+    return (
+      <Suspense
+        fallback={
+          <main className="auth-main">
+            <div className="loading-state" role="status">
+              <p>Loading Reception QR Check-in…</p>
+            </div>
+          </main>
+        }
+      >
+        <QrCheckinView gymId={qrGymId} onExitToDesk={exitQrScanner} />
+      </Suspense>
+    );
+  }
 
   if (booting) {
     return (
@@ -311,10 +382,15 @@ export function App() {
           {route === 'member-detail' && selectedMemberId ? (
             <MemberDetailView
               memberId={selectedMemberId}
+              userRole={session.user.role}
               refreshKey={refreshKey}
               onBack={() => setRoute('members')}
               onEditMember={openEditMemberDialog}
-              onAssignOrRenew={(m) => setAssignMember(m)}
+              onAssignOrRenew={(m) => {
+                setAssignPromptReason(null);
+                setAssignFallbackProfileId(null);
+                setAssignMember(m);
+              }}
               onRecordPayment={openRecordPaymentDialog}
               onOpenReceipt={(p) => setReceiptPayment(p)}
               onNotify={pushToast}
@@ -346,7 +422,10 @@ export function App() {
           {route === 'attendance' ? (
             <AttendanceView
               refreshKey={refreshKey}
+              gym={session.gym}
+              userRole={session.user.role}
               onOpenMember={openMemberProfile}
+              onOpenQrScanner={() => openQrScanner(session.gym.id)}
               onNotify={pushToast}
               onDataMutated={bumpRefresh}
             />
@@ -376,14 +455,35 @@ export function App() {
             onSaved={(savedMember) => {
               const wasEdit = Boolean(editingMember);
               setMemberDialogOpen(false);
+              bumpRefresh();
+              if (!wasEdit && savedMember.status === 'inactive' && session.user.role === 'owner') {
+                const inactiveSummary: MemberSummary = {
+                  ...savedMember,
+                  latest_membership: null,
+                  validity: 'none',
+                  days_remaining: null,
+                  payment_status: 'no_plan',
+                  outstanding_dues_paise: 0,
+                  last_checkin_at: null,
+                };
+                pushToast(
+                  'info',
+                  `Member ${savedMember.full_name} added with ID ${savedMember.member_code} (Inactive). Assign a plan to activate.`,
+                );
+                setAssignMember(inactiveSummary);
+                setAssignPromptReason(
+                  `${savedMember.full_name} (ID: ${savedMember.member_code}) was created as an Inactive account. Select a membership plan to activate their account and enable QR check-in.`,
+                );
+                setAssignFallbackProfileId(savedMember.id);
+                return;
+              }
               pushToast(
                 'success',
                 wasEdit
                   ? `Updated ${savedMember.full_name} (${savedMember.member_code}).`
-                  : `Added member ${savedMember.full_name} (${savedMember.member_code}).`,
+                  : `Added ${savedMember.full_name} — Attendance ID: ${savedMember.member_code}. Share this ID for Reception QR check-in.`,
               );
-              bumpRefresh();
-              openMemberProfile(savedMember.id);
+              navigateDirectlyToProfile(savedMember.id);
             }}
           />
         ) : null}
@@ -392,12 +492,37 @@ export function App() {
           <AssignMembershipDialog
             open={Boolean(assignMember)}
             member={assignMember}
-            onClose={() => setAssignMember(null)}
+            promptReason={assignPromptReason}
+            onOpenProfileInstead={
+              assignFallbackProfileId
+                ? () => {
+                    const targetId = assignFallbackProfileId;
+                    setAssignMember(null);
+                    setAssignPromptReason(null);
+                    setAssignFallbackProfileId(null);
+                    navigateDirectlyToProfile(targetId);
+                  }
+                : null
+            }
+            onClose={() => {
+              setAssignMember(null);
+              setAssignPromptReason(null);
+              setAssignFallbackProfileId(null);
+            }}
             onAssigned={() => {
               const targetName = assignMember?.full_name ?? 'member';
+              const targetId = assignFallbackProfileId ?? assignMember?.id;
               setAssignMember(null);
-              pushToast('success', `Membership assigned for ${targetName}.`);
+              setAssignPromptReason(null);
+              setAssignFallbackProfileId(null);
+              pushToast(
+                'success',
+                `Membership activated for ${targetName}. Account is now Active.`,
+              );
               bumpRefresh();
+              if (assignFallbackProfileId && targetId) {
+                navigateDirectlyToProfile(targetId);
+              }
             }}
           />
         ) : null}

@@ -9,6 +9,7 @@ import {
   validateAttendanceDate,
 } from '../src/lib/date.ts';
 import { addPaise, formatInrFromPaise, parseInrToPaise } from '../src/lib/money.ts';
+import { matchesMemberAttendanceId, resolveEffectiveMemberStatus } from '../src/lib/memberLifecycle.ts';
 import { formatIndiaPhone, normalizeIndiaPhone } from '../src/lib/phone.ts';
 
 test('exact INR paise parsing avoids floating-point drift', () => {
@@ -92,4 +93,22 @@ test('previous-day attendance date validation and IST timestamp generation', () 
   // Backdated UTC timestamp converts deterministically back to the chosen IST calendar date
   const backdatedTs = buildIstCheckinTimestamp(yesterdayIst, todayIst);
   assert.equal(toIstDateFromTimestamp(backdatedTs), yesterdayIst);
+});
+
+test('expired membership deactivates account and QR Member ID matching works flexibly', () => {
+  // Any expired plan makes account inactive regardless of stored raw status
+  assert.equal(resolveEffectiveMemberStatus('active', 'expired'), 'inactive');
+  assert.equal(resolveEffectiveMemberStatus('inactive', 'expired'), 'inactive');
+
+  // Active / expiring_soon / upcoming plans keep account active when stored active
+  assert.equal(resolveEffectiveMemberStatus('active', 'active'), 'active');
+  assert.equal(resolveEffectiveMemberStatus('active', 'expiring_soon'), 'active');
+  assert.equal(resolveEffectiveMemberStatus('active', 'upcoming'), 'active');
+
+  // Reception QR Member ID matching accepts full code, lowercase, spaces, or numeric suffix
+  assert.equal(matchesMemberAttendanceId('IV-1001', 'IV-1001'), true);
+  assert.equal(matchesMemberAttendanceId('IV-1001', ' iv-1001 '), true);
+  assert.equal(matchesMemberAttendanceId('IV-1001', '1001'), true);
+  assert.equal(matchesMemberAttendanceId('IV-1001', 'IV-1002'), false);
+  assert.equal(matchesMemberAttendanceId('IV-1001', ''), false);
 });

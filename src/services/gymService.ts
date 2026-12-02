@@ -10,6 +10,8 @@ import type {
   MembershipWithFinancials,
   PaymentMethod,
   PaymentView,
+  QrCheckinResult,
+  QrGymInfo,
   SessionContext,
   UserProfile,
   UserRole,
@@ -127,6 +129,9 @@ export interface GymDataService {
 
   listAttendance(dateIso?: string): Promise<AttendanceView[]>;
   checkInMember(memberId: string, note?: string, dateIso?: string): Promise<AttendanceView>;
+  unmarkAttendance(attendanceId: string): Promise<void>;
+  getQrGymInfo?(gymId: string): Promise<QrGymInfo | null>;
+  qrCheckInByMemberCode?(gymId: string, memberCode: string): Promise<QrCheckinResult>;
 
   getReports(fromDate: string, toDate: string): Promise<ReportsSnapshot>;
 

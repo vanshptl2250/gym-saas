@@ -1,21 +1,28 @@
 import { useEffect, useState } from 'react';
 import { addDaysToIsoDate, formatIndiaDate, formatIndiaTime, getTodayIstIso } from '../lib/date';
 import { gymService, ServiceError } from '../services/serviceManager';
-import type { AttendanceView, MemberSummary } from '../types/domain';
+import type { AttendanceView, GymTenant, MemberSummary, UserRole } from '../types/domain';
 import { ValidityStatusBadge } from './Badges';
-import { IconAttendance } from './Icons';
+import { IconAttendance, IconQrCode } from './Icons';
 import { MemberQuickLookup } from './MemberQuickLookup';
+import { QrPosterDialog } from './QrPosterDialog';
 
 interface AttendanceViewProps {
   refreshKey: number;
+  gym: GymTenant;
+  userRole: UserRole;
   onOpenMember: (memberId: string) => void;
+  onOpenQrScanner: () => void;
   onNotify: (tone: 'success' | 'error' | 'info', text: string) => void;
   onDataMutated: () => void;
 }
 
 export function AttendanceView({
   refreshKey,
+  gym,
+  userRole,
   onOpenMember,
+  onOpenQrScanner,
   onNotify,
   onDataMutated,
 }: AttendanceViewProps) {
@@ -29,6 +36,8 @@ export function AttendanceView({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [checkinBusy, setCheckinBusy] = useState(false);
+  const [unmarkingId, setUnmarkingId] = useState<string | null>(null);
+  const [qrOpen, setQrOpen] = useState(false);
 
   const [hasLoaded, setHasLoaded] = useState(false);
 
@@ -90,14 +99,43 @@ export function AttendanceView({
     }
   }
 
+  async function handleUnmark(att: AttendanceView) {
+    setUnmarkingId(att.id);
+    try {
+      await gymService.unmarkAttendance(att.id);
+      onNotify(
+        'info',
+        `Unmarked ${att.member_name}'s attendance for ${formatIndiaDate(att.checkin_date_ist)}.`,
+      );
+      onDataMutated();
+    } catch (err) {
+      onNotify(
+        'error',
+        err instanceof ServiceError ? err.message : 'Unable to unmark attendance.',
+      );
+    } finally {
+      setUnmarkingId(null);
+    }
+  }
+
   return (
     <div>
       <div className="page-header">
         <div>
           <h1 className="page-title">Attendance Desk</h1>
           <p className="page-subtitle">
-            Mark once-per-day member attendance for today or missed previous days, and review daily check-in history (IST).
+            Mark once-per-day member attendance, display the reception QR poster for self check-in, and review daily logs (IST).
           </p>
+        </div>
+        <div className="header-actions">
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => setQrOpen(true)}
+          >
+            <IconQrCode />
+            <span>Reception QR Code</span>
+          </button>
         </div>
       </div>
 
@@ -227,7 +265,7 @@ export function AttendanceView({
                 <th scope="col">Recorded By</th>
                 <th scope="col">Note</th>
                 <th scope="col" className="num-col">
-                  Profile
+                  Actions
                 </th>
               </tr>
             </thead>
@@ -251,14 +289,27 @@ export function AttendanceView({
                   </td>
                   <td data-label="Recorded By">{r.recorded_by_name}</td>
                   <td data-label="Note">{r.note || '—'}</td>
-                  <td data-label="Profile" className="num-col">
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      onClick={() => onOpenMember(r.member_id)}
-                    >
-                      Open
-                    </button>
+                  <td data-label="Actions" className="num-col">
+                    <div style={{ display: 'inline-flex', gap: '0.35rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                      {userRole === 'owner' ? (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          style={{ color: 'var(--danger)' }}
+                          disabled={unmarkingId === r.id}
+                          onClick={() => handleUnmark(r)}
+                        >
+                          {unmarkingId === r.id ? 'Removing…' : 'Unmark'}
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => onOpenMember(r.member_id)}
+                      >
+                        Open
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -266,6 +317,13 @@ export function AttendanceView({
           </table>
         </div>
       )}
+
+      <QrPosterDialog
+        open={qrOpen}
+        gym={gym}
+        onClose={() => setQrOpen(false)}
+        onOpenScanner={onOpenQrScanner}
+      />
     </div>
   );
 }

@@ -127,6 +127,32 @@ export function MemberFormDialog({
       wide
     >
       <form className="form-stack" onSubmit={handleSubmit} noValidate>
+        {editingMember ? (
+          <div className="alert alert-info">
+            <span>
+              <strong>Member Attendance ID:</strong>{' '}
+              <span className="mono">{editingMember.member_code}</span> — Member uses this ID at
+              the reception QR code to mark daily attendance.
+            </span>
+          </div>
+        ) : (
+          <div className="alert alert-info">
+            <span>
+              Saving automatically generates a unique <strong>Member Attendance ID</strong> (e.g.{' '}
+              <span className="mono">IV-1001</span>) to share with the member for QR scan check-in.
+            </span>
+          </div>
+        )}
+
+        {status === 'inactive' ? (
+          <div className="alert alert-error">
+            <span>
+              <strong>Inactive account selected:</strong> Owners are prompted to assign a membership
+              plan next before opening this account so the member can check in.
+            </span>
+          </div>
+        ) : null}
+
         {submitError ? (
           <div className="alert alert-error" role="alert">
             <span>{submitError}</span>

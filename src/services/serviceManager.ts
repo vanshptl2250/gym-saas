@@ -76,6 +76,15 @@ export const gymService: GymDataService = {
   listAttendance: (dateIso) => getActiveService().listAttendance(dateIso),
   checkInMember: (memberId, note, dateIso) =>
     getActiveService().checkInMember(memberId, note, dateIso),
+  unmarkAttendance: (attendanceId) => getActiveService().unmarkAttendance(attendanceId),
+  getQrGymInfo: (gymId) => getActiveService().getQrGymInfo?.(gymId) ?? Promise.resolve(null),
+  qrCheckInByMemberCode: (gymId, memberCode) => {
+    const svc = getActiveService();
+    if (!svc.qrCheckInByMemberCode) {
+      throw new ServiceError('VALIDATION', 'QR self check-in is unavailable.');
+    }
+    return svc.qrCheckInByMemberCode(gymId, memberCode);
+  },
   getReports: (fromDate, toDate) => getActiveService().getReports(fromDate, toDate),
   getGymSettings: () => getActiveService().getGymSettings(),
   updateGymSettings: (patch) => getActiveService().updateGymSettings(patch),

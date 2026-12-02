@@ -164,9 +164,9 @@ export function IconSearch() {
   );
 }
 
-export function IconCheck() {
+export function IconCheck(props: SVGProps<SVGSVGElement>) {
   return (
-    <IconBase>
+    <IconBase {...props}>
       <path d="M20 6 9 17l-5-5" />
     </IconBase>
   );
@@ -209,6 +209,29 @@ export function IconMoon(props: SVGProps<SVGSVGElement>) {
   return (
     <IconBase {...props}>
       <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+    </IconBase>
+  );
+}
+
+export function IconQrCode(props: SVGProps<SVGSVGElement>) {
+  return (
+    <IconBase {...props}>
+      <rect x="3" y="3" width="7" height="7" rx="1" />
+      <rect x="14" y="3" width="7" height="7" rx="1" />
+      <rect x="3" y="14" width="7" height="7" rx="1" />
+      <path d="M14 14h3v3h-3z" />
+      <path d="M20 14v3h-3" />
+      <path d="M14 20h7" />
+      <path d="M20 17v3" />
+    </IconBase>
+  );
+}
+
+export function IconCopy(props: SVGProps<SVGSVGElement>) {
+  return (
+    <IconBase {...props}>
+      <rect x="9" y="9" width="13" height="13" rx="2" />
+      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
     </IconBase>
   );
 }

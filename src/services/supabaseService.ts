@@ -8,6 +8,7 @@ import {
   validateAttendanceDate,
 } from '../lib/date';
 import { assertIntegerPaise } from '../lib/money';
+import { matchesMemberAttendanceId } from '../lib/memberLifecycle';
 import { normalizeIndiaPhone } from '../lib/phone';
 import type {
   Attendance,
@@ -22,6 +23,8 @@ import type {
   Payment,
   PaymentMethod,
   PaymentView,
+  QrCheckinResult,
+  QrGymInfo,
   SessionContext,
   UserProfile,
 } from '../types/domain';
@@ -79,7 +82,7 @@ function mapPgError(error: unknown, fallbackMessage: string): ServiceError {
     if (msg.toLowerCase().includes('permission denied for table')) {
       return new ServiceError(
         'SCHEMA_MISSING',
-        'Database table permissions for authenticated users are not granted yet. Run supabase/migrations/002_grant_authenticated_privileges.sql in your Supabase SQL Editor.',
+        'Database table permissions are missing for this operation. Run supabase/migrations/002_grant_authenticated_privileges.sql and 004_qr_attendance_and_member_lifecycle.sql in your Supabase SQL Editor.',
       );
     }
     return new ServiceError('FORBIDDEN', 'Permission denied by database Row Level Security policy.');
@@ -169,7 +172,7 @@ function normalizeAttendanceRow(row: Record<string, unknown>): Attendance {
     member_id: String(row.member_id),
     checked_in_at: String(row.checked_in_at),
     checkin_date_ist: String(row.checkin_date_ist),
-    recorded_by: String(row.recorded_by),
+    recorded_by: row.recorded_by ? String(row.recorded_by) : null,
     note: String(row.note ?? ''),
   };
 }
@@ -561,12 +564,42 @@ export class SupabaseGymService implements GymDataService {
         if (attendanceRes.error) throw mapPgError(attendanceRes.error, 'Unable to load attendance.');
         if (staffRes.error) throw mapPgError(staffRes.error, 'Unable to load staff.');
 
+        const rawMembers = (membersRes.data ?? []).map((r) => normalizeMemberRow(r));
+        const membershipsList = (membershipsRes.data ?? []).map((r) => normalizeMembershipRow(r));
+        const paymentsList = (paymentsRes.data ?? []).map((r) => normalizePaymentRow(r));
+        const attendanceList = (attendanceRes.data ?? []).map((r) => normalizeAttendanceRow(r));
+        const todayIst = getTodayIstIso();
+
+        const expiredActiveIds: string[] = [];
+        const syncedMembers = rawMembers.map((m) => {
+          const summary = buildMemberSummary(
+            m,
+            membershipsList,
+            paymentsList,
+            attendanceList,
+            todayIst,
+          );
+          if (m.status === 'active' && summary.validity === 'expired') {
+            expiredActiveIds.push(m.id);
+            return { ...m, status: 'inactive' as const };
+          }
+          return m;
+        });
+
+        if (expiredActiveIds.length > 0) {
+          void sb
+            .from('members')
+            .update({ status: 'inactive' })
+            .in('id', expiredActiveIds)
+            .then(() => {});
+        }
+
         const dataset: GymDataset = {
           session,
-          members: (membersRes.data ?? []).map((r) => normalizeMemberRow(r)),
-          memberships: (membershipsRes.data ?? []).map((r) => normalizeMembershipRow(r)),
-          payments: (paymentsRes.data ?? []).map((r) => normalizePaymentRow(r)),
-          attendance: (attendanceRes.data ?? []).map((r) => normalizeAttendanceRow(r)),
+          members: syncedMembers,
+          memberships: membershipsList,
+          payments: paymentsList,
+          attendance: attendanceList,
           staff: (staffRes.data ?? []) as UserProfile[],
         };
         this.cachedDataset = {
@@ -893,6 +926,12 @@ export class SupabaseGymService implements GymDataService {
     if (msErr || !msData) throw mapPgError(msErr, 'Unable to assign membership.');
     const createdMembership = normalizeMembershipRow(msData);
 
+    const todayIst = getTodayIstIso();
+    const shouldActivate = endDate >= todayIst;
+    if (shouldActivate) {
+      await sb.from('members').update({ status: 'active' }).eq('id', input.member_id);
+    }
+
     let initialPaymentRow: Payment | null = null;
     if (input.initial_payment && input.initial_payment.amount_paise > 0) {
       const amt = assertIntegerPaise(input.initial_payment.amount_paise, 'initial payment');
@@ -925,11 +964,17 @@ export class SupabaseGymService implements GymDataService {
       const nextPayments = initialPaymentRow
         ? [initialPaymentRow, ...this.cachedDataset.data.payments]
         : this.cachedDataset.data.payments;
+      const nextMembers = shouldActivate
+        ? this.cachedDataset.data.members.map((m) =>
+            m.id === input.member_id ? { ...m, status: 'active' as const } : m,
+          )
+        : this.cachedDataset.data.members;
       this.cachedDataset = {
         gymId: gym.id,
         fetchedAt: Date.now(),
         data: {
           ...this.cachedDataset.data,
+          members: nextMembers,
           memberships: nextMemberships,
           payments: nextPayments,
         },
@@ -1083,7 +1128,7 @@ export class SupabaseGymService implements GymDataService {
   }
 
   async checkInMember(memberId: string, note = '', dateIso?: string): Promise<AttendanceView> {
-    const { gym } = await this.requireContext();
+    const { gym, user } = await this.requireContext();
     const sb = this.client();
     const todayIst = getTodayIstIso();
     const dateCheck = validateAttendanceDate(dateIso, todayIst);
@@ -1097,8 +1142,20 @@ export class SupabaseGymService implements GymDataService {
     if (!targetMember) {
       throw new ServiceError('NOT_FOUND', 'Member record not found.');
     }
-    if (targetMember.status !== 'active') {
-      throw new ServiceError('VALIDATION', `${targetMember.full_name} is currently marked inactive.`);
+
+    const memberSummary = buildMemberSummary(
+      targetMember,
+      currentDataset.memberships,
+      currentDataset.payments,
+      currentDataset.attendance,
+      todayIst,
+    );
+    const isOwnerPastBackfill = user.role === 'owner' && targetDate < todayIst;
+    if (memberSummary.status !== 'active' && !isOwnerPastBackfill) {
+      throw new ServiceError(
+        'VALIDATION',
+        `${targetMember.full_name} has an inactive account${memberSummary.validity === 'expired' ? ' (membership expired)' : ''}. Assign or renew a plan first.`,
+      );
     }
 
     const existingOnDate = currentDataset.attendance.find(
@@ -1148,6 +1205,166 @@ export class SupabaseGymService implements GymDataService {
       : null;
 
     return buildAttendanceView(inserted, summary ? [summary] : [], dataset.staff);
+  }
+
+  async unmarkAttendance(attendanceId: string): Promise<void> {
+    const { gym, user } = await this.requireContext();
+    if (user.role !== 'owner') {
+      throw new ServiceError(
+        'FORBIDDEN',
+        'Only a Gym Owner / Admin can unmark previous attendance records.',
+      );
+    }
+
+    const sb = this.client();
+    const { error } = await sb
+      .from('attendance')
+      .delete()
+      .eq('id', attendanceId)
+      .eq('gym_id', gym.id);
+
+    if (error) {
+      if (error.code === '42501') {
+        throw new ServiceError(
+          'SCHEMA_MISSING',
+          'Owner attendance unmarking requires running supabase/migrations/004_qr_attendance_and_member_lifecycle.sql in your Supabase SQL Editor.',
+        );
+      }
+      throw mapPgError(error, 'Unable to remove attendance record.');
+    }
+
+    if (this.cachedDataset && this.cachedDataset.gymId === gym.id) {
+      this.cachedDataset = {
+        gymId: gym.id,
+        fetchedAt: Date.now(),
+        data: {
+          ...this.cachedDataset.data,
+          attendance: this.cachedDataset.data.attendance.filter((a) => a.id !== attendanceId),
+        },
+      };
+    }
+  }
+
+  async getQrGymInfo(gymId: string): Promise<QrGymInfo | null> {
+    const sb = this.client();
+    const cleanId = gymId.trim();
+    if (!cleanId) return null;
+
+    const { data, error } = await sb.rpc('get_qr_gym_info', { p_gym_id: cleanId });
+    if (!error && Array.isArray(data) && data.length > 0) {
+      const row = data[0] as Record<string, unknown>;
+      return {
+        gym_id: String(row.gym_id),
+        gym_name: String(row.gym_name),
+        city: String(row.city ?? 'India'),
+      };
+    }
+
+    const session = await this.getSession().catch(() => null);
+    if (session && session.gym.id === cleanId) {
+      return {
+        gym_id: session.gym.id,
+        gym_name: session.gym.name,
+        city: session.gym.city,
+      };
+    }
+    return null;
+  }
+
+  async qrCheckInByMemberCode(gymId: string, memberCode: string): Promise<QrCheckinResult> {
+    const sb = this.client();
+    const cleanGymId = gymId.trim();
+    const normalizedCode = memberCode.trim().replace(/\s+/g, '').toUpperCase();
+    if (!normalizedCode) {
+      throw new ServiceError('VALIDATION', 'Enter your Member ID (for example IV-1001).');
+    }
+
+    const { data, error } = await sb.rpc('qr_check_in_by_member_code', {
+      p_gym_id: cleanGymId,
+      p_member_code: normalizedCode,
+    });
+
+    if (!error && Array.isArray(data) && data.length > 0) {
+      const row = data[0] as Record<string, unknown>;
+      if (this.cachedDataset && this.cachedDataset.gymId === cleanGymId) {
+        this.invalidateDataCaches();
+      }
+      return {
+        attendance_id: String(row.attendance_id),
+        gym_name: String(row.gym_name),
+        member_id: String(row.member_id),
+        member_name: String(row.member_name),
+        member_code: String(row.member_code),
+        checked_in_at: String(row.checked_in_at),
+        checkin_date_ist: String(row.checkin_date_ist),
+        already_checked_in: Boolean(row.already_checked_in),
+      };
+    }
+
+    if (error && error.code !== 'PGRST202') {
+      throw mapPgError(error, 'Unable to verify Member ID at reception QR.');
+    }
+
+    // Fallback for logged-in reception kiosk tabs before SQL migration 004 is applied
+    const session = await this.getSession().catch(() => null);
+    if (!session || session.gym.id !== cleanGymId) {
+      throw new ServiceError(
+        'SCHEMA_MISSING',
+        'Public QR scan check-in requires applying supabase/migrations/004_qr_attendance_and_member_lifecycle.sql in your Supabase SQL Editor.',
+      );
+    }
+
+    const dataset = await this.fetchGymDataset();
+    const matched = dataset.members.find((m) => matchesMemberAttendanceId(m.member_code, normalizedCode));
+    if (!matched) {
+      throw new ServiceError(
+        'NOT_FOUND',
+        `Member ID "${memberCode.trim()}" not found at ${session.gym.name}.`,
+      );
+    }
+
+    const todayIst = getTodayIstIso();
+    const summary = buildMemberSummary(
+      matched,
+      dataset.memberships,
+      dataset.payments,
+      dataset.attendance,
+      todayIst,
+    );
+    if (summary.status !== 'active') {
+      throw new ServiceError(
+        'VALIDATION',
+        `${matched.full_name} (${matched.member_code}) is inactive${summary.validity === 'expired' ? ' because membership expired' : ''}. Please renew at reception.`,
+      );
+    }
+
+    const existingToday = dataset.attendance.find(
+      (a) => a.member_id === matched.id && a.checkin_date_ist === todayIst,
+    );
+    if (existingToday) {
+      return {
+        attendance_id: existingToday.id,
+        gym_name: session.gym.name,
+        member_id: matched.id,
+        member_name: matched.full_name,
+        member_code: matched.member_code,
+        checked_in_at: existingToday.checked_in_at,
+        checkin_date_ist: existingToday.checkin_date_ist,
+        already_checked_in: true,
+      };
+    }
+
+    const inserted = await this.checkInMember(matched.id, 'Self check-in via Reception QR', todayIst);
+    return {
+      attendance_id: inserted.id,
+      gym_name: session.gym.name,
+      member_id: matched.id,
+      member_name: matched.full_name,
+      member_code: matched.member_code,
+      checked_in_at: inserted.checked_in_at,
+      checkin_date_ist: inserted.checkin_date_ist,
+      already_checked_in: false,
+    };
   }
 
   async getReports(fromDate: string, toDate: string): Promise<ReportsSnapshot> {

@@ -7,6 +7,7 @@ import {
   validateAttendanceDate,
 } from '../lib/date';
 import { assertIntegerPaise } from '../lib/money';
+import { matchesMemberAttendanceId } from '../lib/memberLifecycle';
 import { normalizeIndiaPhone } from '../lib/phone';
 import type {
   Attendance,
@@ -21,6 +22,8 @@ import type {
   Payment,
   PaymentMethod,
   PaymentView,
+  QrCheckinResult,
+  QrGymInfo,
   SessionContext,
   UserProfile,
   UserRole,
@@ -463,6 +466,13 @@ export class DemoGymService implements GymDataService {
 
     this.state.memberships.push(created);
 
+    if (endDate >= todayIst) {
+      const idx = this.state.members.findIndex((m) => m.id === member.id);
+      if (idx !== -1) {
+        this.state.members[idx] = { ...this.state.members[idx], status: 'active' };
+      }
+    }
+
     if (input.initial_payment && input.initial_payment.amount_paise > 0) {
       const amt = assertIntegerPaise(input.initial_payment.amount_paise, 'initial payment');
       if (!isValidIsoDate(input.initial_payment.payment_date)) {
@@ -634,16 +644,27 @@ export class DemoGymService implements GymDataService {
     }
     this.assertTenantMatch(member.gym_id);
 
-    if (member.status !== 'active') {
-      throw new ServiceError('VALIDATION', `${member.full_name} is currently marked inactive.`);
-    }
-
     const todayIst = getTodayIstIso();
     const dateCheck = validateAttendanceDate(dateIso, todayIst);
     if (!dateCheck.ok) {
       throw new ServiceError('VALIDATION', dateCheck.error);
     }
     const targetDate = dateCheck.dateIso;
+
+    const summaryBefore = buildMemberSummary(
+      member,
+      this.state.memberships,
+      this.state.payments,
+      this.state.attendance,
+      todayIst,
+    );
+    const isOwnerPastBackfill = user.role === 'owner' && targetDate < todayIst;
+    if (summaryBefore.status !== 'active' && !isOwnerPastBackfill) {
+      throw new ServiceError(
+        'VALIDATION',
+        `${member.full_name} has an inactive account${summaryBefore.validity === 'expired' ? ' (membership expired)' : ''}. Assign or renew a plan first.`,
+      );
+    }
 
     const existingOnDate = this.state.attendance.find(
       (a) => a.gym_id === gym.id && a.member_id === member.id && a.checkin_date_ist === targetDate,
@@ -675,6 +696,95 @@ export class DemoGymService implements GymDataService {
     const { memberships, payments, attendance, staff } = this.scopedRecords();
     const summary = buildMemberSummary(member, memberships, payments, attendance, todayIst);
     return buildAttendanceView(record, [summary], staff);
+  }
+
+  async unmarkAttendance(attendanceId: string): Promise<void> {
+    const { gym } = this.requireOwner();
+    const idx = this.state.attendance.findIndex(
+      (a) => a.id === attendanceId && a.gym_id === gym.id,
+    );
+    if (idx === -1) {
+      throw new ServiceError('NOT_FOUND', 'Attendance record not found.');
+    }
+    this.state.attendance.splice(idx, 1);
+    this.persist();
+  }
+
+  async getQrGymInfo(gymId: string): Promise<QrGymInfo | null> {
+    if (this.state.gym.id !== gymId.trim()) return null;
+    return {
+      gym_id: this.state.gym.id,
+      gym_name: this.state.gym.name,
+      city: this.state.gym.city,
+    };
+  }
+
+  async qrCheckInByMemberCode(gymId: string, memberCode: string): Promise<QrCheckinResult> {
+    if (this.state.gym.id !== gymId.trim()) {
+      throw new ServiceError('NOT_FOUND', 'Invalid gym reception QR code.');
+    }
+    const clean = memberCode.trim().replace(/\s+/g, '').toUpperCase();
+    if (!clean) {
+      throw new ServiceError('VALIDATION', 'Enter your Member ID (for example IV-1001).');
+    }
+    const matched = this.state.members.find((m) => matchesMemberAttendanceId(m.member_code, clean));
+    if (!matched) {
+      throw new ServiceError('NOT_FOUND', `Member ID "${memberCode.trim()}" was not found.`);
+    }
+
+    const todayIst = getTodayIstIso();
+    const summary = buildMemberSummary(
+      matched,
+      this.state.memberships,
+      this.state.payments,
+      this.state.attendance,
+      todayIst,
+    );
+    if (summary.status !== 'active') {
+      throw new ServiceError(
+        'VALIDATION',
+        `${matched.full_name} (${matched.member_code}) is inactive${summary.validity === 'expired' ? ' because membership expired' : ''}. Please renew at reception.`,
+      );
+    }
+
+    const existing = this.state.attendance.find(
+      (a) => a.gym_id === this.state.gym.id && a.member_id === matched.id && a.checkin_date_ist === todayIst,
+    );
+    if (existing) {
+      return {
+        attendance_id: existing.id,
+        gym_name: this.state.gym.name,
+        member_id: matched.id,
+        member_name: matched.full_name,
+        member_code: matched.member_code,
+        checked_in_at: existing.checked_in_at,
+        checkin_date_ist: existing.checkin_date_ist,
+        already_checked_in: true,
+      };
+    }
+
+    const inserted: Attendance = {
+      id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      gym_id: this.state.gym.id,
+      member_id: matched.id,
+      checked_in_at: new Date().toISOString(),
+      checkin_date_ist: todayIst,
+      recorded_by: null,
+      note: 'Self check-in via Reception QR',
+    };
+    this.state.attendance.unshift(inserted);
+    this.persist();
+
+    return {
+      attendance_id: inserted.id,
+      gym_name: this.state.gym.name,
+      member_id: matched.id,
+      member_name: matched.full_name,
+      member_code: matched.member_code,
+      checked_in_at: inserted.checked_in_at,
+      checkin_date_ist: inserted.checkin_date_ist,
+      already_checked_in: false,
+    };
   }
 
   async getReports(fromDate: string, toDate: string): Promise<ReportsSnapshot> {

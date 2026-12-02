@@ -1,16 +1,26 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { formatIndiaDate, formatIndiaDateTime, formatIndiaTime, getTodayIstIso } from '../lib/date';
+import { useEffect, useId, useState, type FormEvent } from 'react';
+import {
+  addDaysToIsoDate,
+  formatIndiaDate,
+  formatIndiaDateTime,
+  formatIndiaShortDay,
+  formatIndiaTime,
+  formatIndiaWeekday,
+  getTodayIstIso,
+} from '../lib/date';
 import { formatInrFromPaise } from '../lib/money';
 import { formatPaymentMethod } from '../lib/paymentMethod';
 import { formatIndiaPhone } from '../lib/phone';
 import type { MemberDetailResult } from '../services/gymService';
 import { gymService, ServiceError } from '../services/serviceManager';
-import type { Member, MemberSummary, PaymentView } from '../types/domain';
+import type { AttendanceView, Member, MemberSummary, PaymentView, UserRole } from '../types/domain';
 import { LedgerEntryTypeBadge, PaymentStatusPill, ValidityStatusBadge } from './Badges';
+import { CopyButton } from './CopyButton';
 import { IconAttendance, IconPayments, IconPlans } from './Icons';
 
 interface MemberDetailViewProps {
   memberId: string;
+  userRole: UserRole;
   refreshKey: number;
   onBack: () => void;
   onEditMember: (member: Member) => void;
@@ -30,6 +40,7 @@ function getInitials(name: string): string {
 
 export function MemberDetailView({
   memberId,
+  userRole,
   refreshKey,
   onBack,
   onEditMember,
@@ -44,9 +55,12 @@ export function MemberDetailView({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [checkingIn, setCheckingIn] = useState(false);
+  const [togglingDate, setTogglingDate] = useState<string | null>(null);
+  const [unmarkingId, setUnmarkingId] = useState<string | null>(null);
   const [attDate, setAttDate] = useState(todayIst);
   const [attNote, setAttNote] = useState('');
   const [activeTab, setActiveTab] = useState<'memberships' | 'payments' | 'attendance'>('memberships');
+  const memberCodeElId = useId();
 
   useEffect(() => {
     let cancelled = false;
@@ -95,6 +109,50 @@ export function MemberDetailView({
     void handleCheckin(attDate || todayIst, attNote);
   }
 
+  async function handleOwnerUnmark(att: AttendanceView) {
+    setUnmarkingId(att.id);
+    try {
+      await gymService.unmarkAttendance(att.id);
+      onNotify(
+        'info',
+        `Unmarked ${detail?.member.full_name ?? 'member'}'s attendance for ${formatIndiaDate(att.checkin_date_ist)}.`,
+      );
+      onDataMutated();
+    } catch (err) {
+      onNotify('error', err instanceof ServiceError ? err.message : 'Unable to unmark attendance.');
+    } finally {
+      setUnmarkingId(null);
+    }
+  }
+
+  async function handleOwnerToggleDate(dateIso: string, existingRecord?: AttendanceView) {
+    if (!detail) return;
+    setTogglingDate(dateIso);
+    try {
+      if (existingRecord) {
+        await gymService.unmarkAttendance(existingRecord.id);
+        onNotify(
+          'info',
+          `Unmarked ${detail.member.full_name} on ${formatIndiaDate(dateIso)}.`,
+        );
+      } else {
+        const att = await gymService.checkInMember(detail.member.id, 'Owner attendance entry', dateIso);
+        onNotify(
+          'success',
+          `Marked ${detail.member.full_name} present on ${formatIndiaDate(att.checkin_date_ist)}.`,
+        );
+      }
+      onDataMutated();
+    } catch (err) {
+      onNotify(
+        'error',
+        err instanceof ServiceError ? err.message : 'Could not update date attendance.',
+      );
+    } finally {
+      setTogglingDate(null);
+    }
+  }
+
   if (loading) {
     return (
       <div className="loading-state" role="status">
@@ -139,15 +197,32 @@ export function MemberDetailView({
               {getInitials(member.full_name)}
             </span>
             <div style={{ minInlineSize: 0 }}>
-              <h1 className="page-title">
-                {member.full_name}{' '}
-                <span className="mono" style={{ fontSize: '0.82em', color: 'var(--text-muted)' }}>
+              <h1 className="page-title" style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
+                <span>{member.full_name}</span>
+                <span
+                  id={memberCodeElId}
+                  className="mono"
+                  style={{
+                    fontSize: '0.68em',
+                    padding: '0.15rem 0.55rem',
+                    borderRadius: '999px',
+                    background: 'var(--accent-soft)',
+                    color: 'var(--accent-text)',
+                    border: '1px solid var(--accent-border)',
+                  }}
+                >
                   {member.member_code}
                 </span>
+                <CopyButton
+                  targetId={memberCodeElId}
+                  label={`Copy Attendance ID ${member.member_code}`}
+                  compactLabel="Copy ID"
+                />
               </h1>
-              <p className="page-subtitle" style={{ marginBlockStart: '0.15rem' }}>
+              <p className="page-subtitle" style={{ marginBlockStart: '0.2rem' }}>
                 {formatIndiaPhone(member.phone)}
-                {member.email ? ` • ${member.email}` : ''} • Joined {formatIndiaDate(member.joined_at)}
+                {member.email ? ` • ${member.email}` : ''} • Joined {formatIndiaDate(member.joined_at)} • QR Check-in ID:{' '}
+                <strong className="mono">{member.member_code}</strong>
               </p>
             </div>
           </div>
@@ -156,7 +231,7 @@ export function MemberDetailView({
             <button
               type="button"
               className="btn btn-secondary"
-              disabled={checkingIn}
+              disabled={checkingIn || member.status !== 'active'}
               onClick={() => handleCheckin()}
             >
               {checkingIn ? 'Checking in…' : 'Mark Check-in'}
@@ -184,6 +259,24 @@ export function MemberDetailView({
             </button>
           </div>
         </div>
+
+        {member.status === 'inactive' ? (
+          <div className="alert alert-error" role="status" style={{ marginBlockEnd: '1rem' }}>
+            <span>
+              <strong>Inactive Account:</strong>{' '}
+              {member.validity === 'expired'
+                ? 'Membership has expired, so this account is inactive and blocked from QR check-in until renewed.'
+                : 'Account is currently inactive. Assign or renew a membership plan to reactivate.'}
+            </span>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => onAssignOrRenew(member)}
+            >
+              {memberships.length > 0 ? 'Renew Plan Now' : 'Assign Plan Now'}
+            </button>
+          </div>
+        ) : null}
 
         <div className="kpi-grid-4" style={{ marginBlockEnd: 0 }}>
           <div className="kpi-card kpi-card-accent">
@@ -415,6 +508,54 @@ export function MemberDetailView({
           aria-labelledby="tab-att"
           hidden={activeTab !== 'attendance'}
         >
+          {userRole === 'owner' ? (
+            <div
+              style={{
+                padding: '0.85rem',
+                borderRadius: 'var(--radius-sm)',
+                background: 'var(--bg-subtle)',
+                border: '1px solid var(--border-subtle)',
+                marginBlockEnd: '0.85rem',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBlockEnd: '0.6rem' }}>
+                <strong style={{ fontSize: '0.875rem' }}>
+                  Quick Mark / Unmark Recent Days (Owner)
+                </strong>
+                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                  Click any day to mark Present or unmark if recorded by mistake
+                </span>
+              </div>
+              <div className="quick-days-grid">
+                {Array.from({ length: 14 }, (_, idx) => {
+                  const dateIso = addDaysToIsoDate(todayIst, -idx);
+                  const existing = attendance.find((a) => a.checkin_date_ist === dateIso);
+                  const busy = togglingDate === dateIso;
+                  return (
+                    <button
+                      key={dateIso}
+                      type="button"
+                      className="day-toggle-chip"
+                      aria-pressed={Boolean(existing)}
+                      disabled={busy}
+                      onClick={() => handleOwnerToggleDate(dateIso, existing)}
+                    >
+                      <span style={{ fontSize: '0.72rem', opacity: 0.8 }}>
+                        {idx === 0 ? 'Today' : idx === 1 ? 'Yesterday' : formatIndiaWeekday(dateIso)}
+                      </span>
+                      <span style={{ fontWeight: 700, fontSize: '0.82rem' }}>
+                        {formatIndiaShortDay(dateIso)}
+                      </span>
+                      <span style={{ fontSize: '0.72rem', fontWeight: 600 }}>
+                        {busy ? 'Saving…' : existing ? '✓ Marked (Unmark)' : '+ Mark'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+
           <form
             className="toolbar"
             style={{
@@ -477,6 +618,11 @@ export function MemberDetailView({
                     <th scope="col">Checked in (IST)</th>
                     <th scope="col">Recorded By</th>
                     <th scope="col">Note</th>
+                    {userRole === 'owner' ? (
+                      <th scope="col" className="num-col">
+                        Action
+                      </th>
+                    ) : null}
                   </tr>
                 </thead>
                 <tbody>
@@ -487,6 +633,19 @@ export function MemberDetailView({
                       </th>
                       <td data-label="Recorded By">{a.recorded_by_name}</td>
                       <td data-label="Note">{a.note || '—'}</td>
+                      {userRole === 'owner' ? (
+                        <td data-label="Action" className="num-col">
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            style={{ color: 'var(--danger)' }}
+                            disabled={unmarkingId === a.id}
+                            onClick={() => handleOwnerUnmark(a)}
+                          >
+                            {unmarkingId === a.id ? 'Removing…' : 'Unmark'}
+                          </button>
+                        </td>
+                      ) : null}
                     </tr>
                   ))}
                 </tbody>

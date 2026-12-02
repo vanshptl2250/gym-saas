@@ -5,6 +5,7 @@ import {
   formatIndiaWeekday,
 } from '../lib/date';
 import { assertIntegerPaise, sumPaise } from '../lib/money';
+import { resolveEffectiveMemberStatus } from '../lib/memberLifecycle';
 import type {
   Attendance,
   AttendanceView,
@@ -119,6 +120,7 @@ export function buildMemberSummary(
     null;
 
   const { validity, daysRemaining } = computeValidityBadge(activeOrCurrent, todayIst);
+  const effectiveStatus = resolveEffectiveMemberStatus(member.status, validity);
 
   const totalMembershipDues = sumPaise(
     memberships.filter((m) => m.status !== 'cancelled').map((m) => m.due_paise),
@@ -146,6 +148,7 @@ export function buildMemberSummary(
 
   return {
     ...member,
+    status: effectiveStatus,
     latest_membership: activeOrCurrent,
     validity,
     days_remaining: daysRemaining,
@@ -188,7 +191,9 @@ export function buildAttendanceView(
   staff: readonly UserProfile[],
 ): AttendanceView {
   const summary = summaries.find((m) => m.id === att.member_id);
-  const recorder = staff.find((s) => s.auth_user_id === att.recorded_by);
+  const recorder = att.recorded_by
+    ? staff.find((s) => s.auth_user_id === att.recorded_by)
+    : undefined;
   return {
     ...att,
     member_name: summary?.full_name ?? 'Unknown Member',
@@ -196,7 +201,7 @@ export function buildAttendanceView(
     member_phone: summary?.phone ?? '',
     validity_at_view: summary?.validity ?? 'none',
     days_remaining_at_view: summary?.days_remaining ?? null,
-    recorded_by_name: recorder?.full_name ?? 'Staff',
+    recorded_by_name: !att.recorded_by ? 'Member QR Scan' : recorder?.full_name ?? 'Staff',
   };
 }
 

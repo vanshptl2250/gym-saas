@@ -9,7 +9,7 @@ import { IconMembers, IconPlus, IconSearch } from './Icons';
 
 interface MembersViewProps {
   refreshKey: number;
-  onOpenMember: (memberId: string) => void;
+  onOpenMember: (memberId: string, knownMember?: MemberSummary) => void;
   onNewMember: () => void;
   onNotify: (tone: 'success' | 'error' | 'info', text: string) => void;
   onDataMutated: () => void;
@@ -218,7 +218,13 @@ export function MembersView({
               {members.map((m) => (
                 <tr key={m.id}>
                   <th scope="row">
-                    <div>{m.full_name}</div>
+                    <button
+                      type="button"
+                      className="queue-member-link"
+                      onClick={() => onOpenMember(m.id, m)}
+                    >
+                      {m.full_name}
+                    </button>
                     <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
                       <span className="mono">{m.member_code}</span>
                       {m.status === 'inactive' ? ' • Inactive account' : ''}
@@ -267,7 +273,7 @@ export function MembersView({
                       <button
                         type="button"
                         className="btn btn-secondary btn-sm"
-                        onClick={() => onOpenMember(m.id)}
+                        onClick={() => onOpenMember(m.id, m)}
                       >
                         Open
                       </button>

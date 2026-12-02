@@ -14,6 +14,8 @@ import { ModalDialog } from './ModalDialog';
 interface AssignMembershipDialogProps {
   open: boolean;
   member: MemberSummary | null;
+  promptReason?: string | null;
+  onOpenProfileInstead?: (() => void) | null;
   onClose: () => void;
   onAssigned: () => void;
 }
@@ -21,6 +23,8 @@ interface AssignMembershipDialogProps {
 export function AssignMembershipDialog({
   open,
   member,
+  promptReason,
+  onOpenProfileInstead,
   onClose,
   onAssigned,
 }: AssignMembershipDialogProps) {
@@ -159,6 +163,12 @@ export function AssignMembershipDialog({
     >
       {member ? (
         <form className="form-stack" onSubmit={handleSubmit} noValidate>
+          {promptReason ? (
+            <div className="alert alert-error" role="status">
+              <span>{promptReason}</span>
+            </div>
+          ) : null}
+
           {member.latest_membership ? (
             <div className="alert alert-info">
               <span>
@@ -332,7 +342,16 @@ export function AssignMembershipDialog({
             </>
           )}
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.625rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.625rem', flexWrap: 'wrap' }}>
+            {onOpenProfileInstead ? (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={onOpenProfileInstead}
+              >
+                Skip &amp; View Profile
+              </button>
+            ) : null}
             <button type="button" className="btn btn-secondary" onClick={onClose}>
               Cancel
             </button>

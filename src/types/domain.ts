@@ -91,8 +91,25 @@ export interface Attendance {
   member_id: string;
   checked_in_at: string;
   checkin_date_ist: string;
-  recorded_by: string;
+  recorded_by: string | null;
   note: string;
+}
+
+export interface QrGymInfo {
+  gym_id: string;
+  gym_name: string;
+  city: string;
+}
+
+export interface QrCheckinResult {
+  attendance_id: string;
+  gym_name: string;
+  member_id: string;
+  member_name: string;
+  member_code: string;
+  checked_in_at: string;
+  checkin_date_ist: string;
+  already_checked_in: boolean;
 }
 
 export type ValidityBadge = 'active' | 'expiring_soon' | 'upcoming' | 'expired' | 'none';
