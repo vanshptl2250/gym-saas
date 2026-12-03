@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { formatIndiaDate, formatIndiaTime } from '../lib/date';
 import { formatInrFromPaise } from '../lib/money';
 import { getRoleCapabilities } from '../lib/permissions';
@@ -6,7 +6,11 @@ import { formatPhoneDisplay } from '../lib/phone';
 import { gymService, ServiceError } from '../services/serviceManager';
 import type { MemberSummary, UserRole } from '../types/domain';
 import { PaymentStatusPill, ValidityStatusBadge } from './Badges';
-import { IconMembers, IconPlus, IconSearch } from './Icons';
+import { IconMembers, IconPlus, IconSearch, IconUpload } from './Icons';
+
+const ExcelImportDialog = lazy(() =>
+  import('./ExcelImportDialog').then((m) => ({ default: m.ExcelImportDialog })),
+);
 
 interface MembersViewProps {
   refreshKey: number;
@@ -41,6 +45,7 @@ export function MembersView({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [checkingInId, setCheckingInId] = useState<string | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -108,6 +113,10 @@ export function MembersView({
         </div>
         {caps.manageMembers ? (
           <div className="header-actions">
+            <button type="button" className="btn btn-secondary" onClick={() => setImportOpen(true)}>
+              <IconUpload />
+              <span>Upload Excel</span>
+            </button>
             <button type="button" className="btn btn-primary" onClick={onNewMember}>
               <IconPlus />
               <span>Add Member</span>
@@ -203,9 +212,19 @@ export function MembersView({
               Clear Filters
             </button>
             {caps.manageMembers ? (
-              <button type="button" className="btn btn-primary" onClick={onNewMember}>
-                + Add Member
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setImportOpen(true)}
+                >
+                  <IconUpload />
+                  <span>Upload Excel</span>
+                </button>
+                <button type="button" className="btn btn-primary" onClick={onNewMember}>
+                  + Add Member
+                </button>
+              </>
             ) : null}
           </div>
         </div>
@@ -308,6 +327,31 @@ export function MembersView({
           </table>
         </div>
       )}
+
+      {importOpen && caps.manageMembers ? (
+        <Suspense fallback={null}>
+          <ExcelImportDialog
+            open={importOpen}
+            userRole={userRole}
+            existingMembers={allMembers}
+            onClose={() => setImportOpen(false)}
+            onImported={({ createdCount, plansAssignedCount, failedCount }) => {
+              onDataMutated();
+              if (createdCount > 0) {
+                const planPart =
+                  plansAssignedCount > 0 ? ` (${plansAssignedCount} plans activated)` : '';
+                const failPart = failedCount > 0 ? ` • ${failedCount} skipped` : '';
+                onNotify(
+                  failedCount > 0 ? 'info' : 'success',
+                  `Imported ${createdCount} member${createdCount === 1 ? '' : 's'}${planPart}${failPart}.`,
+                );
+              } else if (failedCount > 0) {
+                onNotify('error', `Could not import ${failedCount} selected row(s).`);
+              }
+            }}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

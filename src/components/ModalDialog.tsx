@@ -8,6 +8,7 @@ interface ModalDialogProps {
   children: ReactNode;
   footer?: ReactNode;
   wide?: boolean;
+  xl?: boolean;
   allowLightDismiss?: boolean;
 }
 
@@ -18,6 +19,7 @@ export function ModalDialog({
   children,
   footer,
   wide = false,
+  xl = false,
   allowLightDismiss = true,
 }: ModalDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -90,7 +92,7 @@ export function ModalDialog({
   return (
     <dialog
       ref={dialogRef}
-      className={`modal-dialog${wide ? ' modal-wide' : ''}`}
+      className={`modal-dialog${xl ? ' modal-xl' : wide ? ' modal-wide' : ''}`}
       aria-labelledby={titleId}
       {...(allowLightDismiss ? ({ closedby: 'any' } as Record<string, string>) : {})}
     >

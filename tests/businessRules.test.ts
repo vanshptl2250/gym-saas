@@ -28,6 +28,14 @@ import {
   getStatesForCountry,
   parseGymLocation,
 } from '../src/lib/locations.ts';
+import {
+  buildMemberImportPreview,
+  buildSampleMembersTemplateBlob,
+  detectColumnMapping,
+  parseCsvToRows,
+  parseSpreadsheetDate,
+  parseSpreadsheetFile,
+} from '../src/lib/memberImport.ts';
 
 test('exact INR paise parsing avoids floating-point drift', () => {
   const a = parseInrToPaise('19.99');
@@ -303,4 +311,81 @@ test('dependent Country -> State -> City catalog defaults to India and filters c
     state: '',
     city: '',
   });
+});
+
+test('Excel & CSV member import parses dates, auto-maps columns, detects duplicates, and round-trips xlsx', async () => {
+  assert.deepEqual(parseSpreadsheetDate('15/08/2025'), { ok: true, iso: '2025-08-15' });
+  assert.deepEqual(parseSpreadsheetDate('2026-12-03'), { ok: true, iso: '2026-12-03' });
+  assert.deepEqual(parseSpreadsheetDate(45658), { ok: true, iso: '2025-01-01' });
+  assert.deepEqual(parseSpreadsheetDate('3-Dec-2026'), { ok: true, iso: '2026-12-03' });
+
+  const samplePlans = [
+    {
+      id: 'plan-1',
+      gym_id: 'gym-1',
+      name: 'Monthly Unlimited',
+      duration_days: 30,
+      price_paise: 150000,
+      description: 'Gym access',
+      active: true,
+    },
+  ];
+
+  const templateBlob = await buildSampleMembersTemplateBlob({
+    plans: samplePlans,
+    includePlanColumns: true,
+    includePaymentColumns: true,
+    todayIst: '2026-12-03',
+  });
+
+  const sheets = await parseSpreadsheetFile(templateBlob, 'gym-members-template.xlsx');
+  assert.equal(sheets.length, 1);
+  assert.equal(sheets[0].name, 'Members');
+  assert.equal(sheets[0].rows.length, 2);
+
+  const mapping = detectColumnMapping(sheets[0].headers);
+  assert.equal(mapping.full_name, 0);
+  assert.equal(mapping.phone, 1);
+  assert.equal(mapping.plan_name, 7);
+  assert.equal(mapping.amount_paid, 9);
+
+  const preview = buildMemberImportPreview({
+    rows: sheets[0].rows,
+    mapping,
+    existingPhones: new Set(['9822011223']),
+    plans: samplePlans,
+    allowPlanAssignment: true,
+    allowPaymentRecording: true,
+    todayIst: '2026-12-03',
+  });
+
+  assert.equal(preview.length, 2);
+  assert.equal(preview[0].status, 'ready');
+  assert.equal(preview[0].matchedPlan?.id, 'plan-1');
+  assert.equal(preview[0].initialPayment?.amount_paise, 150000);
+  assert.equal(preview[0].initialPayment?.method, 'upi');
+  assert.equal(preview[1].status, 'duplicate_existing');
+
+  const csvRows = parseCsvToRows(
+    '\uFEFFMember Name,WhatsApp,DOB,Plan,Paid\n"Patel, Rohan",+1 415 555 0199,14-05-1995,Monthly Unlimited,1500\n"Rohan Copy",4155550199,,,\n',
+  );
+  const csvHeaders = csvRows[0].map((cell) => String(cell ?? ''));
+  const csvMapping = detectColumnMapping(csvHeaders);
+  const csvPreview = buildMemberImportPreview({
+    rows: csvRows.slice(1).map((cells, idx) => ({ rowNumber: idx + 2, cells })),
+    mapping: csvMapping,
+    existingPhones: new Set(),
+    plans: samplePlans,
+    allowPlanAssignment: false,
+    allowPaymentRecording: false,
+    todayIst: '2026-12-03',
+  });
+
+  assert.equal(csvPreview[0].status, 'ready');
+  assert.equal(csvPreview[0].full_name, 'Patel, Rohan');
+  assert.equal(csvPreview[0].phone, '4155550199');
+  assert.equal(csvPreview[0].phone_country_code, '+1');
+  assert.equal(csvPreview[0].date_of_birth, '1995-05-14');
+  assert.equal(csvPreview[0].matchedPlan, null);
+  assert.equal(csvPreview[1].status, 'duplicate_file');
 });
