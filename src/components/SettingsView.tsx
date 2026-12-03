@@ -1,5 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
+  DEFAULT_COUNTRY_NAME,
+  formatGymLocation,
+  parseGymLocation,
+} from '../lib/locations';
+import {
   ASSIGNABLE_STAFF_ROLES,
   getRoleCapabilities,
 } from '../lib/permissions';
@@ -11,6 +16,7 @@ import {
 } from '../lib/phone';
 import { gymService, ServiceError } from '../services/serviceManager';
 import type { GymTenant, StaffAssignableRole, UserProfile, UserRole } from '../types/domain';
+import { LocationFields } from './LocationFields';
 import { PasswordInput } from './PasswordInput';
 import { PhoneNumberField } from './PhoneNumberField';
 
@@ -30,7 +36,11 @@ export function SettingsView({
   const [gym, setGym] = useState<GymTenant | null>(null);
   const [staff, setStaff] = useState<UserProfile[]>([]);
   const [name, setName] = useState('');
-  const [city, setCity] = useState('');
+  const [location, setLocation] = useState({
+    country: DEFAULT_COUNTRY_NAME,
+    state: '',
+    city: '',
+  });
   const [countryCode, setCountryCode] = useState(DEFAULT_COUNTRY_CODE);
   const [phone, setPhone] = useState('');
   const [phoneTouched, setPhoneTouched] = useState(false);
@@ -63,7 +73,7 @@ export function SettingsView({
         setGym(res.gym);
         setStaff(res.staff);
         setName(res.gym.name);
-        setCity(res.gym.city);
+        setLocation(parseGymLocation(res.gym.city));
         setCountryCode(sanitizeCountryCode(res.gym.phone_country_code));
         setPhone(res.gym.phone);
       })
@@ -98,7 +108,7 @@ export function SettingsView({
     try {
       await gymService.updateGymSettings({
         name,
-        city,
+        city: formatGymLocation(location.city, location.state, location.country),
         phone: phoneCheck.digits10,
         phone_country_code: phoneCheck.countryCode,
         duplicate_checkin_rule: 'block_same_day',
@@ -254,19 +264,14 @@ export function SettingsView({
               />
             </div>
 
-            <div className="field">
-              <label htmlFor="set-city" className="field-label">
-                City / locality
-              </label>
-              <input
-                id="set-city"
-                type="text"
-                className="field-input"
-                disabled={!isOwner}
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-              />
-            </div>
+            <LocationFields
+              idPrefix="set"
+              country={location.country}
+              state={location.state}
+              city={location.city}
+              disabled={!isOwner}
+              onChange={setLocation}
+            />
 
             <PhoneNumberField
               idPrefix="set"

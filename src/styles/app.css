@@ -1350,6 +1350,93 @@ dialog.modal-dialog[open] {
   max-block-size: 230px;
 }
 
+.location-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.combobox-shell {
+  position: relative;
+  min-inline-size: 0;
+  inline-size: 100%;
+}
+
+.combobox-control {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.combobox-input {
+  inline-size: 100%;
+  padding-inline-end: 3.4rem;
+}
+
+.combobox-input:disabled {
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.combobox-actions {
+  position: absolute;
+  inset-inline-end: 0.45rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1rem;
+}
+
+.combobox-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 140ms ease, background 140ms ease;
+}
+
+.combobox-icon-btn:hover:not(:disabled) {
+  color: var(--text-primary);
+  background: var(--bg-subtle);
+}
+
+.combobox-icon-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.combobox-results {
+  z-index: 40;
+  max-block-size: 230px;
+}
+
+.combobox-option {
+  font-size: 0.9rem;
+  padding-block: 0.58rem;
+}
+
+.combobox-check-icon {
+  width: 15px;
+  height: 15px;
+  color: var(--accent-text);
+  flex-shrink: 0;
+}
+
+.combobox-empty {
+  padding: 0.72rem 0.9rem;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
 /* Responsive Data Table */
 .table-wrapper {
   overflow: auto;

@@ -19,6 +19,15 @@ import { addPaise, formatInrFromPaise, parseInrToPaise } from '../src/lib/money.
 import { matchesMemberAttendanceId, resolveEffectiveMemberStatus } from '../src/lib/memberLifecycle.ts';
 import { canAccessRoute, getRoleCapabilities } from '../src/lib/permissions.ts';
 import { formatPhoneDisplay, normalizePhoneInput } from '../src/lib/phone.ts';
+import {
+  DEFAULT_COUNTRY_NAME,
+  formatGymLocation,
+  getCitiesForState,
+  getCountryNames,
+  getDialCodeForCountry,
+  getStatesForCountry,
+  parseGymLocation,
+} from '../src/lib/locations.ts';
 
 test('exact INR paise parsing avoids floating-point drift', () => {
   const a = parseInrToPaise('19.99');
@@ -243,4 +252,55 @@ test('role-based capabilities restrict routes, financials, and actions per staff
   assert.equal(canAccessRoute('trainer', 'attendance'), true);
   assert.equal(canAccessRoute('trainer', 'plans'), false);
   assert.equal(canAccessRoute('trainer', 'settings'), false);
+});
+
+test('dependent Country -> State -> City catalog defaults to India and filters cleanly', () => {
+  const countries = getCountryNames();
+  assert.equal(DEFAULT_COUNTRY_NAME, 'India');
+  assert.equal(countries[0], 'India');
+
+  const indiaStates = getStatesForCountry('India');
+  assert.equal(indiaStates.length, 36);
+  assert.equal(indiaStates.includes('Gujarat'), true);
+  assert.equal(indiaStates.includes('Maharashtra'), true);
+
+  const gujaratCities = getCitiesForState('India', 'Gujarat');
+  assert.equal(gujaratCities.includes('Surat'), true);
+  assert.equal(gujaratCities.includes('Mumbai'), false);
+
+  const usStates = getStatesForCountry('United States');
+  assert.equal(usStates.includes('Texas'), true);
+  assert.equal(usStates.includes('Gujarat'), false);
+  assert.deepEqual(getCitiesForState('United States', 'Gujarat'), []);
+
+  assert.equal(getDialCodeForCountry('India'), '+91');
+  assert.equal(getDialCodeForCountry('United States'), '+1');
+  assert.equal(getDialCodeForCountry('United Arab Emirates'), '+971');
+
+  assert.equal(formatGymLocation('Surat', 'Gujarat', 'India'), 'Surat, Gujarat');
+  assert.equal(
+    formatGymLocation('Austin', 'Texas', 'United States'),
+    'Austin, Texas, United States',
+  );
+
+  assert.deepEqual(parseGymLocation('Surat, Gujarat'), {
+    country: 'India',
+    state: 'Gujarat',
+    city: 'Surat',
+  });
+  assert.deepEqual(parseGymLocation('Austin, Texas, United States'), {
+    country: 'United States',
+    state: 'Texas',
+    city: 'Austin',
+  });
+  assert.deepEqual(parseGymLocation('Bengaluru'), {
+    country: 'India',
+    state: 'Karnataka',
+    city: 'Bengaluru',
+  });
+  assert.deepEqual(parseGymLocation(''), {
+    country: 'India',
+    state: '',
+    city: '',
+  });
 });

@@ -1,9 +1,15 @@
 import { useState, type FormEvent } from 'react';
+import {
+  DEFAULT_COUNTRY_NAME,
+  formatGymLocation,
+  getDialCodeForCountry,
+} from '../lib/locations';
 import { DEFAULT_COUNTRY_CODE, normalizePhoneInput } from '../lib/phone';
 import type { WorkspaceSetupPrompt } from '../services/gymService';
 import { gymService, ServiceError } from '../services/serviceManager';
 import type { SessionContext } from '../types/domain';
 import { IconCheck, IconDumbbell } from './Icons';
+import { LocationFields } from './LocationFields';
 import { PhoneNumberField } from './PhoneNumberField';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -20,7 +26,11 @@ export function WorkspaceSetupView({
 }: WorkspaceSetupViewProps) {
   const [ownerName, setOwnerName] = useState(prompt.suggestedName);
   const [gymName, setGymName] = useState('');
-  const [city, setCity] = useState('');
+  const [location, setLocation] = useState({
+    country: DEFAULT_COUNTRY_NAME,
+    state: '',
+    city: '',
+  });
   const [countryCode, setCountryCode] = useState(DEFAULT_COUNTRY_CODE);
   const [phone, setPhone] = useState('');
   const [phoneTouched, setPhoneTouched] = useState(false);
@@ -52,7 +62,7 @@ export function WorkspaceSetupView({
     try {
       const session = await gymService.createGymWorkspace?.({
         gym_name: gymName,
-        city,
+        city: formatGymLocation(location.city, location.state, location.country),
         phone: phoneCheck.digits10,
         phone_country_code: phoneCheck.countryCode,
         owner_name: ownerName,
@@ -169,19 +179,22 @@ export function WorkspaceSetupView({
                 />
               </div>
 
-              <div className="field">
-                <label htmlFor="ws-city" className="field-label">
-                  City / locality
-                </label>
-                <input
-                  id="ws-city"
-                  type="text"
-                  className="field-input"
-                  placeholder="e.g. Bengaluru"
-                  value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                />
-              </div>
+              <LocationFields
+                idPrefix="ws"
+                country={location.country}
+                state={location.state}
+                city={location.city}
+                onChange={(next) => {
+                  if (
+                    next.country !== location.country &&
+                    !phone.trim() &&
+                    countryCode === getDialCodeForCountry(location.country)
+                  ) {
+                    setCountryCode(getDialCodeForCountry(next.country));
+                  }
+                  setLocation(next);
+                }}
+              />
 
               <PhoneNumberField
                 idPrefix="ws"
