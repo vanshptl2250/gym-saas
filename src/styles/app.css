@@ -73,24 +73,6 @@ textarea {
   text-overflow: ellipsis;
 }
 
-/* Status Banners */
-.status-strip {
-  padding: 0.45rem 1rem;
-  font-size: 0.8125rem;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-  border-block-end: 1px solid var(--border-subtle);
-}
-
-.status-strip-live {
-  background: var(--status-live-bg);
-  border-block-end-color: var(--status-live-border);
-  color: var(--status-live-ink);
-}
-
 /* App Shell */
 .app-shell {
   min-block-size: 100dvb;

@@ -69,18 +69,6 @@ export function WorkspaceSetupView({
 
   return (
     <div className="auth-page">
-      <div className="status-strip status-strip-live" role="status">
-        <span>
-          Signed in as <strong>{prompt.email}</strong> • Gym Workspace Setup
-        </span>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <ThemeToggle compact />
-          <button type="button" className="btn btn-secondary btn-sm" onClick={onSignOut}>
-            Sign out
-          </button>
-        </div>
-      </div>
-
       <main className="auth-main">
         <div className="auth-shell">
           <aside className="auth-hero" aria-label="Workspace defaults">
@@ -112,15 +100,32 @@ export function WorkspaceSetupView({
           </aside>
 
           <section className="auth-card" aria-labelledby="ws-heading">
-            <div className="brand-mark" style={{ marginBlockEnd: '1rem' }}>
-              <span className="brand-badge" aria-hidden="true">
-                <IconDumbbell />
-              </span>
-              <div>
-                <div style={{ fontSize: '1.125rem' }}>Gym OS</div>
-                <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                  Workspace Setup
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '0.75rem',
+                flexWrap: 'wrap',
+                marginBlockEnd: '1rem',
+              }}
+            >
+              <div className="brand-mark">
+                <span className="brand-badge" aria-hidden="true">
+                  <IconDumbbell />
+                </span>
+                <div>
+                  <div style={{ fontSize: '1.125rem' }}>Gym OS</div>
+                  <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
+                    Workspace Setup
+                  </div>
                 </div>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                <ThemeToggle compact />
+                <button type="button" className="btn btn-secondary btn-sm" onClick={onSignOut}>
+                  Sign out
+                </button>
               </div>
             </div>
             <h1 id="ws-heading" className="page-title" style={{ marginBlockEnd: '0.25rem' }}>
