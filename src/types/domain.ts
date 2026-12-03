@@ -7,6 +7,7 @@ export interface GymTenant {
   name: string;
   city: string;
   phone: string;
+  phone_country_code: string;
   timezone: 'Asia/Kolkata';
   currency: 'INR';
   duplicate_checkin_rule: DuplicateCheckinRule;
@@ -30,6 +31,7 @@ export interface Member {
   member_code: string;
   full_name: string;
   phone: string;
+  phone_country_code: string;
   email?: string;
   date_of_birth?: string;
   joined_at: string;
@@ -135,6 +137,7 @@ export interface PaymentView extends Payment {
   member_name: string;
   member_code: string;
   member_phone: string;
+  member_phone_country_code: string;
   plan_name?: string;
   is_reversed: boolean;
   recorded_by_name: string;
@@ -144,6 +147,7 @@ export interface AttendanceView extends Attendance {
   member_name: string;
   member_code: string;
   member_phone: string;
+  member_phone_country_code: string;
   validity_at_view: ValidityBadge;
   days_remaining_at_view: number | null;
   recorded_by_name: string;
@@ -183,7 +187,7 @@ export interface DashboardSummary {
 }
 
 export interface SessionContext {
-  mode: 'demo' | 'supabase';
+  mode: 'supabase';
   user: UserProfile;
   gym: GymTenant;
 }

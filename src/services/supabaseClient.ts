@@ -24,3 +24,21 @@ export function getSupabaseClient(): SupabaseClient | null {
   }
   return cachedClient;
 }
+
+/**
+ * Isolated non-persisting auth client used when an owner provisions a receptionist login
+ * without replacing the owner's own active browser session.
+ */
+export function createEphemeralAuthClient(): SupabaseClient | null {
+  if (!isSupabaseConfigured) {
+    return null;
+  }
+  return createClient(supabaseUrl, supabasePublishableKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+      storageKey: 'gym_os_staff_provision_ephemeral',
+    },
+  });
+}

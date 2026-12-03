@@ -6,7 +6,11 @@ export { ServiceError };
 
 export type BackendMode = 'supabase';
 
-const MODE_STORAGE_KEY = 'gym_os_backend_mode_v1';
+const LEGACY_KEYS = [
+  'gym_os_backend_mode_v1',
+  'gym_os_demo_state_v1',
+  'gym_os_demo_session_v1',
+];
 
 let supabaseInstance: SupabaseGymService | null = null;
 
@@ -15,21 +19,15 @@ function getSupabaseService(): SupabaseGymService {
     supabaseInstance = new SupabaseGymService();
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
-        window.localStorage.removeItem(MODE_STORAGE_KEY);
+        for (const key of LEGACY_KEYS) {
+          window.localStorage.removeItem(key);
+        }
       }
     } catch {
       // Ignore storage cleanup errors.
     }
   }
   return supabaseInstance;
-}
-
-export function getBackendMode(): BackendMode {
-  return 'supabase';
-}
-
-export function setBackendMode(_mode: BackendMode): void {
-  // Always live database mode.
 }
 
 export function getActiveService(): GymDataService {
@@ -88,4 +86,18 @@ export const gymService: GymDataService = {
   getReports: (fromDate, toDate) => getActiveService().getReports(fromDate, toDate),
   getGymSettings: () => getActiveService().getGymSettings(),
   updateGymSettings: (patch) => getActiveService().updateGymSettings(patch),
+  createReceptionistAccount: (input) => {
+    const svc = getActiveService();
+    if (!svc.createReceptionistAccount) {
+      throw new ServiceError('VALIDATION', 'Receptionist provisioning is unavailable.');
+    }
+    return svc.createReceptionistAccount(input);
+  },
+  toggleStaffActive: (authUserId, active) => {
+    const svc = getActiveService();
+    if (!svc.toggleStaffActive) {
+      throw new ServiceError('VALIDATION', 'Staff status update is unavailable.');
+    }
+    return svc.toggleStaffActive(authUserId, active);
+  },
 };

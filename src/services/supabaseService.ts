@@ -9,7 +9,7 @@ import {
 } from '../lib/date';
 import { assertIntegerPaise } from '../lib/money';
 import { matchesMemberAttendanceId } from '../lib/memberLifecycle';
-import { normalizeIndiaPhone } from '../lib/phone';
+import { normalizePhoneInput, sanitizeCountryCode } from '../lib/phone';
 import type {
   Attendance,
   AttendanceView,
@@ -49,7 +49,7 @@ import {
   buildReportsSnapshotFromData,
   ServiceError,
 } from './projections';
-import { getSupabaseClient } from './supabaseClient';
+import { createEphemeralAuthClient, getSupabaseClient } from './supabaseClient';
 
 interface PgErrorShape {
   code?: string;
@@ -69,14 +69,26 @@ function mapPgError(error: unknown, fallbackMessage: string): ServiceError {
       'Supabase database schema is not initialized yet. Run supabase/migrations/001_initial_schema.sql in the Supabase SQL Editor.',
     );
   }
+  if (code === 'PGRST204' && msg.includes('phone_country_code')) {
+    return new ServiceError(
+      'SCHEMA_MISSING',
+      'Database phone column update required. Run supabase/migrations/006_phone_country_and_receptionist.sql in your Supabase SQL Editor.',
+    );
+  }
   if (code === '23505') {
     if (msg.includes('phone')) {
-      return new ServiceError('CONFLICT', 'A member with this mobile number already exists in your gym.');
+      return new ServiceError('CONFLICT', 'A member with this phone number already exists in your gym.');
     }
     if (msg.includes('reversal')) {
       return new ServiceError('CONFLICT', 'This payment receipt has already been reversed.');
     }
     return new ServiceError('CONFLICT', msg);
+  }
+  if (code === '23514' && msg.includes('phone')) {
+    return new ServiceError(
+      'VALIDATION',
+      'Phone constraint requires running supabase/migrations/006_phone_country_and_receptionist.sql in Supabase SQL Editor.',
+    );
   }
   if (code === '42501') {
     if (msg.toLowerCase().includes('permission denied for table')) {
@@ -101,6 +113,23 @@ function toSafePaise(value: unknown, label: string): number {
   return assertIntegerPaise(num, label);
 }
 
+function normalizeGymRow(row: Record<string, unknown>): GymTenant {
+  return {
+    id: String(row.id),
+    name: String(row.name),
+    city: String(row.city ?? 'India'),
+    phone: String(row.phone),
+    phone_country_code: sanitizeCountryCode(
+      typeof row.phone_country_code === 'string' ? row.phone_country_code : undefined,
+    ),
+    timezone: 'Asia/Kolkata',
+    currency: 'INR',
+    duplicate_checkin_rule:
+      (row.duplicate_checkin_rule as DuplicateCheckinRule) ?? 'block_same_day',
+    created_at: String(row.created_at),
+  };
+}
+
 function normalizeMemberRow(row: Record<string, unknown>): Member {
   return {
     id: String(row.id),
@@ -108,6 +137,9 @@ function normalizeMemberRow(row: Record<string, unknown>): Member {
     member_code: String(row.member_code),
     full_name: String(row.full_name),
     phone: String(row.phone),
+    phone_country_code: sanitizeCountryCode(
+      typeof row.phone_country_code === 'string' ? row.phone_country_code : undefined,
+    ),
     email: row.email ? String(row.email) : undefined,
     date_of_birth: row.date_of_birth ? String(row.date_of_birth) : undefined,
     joined_at: String(row.joined_at),
@@ -349,7 +381,9 @@ export class SupabaseGymService implements GymDataService {
 
         const rawRow = { ...(profileRow as Record<string, unknown>) };
         const embeddedGym =
-          rawRow.gym && !Array.isArray(rawRow.gym) ? (rawRow.gym as GymTenant) : null;
+          rawRow.gym && !Array.isArray(rawRow.gym)
+            ? normalizeGymRow(rawRow.gym as Record<string, unknown>)
+            : null;
         delete rawRow.gym;
 
         let gym = embeddedGym;
@@ -363,7 +397,7 @@ export class SupabaseGymService implements GymDataService {
           if (gymErr || !gymData) {
             throw mapPgError(gymErr, 'Unable to load gym tenant.');
           }
-          gym = gymData as GymTenant;
+          gym = normalizeGymRow(gymData as Record<string, unknown>);
         }
 
         const ctx: SessionContext = {
@@ -491,6 +525,7 @@ export class SupabaseGymService implements GymDataService {
     gym_name: string;
     city: string;
     phone: string;
+    phone_country_code?: string;
     owner_name: string;
   }): Promise<SessionContext> {
     const sb = this.client();
@@ -500,18 +535,29 @@ export class SupabaseGymService implements GymDataService {
     if (input.owner_name.trim().length < 2) {
       throw new ServiceError('VALIDATION', 'Enter owner full name (at least 2 characters).');
     }
-    const phoneCheck = normalizeIndiaPhone(input.phone);
+    const phoneCheck = normalizePhoneInput(input.phone, input.phone_country_code);
     if (!phoneCheck.ok) {
       throw new ServiceError('VALIDATION', phoneCheck.error);
     }
 
-    const { error } = await sb.rpc('create_gym_workspace', {
+    let { error } = await sb.rpc('create_gym_workspace', {
       p_gym_name: input.gym_name.trim(),
       p_city: input.city.trim() || 'India',
       p_phone: phoneCheck.digits10,
       p_owner_name: input.owner_name.trim(),
       p_seed_starter_plans: true,
+      p_phone_country_code: phoneCheck.countryCode,
     });
+    if (error && error.code === 'PGRST202') {
+      const legacyRes = await sb.rpc('create_gym_workspace', {
+        p_gym_name: input.gym_name.trim(),
+        p_city: input.city.trim() || 'India',
+        p_phone: phoneCheck.digits10,
+        p_owner_name: input.owner_name.trim(),
+        p_seed_starter_plans: true,
+      });
+      error = legacyRes.error;
+    }
     if (error) {
       throw mapPgError(error, 'Unable to create gym workspace.');
     }
@@ -689,7 +735,7 @@ export class SupabaseGymService implements GymDataService {
     if (fullName.length < 2) {
       throw new ServiceError('VALIDATION', 'Enter member full name (at least 2 characters).');
     }
-    const phoneCheck = normalizeIndiaPhone(input.phone);
+    const phoneCheck = normalizePhoneInput(input.phone, input.phone_country_code);
     if (!phoneCheck.ok) {
       throw new ServiceError('VALIDATION', phoneCheck.error);
     }
@@ -697,21 +743,33 @@ export class SupabaseGymService implements GymDataService {
       throw new ServiceError('VALIDATION', 'Enter a valid joining date.');
     }
 
-    const { data, error } = await sb
+    const basePayload = {
+      gym_id: gym.id,
+      member_code: 'AUTO',
+      full_name: fullName,
+      phone: phoneCheck.digits10,
+      email: input.email?.trim() || null,
+      date_of_birth: input.date_of_birth || null,
+      joined_at: input.joined_at,
+      notes: input.notes.trim(),
+      status: input.status,
+    };
+
+    let { data, error } = await sb
       .from('members')
-      .insert({
-        gym_id: gym.id,
-        member_code: 'AUTO',
-        full_name: fullName,
-        phone: phoneCheck.digits10,
-        email: input.email?.trim() || null,
-        date_of_birth: input.date_of_birth || null,
-        joined_at: input.joined_at,
-        notes: input.notes.trim(),
-        status: input.status,
-      })
+      .insert({ ...basePayload, phone_country_code: phoneCheck.countryCode })
       .select('*')
       .single();
+
+    if (
+      error?.code === 'PGRST204' &&
+      error.message?.includes('phone_country_code') &&
+      phoneCheck.countryCode === '+91'
+    ) {
+      const legacy = await sb.from('members').insert(basePayload).select('*').single();
+      data = legacy.data;
+      error = legacy.error;
+    }
 
     if (error || !data) {
       throw mapPgError(error, 'Unable to create member.');
@@ -737,7 +795,7 @@ export class SupabaseGymService implements GymDataService {
     if (fullName.length < 2) {
       throw new ServiceError('VALIDATION', 'Enter member full name (at least 2 characters).');
     }
-    const phoneCheck = normalizeIndiaPhone(input.phone);
+    const phoneCheck = normalizePhoneInput(input.phone, input.phone_country_code);
     if (!phoneCheck.ok) {
       throw new ServiceError('VALIDATION', phoneCheck.error);
     }
@@ -745,20 +803,37 @@ export class SupabaseGymService implements GymDataService {
       throw new ServiceError('VALIDATION', 'Enter a valid joining date.');
     }
 
-    const { data, error } = await sb
+    const baseUpdate = {
+      full_name: fullName,
+      phone: phoneCheck.digits10,
+      email: input.email?.trim() || null,
+      date_of_birth: input.date_of_birth || null,
+      joined_at: input.joined_at,
+      notes: input.notes.trim(),
+      status: input.status,
+    };
+
+    let { data, error } = await sb
       .from('members')
-      .update({
-        full_name: fullName,
-        phone: phoneCheck.digits10,
-        email: input.email?.trim() || null,
-        date_of_birth: input.date_of_birth || null,
-        joined_at: input.joined_at,
-        notes: input.notes.trim(),
-        status: input.status,
-      })
+      .update({ ...baseUpdate, phone_country_code: phoneCheck.countryCode })
       .eq('id', memberId)
       .select('*')
       .single();
+
+    if (
+      error?.code === 'PGRST204' &&
+      error.message?.includes('phone_country_code') &&
+      phoneCheck.countryCode === '+91'
+    ) {
+      const legacy = await sb
+        .from('members')
+        .update(baseUpdate)
+        .eq('id', memberId)
+        .select('*')
+        .single();
+      data = legacy.data;
+      error = legacy.error;
+    }
 
     if (error || !data) {
       throw mapPgError(error, 'Unable to update member.');
@@ -1398,32 +1473,45 @@ export class SupabaseGymService implements GymDataService {
     name: string;
     city: string;
     phone: string;
+    phone_country_code?: string;
     duplicate_checkin_rule?: DuplicateCheckinRule;
   }): Promise<GymTenant> {
     const { gym, user } = await this.requireContext();
     if (user.role !== 'owner') {
       throw new ServiceError('FORBIDDEN', 'Only a Gym Owner / Admin can update gym settings.');
     }
-    const phoneCheck = normalizeIndiaPhone(patch.phone);
+    const phoneCheck = normalizePhoneInput(patch.phone, patch.phone_country_code ?? gym.phone_country_code);
     if (!phoneCheck.ok) {
       throw new ServiceError('VALIDATION', phoneCheck.error);
     }
 
     const sb = this.client();
-    const { data, error } = await sb
+    const baseUpdate = {
+      name: patch.name.trim(),
+      city: patch.city.trim() || 'India',
+      phone: phoneCheck.digits10,
+      duplicate_checkin_rule: 'block_same_day',
+    };
+
+    let { data, error } = await sb
       .from('gyms')
-      .update({
-        name: patch.name.trim(),
-        city: patch.city.trim() || 'India',
-        phone: phoneCheck.digits10,
-        duplicate_checkin_rule: 'block_same_day',
-      })
+      .update({ ...baseUpdate, phone_country_code: phoneCheck.countryCode })
       .eq('id', gym.id)
       .select('*')
       .single();
 
+    if (
+      error?.code === 'PGRST204' &&
+      error.message?.includes('phone_country_code') &&
+      phoneCheck.countryCode === '+91'
+    ) {
+      const legacy = await sb.from('gyms').update(baseUpdate).eq('id', gym.id).select('*').single();
+      data = legacy.data;
+      error = legacy.error;
+    }
+
     if (error || !data) throw mapPgError(error, 'Unable to update gym settings.');
-    const updatedGym = data as GymTenant;
+    const updatedGym = normalizeGymRow(data as Record<string, unknown>);
     if (this.cachedSession) {
       this.cachedSession = { ...this.cachedSession, gym: updatedGym };
     }
@@ -1437,5 +1525,97 @@ export class SupabaseGymService implements GymDataService {
       };
     }
     return updatedGym;
+  }
+
+  async createReceptionistAccount(input: {
+    full_name: string;
+    email: string;
+    password: string;
+  }): Promise<UserProfile> {
+    const { user } = await this.requireContext();
+    if (user.role !== 'owner') {
+      throw new ServiceError('FORBIDDEN', 'Only a Gym Owner can create receptionist logins.');
+    }
+    const cleanName = input.full_name.trim();
+    const cleanEmail = input.email.trim().toLowerCase();
+    if (cleanName.length < 2) {
+      throw new ServiceError('VALIDATION', 'Enter receptionist full name (at least 2 characters).');
+    }
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      throw new ServiceError('VALIDATION', 'Enter a valid receptionist email address.');
+    }
+    if (input.password.trim().length < 6) {
+      throw new ServiceError('VALIDATION', 'Receptionist password must be at least 6 characters.');
+    }
+
+    const ephemeral = createEphemeralAuthClient();
+    const sb = this.client();
+    if (!ephemeral) {
+      throw new ServiceError('VALIDATION', 'Supabase auth is not configured.');
+    }
+
+    const { data: signUpData, error: signUpErr } = await ephemeral.auth.signUp({
+      email: cleanEmail,
+      password: input.password,
+      options: { data: { full_name: cleanName } },
+    });
+
+    if (signUpErr) {
+      throw new ServiceError('VALIDATION', signUpErr.message);
+    }
+    if (
+      !signUpData.user ||
+      (Array.isArray(signUpData.user.identities) && signUpData.user.identities.length === 0)
+    ) {
+      throw new ServiceError(
+        'CONFLICT',
+        'An account with this email already exists. Use a different email for your receptionist login.',
+      );
+    }
+
+    const { data: profileData, error: rpcErr } = await sb.rpc('create_receptionist_profile', {
+      p_receptionist_user_id: signUpData.user.id,
+      p_full_name: cleanName,
+      p_email: cleanEmail,
+    });
+
+    if (rpcErr || !profileData) {
+      if (rpcErr?.code === 'PGRST202') {
+        throw new ServiceError(
+          'SCHEMA_MISSING',
+          'Receptionist login provisioning requires running supabase/migrations/006_phone_country_and_receptionist.sql in your Supabase SQL Editor.',
+        );
+      }
+      throw mapPgError(rpcErr, 'Could not link receptionist account to this gym.');
+    }
+
+    const createdProfile = profileData as UserProfile;
+    this.invalidateDataCaches();
+    return createdProfile;
+  }
+
+  async toggleStaffActive(authUserId: string, active: boolean): Promise<UserProfile> {
+    const { user } = await this.requireContext();
+    if (user.role !== 'owner') {
+      throw new ServiceError('FORBIDDEN', 'Only a Gym Owner can manage staff accounts.');
+    }
+    if (authUserId === user.auth_user_id) {
+      throw new ServiceError('VALIDATION', 'You cannot deactivate your own owner account.');
+    }
+
+    const sb = this.client();
+    const { data, error } = await sb
+      .from('user_profiles')
+      .update({ active })
+      .eq('auth_user_id', authUserId)
+      .select('*')
+      .single();
+
+    if (error || !data) {
+      throw mapPgError(error, 'Unable to update staff status.');
+    }
+    const updated = data as UserProfile;
+    this.invalidateDataCaches();
+    return updated;
   }
 }

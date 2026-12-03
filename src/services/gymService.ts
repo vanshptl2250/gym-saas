@@ -14,12 +14,12 @@ import type {
   QrGymInfo,
   SessionContext,
   UserProfile,
-  UserRole,
 } from '../types/domain';
 
 export interface MemberInput {
   full_name: string;
   phone: string;
+  phone_country_code?: string;
   email?: string;
   date_of_birth?: string;
   joined_at: string;
@@ -94,7 +94,7 @@ export interface SchemaHealth {
 }
 
 export interface GymDataService {
-  readonly mode: 'demo' | 'supabase';
+  readonly mode: 'supabase';
   getSchemaStatus?(): Promise<SchemaHealth>;
   getSession(): Promise<SessionContext | null>;
   getPendingWorkspaceSetup?(): Promise<WorkspaceSetupPrompt | null>;
@@ -104,11 +104,10 @@ export interface GymDataService {
     gym_name: string;
     city: string;
     phone: string;
+    phone_country_code?: string;
     owner_name: string;
   }): Promise<SessionContext>;
-  signInDemoRole?(role: UserRole): Promise<SessionContext>;
   signOut(): Promise<void>;
-  resetDemoData?(): Promise<void>;
 
   getDashboardSummary(): Promise<DashboardSummary>;
 
@@ -140,6 +139,13 @@ export interface GymDataService {
     name: string;
     city: string;
     phone: string;
+    phone_country_code?: string;
     duplicate_checkin_rule?: DuplicateCheckinRule;
   }): Promise<GymTenant>;
+  createReceptionistAccount?(input: {
+    full_name: string;
+    email: string;
+    password: string;
+  }): Promise<UserProfile>;
+  toggleStaffActive?(authUserId: string, active: boolean): Promise<UserProfile>;
 }

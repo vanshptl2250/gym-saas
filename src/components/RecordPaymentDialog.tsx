@@ -1,7 +1,7 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { formatIndiaDate, getTodayIstIso, isValidIsoDate } from '../lib/date';
 import { formatInrFromPaise, paiseToInputString, parseInrToPaise } from '../lib/money';
-import { formatIndiaPhone } from '../lib/phone';
+import { formatPhoneDisplay } from '../lib/phone';
 import { gymService, ServiceError } from '../services/serviceManager';
 import type {
   MemberSummary,
@@ -177,7 +177,7 @@ export function RecordPaymentDialog({
             >
               {members.map((m) => (
                 <option key={m.id} value={m.id}>
-                  {m.member_code} — {m.full_name} ({formatIndiaPhone(m.phone)})
+                  {m.member_code} — {m.full_name} ({formatPhoneDisplay(m.phone, m.phone_country_code)})
                 </option>
               ))}
             </select>

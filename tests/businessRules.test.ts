@@ -17,7 +17,7 @@ import {
 } from '../src/lib/date.ts';
 import { addPaise, formatInrFromPaise, parseInrToPaise } from '../src/lib/money.ts';
 import { matchesMemberAttendanceId, resolveEffectiveMemberStatus } from '../src/lib/memberLifecycle.ts';
-import { formatIndiaPhone, normalizeIndiaPhone } from '../src/lib/phone.ts';
+import { formatPhoneDisplay, normalizePhoneInput } from '../src/lib/phone.ts';
 
 test('exact INR paise parsing avoids floating-point drift', () => {
   const a = parseInrToPaise('19.99');
@@ -42,17 +42,28 @@ test('exact INR paise parsing avoids floating-point drift', () => {
   assert.equal(parseInrToPaise('12.345').ok, false);
 });
 
-test('India mobile normalization and formatting', () => {
-  const valid = normalizeIndiaPhone('+91 98801-23456');
-  assert.equal(valid.ok, true);
-  if (valid.ok) {
-    assert.equal(valid.digits10, '9880123456');
-    assert.equal(formatIndiaPhone(valid.digits10), '+91 98801 23456');
+test('country-aware 10-digit phone normalization and formatting', () => {
+  const validIn = normalizePhoneInput('+91 98801-23456', '+91');
+  assert.equal(validIn.ok, true);
+  if (validIn.ok) {
+    assert.equal(validIn.digits10, '9880123456');
+    assert.equal(validIn.countryCode, '+91');
+    assert.equal(formatPhoneDisplay(validIn.digits10, validIn.countryCode), '+91 98801 23456');
   }
 
-  assert.equal(normalizeIndiaPhone('09880123456').ok, true);
-  assert.equal(normalizeIndiaPhone('1234567890').ok, false);
-  assert.equal(normalizeIndiaPhone('98801').ok, false);
+  // Non-Indian digits (starting with 0-5) are allowed as long as length is 10 digits
+  const validUs = normalizePhoneInput('+1 (123) 456-7890', '+1');
+  assert.equal(validUs.ok, true);
+  if (validUs.ok) {
+    assert.equal(validUs.digits10, '1234567890');
+    assert.equal(validUs.countryCode, '+1');
+    assert.equal(formatPhoneDisplay(validUs.digits10, validUs.countryCode), '+1 12345 67890');
+  }
+
+  assert.equal(normalizePhoneInput('1234567890', '+44').ok, true);
+  assert.equal(normalizePhoneInput('09880123456', '+91').ok, true);
+  assert.equal(normalizePhoneInput('98801', '+91').ok, false);
+  assert.equal(normalizePhoneInput('1234567890123', '+91').ok, false);
 });
 
 test('inclusive plan end date and renewal continuity', () => {

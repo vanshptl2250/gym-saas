@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { formatInrFromPaise } from '../lib/money';
-import { formatIndiaPhone } from '../lib/phone';
+import { formatPhoneDisplay } from '../lib/phone';
 import type { MemberSummary } from '../types/domain';
 import { ValidityStatusBadge } from './Badges';
 import { IconSearch } from './Icons';
@@ -168,7 +168,7 @@ export function MemberQuickLookup({
                     </span>
                   </div>
                   <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                    {formatIndiaPhone(m.phone)}
+                    {formatPhoneDisplay(m.phone, m.phone_country_code)}
                     {m.outstanding_dues_paise > 0
                       ? ` • Due ${formatInrFromPaise(m.outstanding_dues_paise)}`
                       : ''}

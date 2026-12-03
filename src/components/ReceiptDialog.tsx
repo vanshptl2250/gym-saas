@@ -1,6 +1,6 @@
 import { formatIndiaDate, formatIndiaDateTime } from '../lib/date';
 import { formatInrFromPaise } from '../lib/money';
-import { formatIndiaPhone } from '../lib/phone';
+import { formatPhoneDisplay } from '../lib/phone';
 import { formatPaymentMethod } from '../lib/paymentMethod';
 import type { GymTenant, PaymentView } from '../types/domain';
 import { ModalDialog } from './ModalDialog';
@@ -34,7 +34,7 @@ export function ReceiptDialog({ payment, gym, onClose }: ReceiptDialogProps) {
             <div>
               <div style={{ fontSize: '1.125rem', fontWeight: 800 }}>{gym.name}</div>
               <div style={{ fontSize: '0.84375rem', color: 'var(--text-secondary)' }}>
-                {gym.city} • {formatIndiaPhone(gym.phone)}
+                {gym.city} • {formatPhoneDisplay(gym.phone, gym.phone_country_code)}
               </div>
             </div>
             <div style={{ textAlign: 'end' }}>
@@ -63,7 +63,9 @@ export function ReceiptDialog({ payment, gym, onClose }: ReceiptDialogProps) {
             {payment.member_phone ? (
               <div className="receipt-row">
                 <dt>Mobile</dt>
-                <dd className="tabular-nums">{formatIndiaPhone(payment.member_phone)}</dd>
+                <dd className="tabular-nums">
+                  {formatPhoneDisplay(payment.member_phone, payment.member_phone_country_code)}
+                </dd>
               </div>
             ) : null}
             <div className="receipt-row">

@@ -8,7 +8,7 @@ import {
 } from '../lib/date';
 import { formatInrFromPaise } from '../lib/money';
 import { formatPaymentMethod } from '../lib/paymentMethod';
-import { formatIndiaPhone } from '../lib/phone';
+import { formatPhoneDisplay } from '../lib/phone';
 import type { MemberDetailResult } from '../services/gymService';
 import { gymService, ServiceError } from '../services/serviceManager';
 import type { AttendanceView, Member, MemberSummary, PaymentView, UserRole } from '../types/domain';
@@ -238,8 +238,8 @@ export function MemberDetailView({
                 />
               </h1>
               <p className="page-subtitle" style={{ marginBlockStart: '0.2rem' }}>
-                {formatIndiaPhone(member.phone)}
-                {member.email ? ` • ${member.email}` : ''} • Joined {formatIndiaDate(member.joined_at)} • QR Check-in ID:{' '}
+                {formatPhoneDisplay(member.phone, member.phone_country_code)}
+                {member.email ? ` • ${member.email}` : ''} • Joined {formatIndiaDate(member.joined_at)} • ID:{' '}
                 <strong className="mono">{member.member_code}</strong>
               </p>
             </div>

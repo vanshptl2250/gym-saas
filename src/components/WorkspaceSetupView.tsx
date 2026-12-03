@@ -1,9 +1,10 @@
-import { useId, useState, type FormEvent } from 'react';
-import { normalizeIndiaPhone } from '../lib/phone';
+import { useState, type FormEvent } from 'react';
+import { DEFAULT_COUNTRY_CODE, normalizePhoneInput } from '../lib/phone';
 import type { WorkspaceSetupPrompt } from '../services/gymService';
 import { gymService, ServiceError } from '../services/serviceManager';
 import type { SessionContext } from '../types/domain';
 import { IconCheck, IconDumbbell } from './Icons';
+import { PhoneNumberField } from './PhoneNumberField';
 import { ThemeToggle } from './ThemeToggle';
 
 interface WorkspaceSetupViewProps {
@@ -20,15 +21,18 @@ export function WorkspaceSetupView({
   const [ownerName, setOwnerName] = useState(prompt.suggestedName);
   const [gymName, setGymName] = useState('');
   const [city, setCity] = useState('');
+  const [countryCode, setCountryCode] = useState(DEFAULT_COUNTRY_CODE);
   const [phone, setPhone] = useState('');
+  const [phoneTouched, setPhoneTouched] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const phoneErrorId = useId();
 
-  const phoneCheck = normalizeIndiaPhone(phone);
+  const phoneCheck = normalizePhoneInput(phone, countryCode);
+  const phoneError = phoneTouched && !phoneCheck.ok ? `Error: ${phoneCheck.error}` : null;
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    setPhoneTouched(true);
     setError(null);
 
     if (ownerName.trim().length < 2) {
@@ -50,6 +54,7 @@ export function WorkspaceSetupView({
         gym_name: gymName,
         city,
         phone: phoneCheck.digits10,
+        phone_country_code: phoneCheck.countryCode,
         owner_name: ownerName,
       });
       if (session) {
@@ -66,7 +71,7 @@ export function WorkspaceSetupView({
     <div className="auth-page">
       <div className="status-strip status-strip-live" role="status">
         <span>
-          Signed in as <strong>{prompt.email}</strong> • Step 2 of 2: Gym Workspace Setup
+          Signed in as <strong>{prompt.email}</strong> • Gym Workspace Setup
         </span>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <ThemeToggle compact />
@@ -81,23 +86,23 @@ export function WorkspaceSetupView({
           <aside className="auth-hero" aria-label="Workspace defaults">
             <div>
               <div className="badge badge-success" style={{ marginBlockEnd: '1rem' }}>
-                Step 1 Complete • Account Verified
+                Account Verified
               </div>
               <h2 style={{ margin: 0, fontSize: '1.6rem', lineHeight: 1.2, fontWeight: 800 }}>
-                Configure your isolated gym tenant.
+                Configure your isolated gym workspace.
               </h2>
               <ul className="auth-hero-list">
                 <li>
                   <IconCheck />
-                  <span>Currency defaulted to INR (₹) with exact integer paise storage.</span>
+                  <span>Private database workspace scoped solely to your gym branch.</span>
                 </li>
                 <li>
                   <IconCheck />
-                  <span>Timezone defaulted to IST (Asia/Kolkata) for attendance &amp; expiry.</span>
+                  <span>Owner admin &amp; front-desk receptionist role separation built in.</span>
                 </li>
                 <li>
                   <IconCheck />
-                  <span>Seeds 4 editable starter plans (Monthly, Quarterly, Half-Yearly, Annual).</span>
+                  <span>Seeds 4 editable starter plans ready for member registration.</span>
                 </li>
               </ul>
             </div>
@@ -114,7 +119,7 @@ export function WorkspaceSetupView({
               <div>
                 <div style={{ fontSize: '1.125rem' }}>Gym OS</div>
                 <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                  Workspace Provisioning
+                  Workspace Setup
                 </div>
               </div>
             </div>
@@ -122,7 +127,7 @@ export function WorkspaceSetupView({
               Set Up Your Gym Workspace
             </h1>
             <p className="page-subtitle" style={{ marginBlockEnd: '1.25rem' }}>
-              Enter your branch details to launch your reception desk.
+              Enter your gym details to launch your workspace.
             </p>
 
             {error ? (
@@ -155,50 +160,39 @@ export function WorkspaceSetupView({
                   id="ws-gym"
                   type="text"
                   className="field-input"
-                  placeholder="e.g. IronVault Fitness — Indiranagar"
+                  placeholder="e.g. Apex Strength Club"
                   required
                   value={gymName}
                   onChange={(e) => setGymName(e.target.value)}
                 />
               </div>
 
-              <div className="form-row">
-                <div className="field">
-                  <label htmlFor="ws-city" className="field-label">
-                    City / locality
-                  </label>
-                  <input
-                    id="ws-city"
-                    type="text"
-                    className="field-input"
-                    placeholder="e.g. Bengaluru"
-                    value={city}
-                    onChange={(e) => setCity(e.target.value)}
-                  />
-                </div>
-
-                <div className="field">
-                  <label htmlFor="ws-phone" className="field-label">
-                    Desk mobile (India) <span aria-hidden="true">*</span>
-                  </label>
-                  <input
-                    id="ws-phone"
-                    type="tel"
-                    inputMode="tel"
-                    className="field-input"
-                    placeholder="10-digit mobile"
-                    required
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    aria-describedby={phone && !phoneCheck.ok ? phoneErrorId : undefined}
-                  />
-                  {phone && !phoneCheck.ok ? (
-                    <div id={phoneErrorId} className="field-error">
-                      Error: {phoneCheck.error}
-                    </div>
-                  ) : null}
-                </div>
+              <div className="field">
+                <label htmlFor="ws-city" className="field-label">
+                  City / locality
+                </label>
+                <input
+                  id="ws-city"
+                  type="text"
+                  className="field-input"
+                  placeholder="e.g. Bengaluru"
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                />
               </div>
+
+              <PhoneNumberField
+                idPrefix="ws"
+                label="Desk phone"
+                required
+                countryCode={countryCode}
+                phone={phone}
+                error={phoneError}
+                hint="Select country & enter 10 digits"
+                onCountryCodeChange={setCountryCode}
+                onPhoneChange={setPhone}
+                onPhoneBlur={() => setPhoneTouched(true)}
+              />
 
               <button type="submit" className="btn btn-primary" disabled={saving}>
                 {saving ? 'Creating workspace…' : 'Create Gym Workspace'}

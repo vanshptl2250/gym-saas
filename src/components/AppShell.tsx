@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { SUPPORT_CONTACT_CONFIG } from '../config/supportConfig';
 import { formatIndiaDate, getTodayIstIso } from '../lib/date';
 import { formatInrFromPaise } from '../lib/money';
-import { formatIndiaPhone } from '../lib/phone';
+import { formatPhoneDisplay } from '../lib/phone';
 import type { MemberSummary, SessionContext } from '../types/domain';
 import { ValidityStatusBadge } from './Badges';
 import {
@@ -37,6 +37,7 @@ interface NavItem {
   id: Exclude<AppRoute, 'member-detail'>;
   label: string;
   shortLabel: string;
+  ownerOnly?: boolean;
   icon: ReactNode;
 }
 
@@ -44,10 +45,10 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'dashboard', label: 'Dashboard', shortLabel: 'Home', icon: <IconDashboard /> },
   { id: 'members', label: 'Members', shortLabel: 'Members', icon: <IconMembers /> },
   { id: 'attendance', label: 'Attendance', shortLabel: 'Check-in', icon: <IconAttendance /> },
-  { id: 'payments', label: 'Payments', shortLabel: 'Payments', icon: <IconPayments /> },
-  { id: 'plans', label: 'Membership Plans', shortLabel: 'Plans', icon: <IconPlans /> },
-  { id: 'reports', label: 'Reports', shortLabel: 'Reports', icon: <IconReports /> },
-  { id: 'settings', label: 'Settings', shortLabel: 'Settings', icon: <IconSettings /> },
+  { id: 'payments', label: 'Payments', shortLabel: 'Payments', ownerOnly: true, icon: <IconPayments /> },
+  { id: 'plans', label: 'Membership Plans', shortLabel: 'Plans', ownerOnly: true, icon: <IconPlans /> },
+  { id: 'reports', label: 'Reports', shortLabel: 'Reports', ownerOnly: true, icon: <IconReports /> },
+  { id: 'settings', label: 'Settings', shortLabel: 'Settings', ownerOnly: true, icon: <IconSettings /> },
 ];
 
 function getInitials(name: string): string {
@@ -85,6 +86,12 @@ export function AppShell({
   const alertsPopoverRef = useRef<HTMLDivElement>(null);
   const accountPopoverRef = useRef<HTMLDivElement>(null);
 
+  const isOwner = session.user.role === 'owner';
+  const visibleNavItems = useMemo(
+    () => NAV_ITEMS.filter((item) => isOwner || !item.ownerOnly),
+    [isOwner],
+  );
+
   const currentNavId = activeRoute === 'member-detail' ? 'members' : activeRoute;
   const todayLabel = formatIndiaDate(getTodayIstIso());
 
@@ -95,10 +102,10 @@ export function AppShell({
           (m) =>
             m.validity === 'expiring_soon' ||
             m.validity === 'expired' ||
-            m.outstanding_dues_paise > 0,
+            (isOwner && m.outstanding_dues_paise > 0),
         )
         .slice(0, 8),
-    [quickMembers],
+    [quickMembers, isOwner],
   );
 
   useEffect(() => {
@@ -187,7 +194,7 @@ export function AppShell({
   function renderNavList() {
     return (
       <ul className="nav-list">
-        {NAV_ITEMS.map((item) => {
+        {visibleNavItems.map((item) => {
           const isCurrent = currentNavId === item.id;
           return (
             <li key={item.id}>
@@ -207,45 +214,21 @@ export function AppShell({
     );
   }
 
-  function renderSupportCard(compactMode = false) {
+  function renderSupportCard() {
     return (
       <div className="sidebar-footer">
-        {!compactMode ? (
-          <div className="sidebar-support-card">
-            <div className="support-icon-badge" aria-hidden="true">
-              <IconHeadset />
-            </div>
-            <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-primary)' }}>
-              Need Help?
-            </div>
-            <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-              Contact, Formulas &amp; Guide
-            </div>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              style={{ width: '100%', marginBlockStart: '0.35rem' }}
-              onClick={() => {
-                closeDrawer();
-                setHelpOpen(true);
-              }}
-            >
-              Get Help
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => {
-              closeDrawer();
-              setHelpOpen(true);
-            }}
-          >
-            <IconHeadset width="16" height="16" />
-            <span>Need Help? Contact &amp; Guide</span>
-          </button>
-        )}
+        <button
+          type="button"
+          className="nav-link"
+          style={{ inlineSize: '100%', color: 'var(--text-secondary)' }}
+          onClick={() => {
+            closeDrawer();
+            setHelpOpen(true);
+          }}
+        >
+          <IconHeadset width="18" height="18" />
+          <span>Help &amp; Guide</span>
+        </button>
 
         <div className="sidebar-account-row">
           <span className="avatar-circle" aria-hidden="true">
@@ -256,7 +239,7 @@ export function AppShell({
               {session.user.full_name}
             </div>
             <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
-              {session.user.role === 'owner' ? 'Owner / Admin' : 'Receptionist'}
+              {isOwner ? 'Owner' : 'Receptionist'}
             </div>
           </div>
           <button
@@ -291,12 +274,17 @@ export function AppShell({
             <IconMenu />
             <span>Menu</span>
           </button>
-          <div className="brand-mark">
+          <button
+            type="button"
+            className="brand-mark brand-logo-btn"
+            onClick={() => handleNavClick('dashboard')}
+            aria-label={`${session.gym.name} — Go to Dashboard`}
+          >
             <span className="brand-badge" aria-hidden="true">
               <IconDumbbell />
             </span>
             <span className="truncate-line">{session.gym.name}</span>
-          </div>
+          </button>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
           <ThemeToggle compact />
@@ -317,11 +305,17 @@ export function AppShell({
 
       <div className="shell-grid">
         <aside className="sidebar-desktop no-print" aria-label="Workspace sidebar">
-          <div className="brand-mark" style={{ marginBlockEnd: '1rem', paddingInline: '0.35rem' }}>
+          <button
+            type="button"
+            className="brand-mark brand-logo-btn"
+            style={{ marginBlockEnd: '1rem', paddingInline: '0.35rem' }}
+            onClick={() => handleNavClick('dashboard')}
+            aria-label="Gym OS — Go to Dashboard"
+          >
             <span className="brand-badge" aria-hidden="true">
               <IconDumbbell />
             </span>
-            <div style={{ minInlineSize: 0 }}>
+            <div style={{ minInlineSize: 0, textAlign: 'start' }}>
               <div style={{ fontSize: '1.15rem', fontWeight: 800, lineHeight: 1.15 }}>Gym OS</div>
               <div
                 style={{
@@ -334,11 +328,11 @@ export function AppShell({
                 {session.gym.name}
               </div>
             </div>
-          </div>
+          </button>
 
           <nav aria-label="Primary">{renderNavList()}</nav>
 
-          {renderSupportCard(false)}
+          {renderSupportCard()}
         </aside>
 
         <div className="shell-main-column">
@@ -346,7 +340,7 @@ export function AppShell({
             <MemberQuickLookup
               members={quickMembers}
               label="Quick find member"
-              placeholder="Jump to member (name, ID, phone)…  Ctrl+K"
+              placeholder="Search member (name, ID, phone)…  Ctrl+K"
               actionLabel="Open"
               compact
               enableGlobalShortcut
@@ -360,7 +354,7 @@ export function AppShell({
                 className="icon-bell-btn bell-anchor"
                 popoverTarget="desk-alerts-popover"
                 aria-label={`Desk notifications (${alertMembers.length} pending alerts)`}
-                title="Expiring memberships & pending dues"
+                title="Expiring memberships & pending alerts"
               >
                 <IconBell />
                 {alertMembers.length > 0 ? (
@@ -377,7 +371,7 @@ export function AppShell({
                   {getInitials(session.user.full_name)}
                 </span>
                 <span style={{ fontWeight: 600, fontSize: '0.875rem' }}>
-                  {session.user.role === 'owner' ? 'Owner Desk' : 'Reception'}
+                  {isOwner ? 'Owner' : 'Reception'}
                 </span>
                 <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }} aria-hidden="true">
                   ▾
@@ -395,12 +389,14 @@ export function AppShell({
             aria-label="Reception alerts"
           >
             <div className="popover-header">
-              <strong>Renewals &amp; Dues ({alertMembers.length})</strong>
+              <strong>
+                {isOwner ? `Renewals & Dues (${alertMembers.length})` : `Renewals (${alertMembers.length})`}
+              </strong>
               <span className="badge badge-info">{todayLabel}</span>
             </div>
             {alertMembers.length === 0 ? (
               <p style={{ margin: '0.5rem 0 0', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                All active plans and balances are up to date.
+                All active memberships are up to date.
               </p>
             ) : (
               <div className="popover-list">
@@ -418,7 +414,7 @@ export function AppShell({
                       <div style={{ fontWeight: 600, fontSize: '0.875rem' }}>{m.full_name}</div>
                       <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
                         <span className="mono">{m.member_code}</span>
-                        {m.outstanding_dues_paise > 0
+                        {isOwner && m.outstanding_dues_paise > 0
                           ? ` • Due ${formatInrFromPaise(m.outstanding_dues_paise)}`
                           : ''}
                       </div>
@@ -445,22 +441,24 @@ export function AppShell({
               </div>
               <div style={{ marginBlockStart: '0.35rem', display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
                 <span className="badge badge-neutral">
-                  {session.user.role === 'owner' ? 'Owner / Admin' : 'Receptionist'}
+                  {isOwner ? 'Owner / Admin' : 'Receptionist'}
                 </span>
                 <span className="badge badge-info">{session.gym.city}</span>
               </div>
             </div>
             <div className="popover-actions">
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => {
-                  hidePopovers();
-                  onNavigate('settings');
-                }}
-              >
-                Gym Settings &amp; Staff
-              </button>
+              {isOwner ? (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    hidePopovers();
+                    onNavigate('settings');
+                  }}
+                >
+                  Settings &amp; Reception Login
+                </button>
+              ) : null}
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
@@ -483,7 +481,7 @@ export function AppShell({
 
       {/* Mobile Bottom Quick Bar */}
       <nav className="mobile-bottom-nav no-print" aria-label="Quick mobile navigation">
-        {NAV_ITEMS.slice(0, 4).map((item) => {
+        {visibleNavItems.slice(0, 4).map((item) => {
           const isCurrent = currentNavId === item.id;
           return (
             <button
@@ -519,17 +517,22 @@ export function AppShell({
         <div ref={scrollerRef} className="Drawer-scroller">
           <nav ref={sheetRef} className="Drawer-sheet" aria-label="Mobile menu">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
-              <div className="brand-mark">
+              <button
+                type="button"
+                className="brand-mark brand-logo-btn"
+                onClick={() => handleNavClick('dashboard')}
+                aria-label="Gym OS — Go to Dashboard"
+              >
                 <span className="brand-badge" aria-hidden="true">
                   <IconDumbbell />
                 </span>
-                <div style={{ minInlineSize: 0 }}>
+                <div style={{ minInlineSize: 0, textAlign: 'start' }}>
                   <div style={{ fontWeight: 800 }}>Gym OS</div>
                   <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }} className="truncate-line">
                     {session.gym.name}
                   </div>
                 </div>
-              </div>
+              </button>
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
@@ -542,7 +545,7 @@ export function AppShell({
 
             {renderNavList()}
 
-            {renderSupportCard(true)}
+            {renderSupportCard()}
           </nav>
         </div>
       </dialog>
@@ -550,7 +553,7 @@ export function AppShell({
       {/* Help, Contact Support & Formula Details Dialog */}
       <ModalDialog
         open={helpOpen}
-        title="Need Help? Support Contacts & Formula Guide"
+        title="Help, Support & Rules"
         wide
         onClose={() => setHelpOpen(false)}
         footer={
@@ -568,7 +571,7 @@ export function AppShell({
             <div className="help-section-label">
               <span>Support Contact Details</span>
               <span className="badge badge-neutral">
-                Branch: {formatIndiaPhone(session.gym.phone)} ({session.gym.city})
+                Branch: {formatPhoneDisplay(session.gym.phone, session.gym.phone_country_code)} ({session.gym.city})
               </span>
             </div>
             <div className="help-contact-grid">
@@ -599,7 +602,7 @@ export function AppShell({
 
           <div>
             <div className="help-section-label">
-              <span>Gym OS Calculation &amp; Rule Formulas (Examples)</span>
+              <span>Gym OS Calculation &amp; Rule Formulas</span>
             </div>
             <div className="help-formula-list">
               {SUPPORT_CONTACT_CONFIG.formulas.map((item) => (
@@ -614,13 +617,6 @@ export function AppShell({
                 </div>
               ))}
             </div>
-          </div>
-
-          <div className="alert alert-success">
-            <span>
-              <strong>Fast Member Search:</strong> Press <kbd>Ctrl</kbd>+<kbd>K</kbd> or{' '}
-              <kbd>/</kbd> anywhere to jump straight to any member&apos;s profile, dues, or plans.
-            </span>
           </div>
         </div>
       </ModalDialog>

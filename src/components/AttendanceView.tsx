@@ -99,7 +99,7 @@ export function AttendanceView({
     if (!nextDate) return;
     setSelectedDate(nextDate);
     setCalendarMonth(getIstMonthKey(nextDate));
-    if (nextDate <= todayIst) {
+    if (userRole === 'owner' && nextDate <= todayIst) {
       setMarkDate(nextDate);
     }
   }
@@ -174,26 +174,30 @@ export function AttendanceView({
       <section className="card" style={{ marginBlockEnd: '1rem' }} aria-labelledby="att-form-h">
         <div className="card-header" style={{ marginBlockEnd: '0.75rem' }}>
           <h2 id="att-form-h" className="card-title">
-            Mark Check-in (Today or Previous Days IST)
+            {userRole === 'owner'
+              ? 'Mark Check-in (Today or Previous Days IST)'
+              : 'Mark Today Check-in (IST)'}
           </h2>
-          <div className="pill-row" role="group" aria-label="Quick attendance date presets">
-            <button
-              type="button"
-              className="filter-pill filter-pill-sm"
-              aria-pressed={markDate === todayIst}
-              onClick={() => handleMarkDateChange(todayIst)}
-            >
-              Today
-            </button>
-            <button
-              type="button"
-              className="filter-pill filter-pill-sm"
-              aria-pressed={markDate === yesterdayIst}
-              onClick={() => handleMarkDateChange(yesterdayIst)}
-            >
-              Yesterday
-            </button>
-          </div>
+          {userRole === 'owner' ? (
+            <div className="pill-row" role="group" aria-label="Quick attendance date presets">
+              <button
+                type="button"
+                className="filter-pill filter-pill-sm"
+                aria-pressed={markDate === todayIst}
+                onClick={() => handleMarkDateChange(todayIst)}
+              >
+                Today
+              </button>
+              <button
+                type="button"
+                className="filter-pill filter-pill-sm"
+                aria-pressed={markDate === yesterdayIst}
+                onClick={() => handleMarkDateChange(yesterdayIst)}
+              >
+                Yesterday
+              </button>
+            </div>
+          ) : null}
         </div>
 
         <div className="toolbar" style={{ marginBlockEnd: 0 }}>
@@ -219,6 +223,7 @@ export function AttendanceView({
               type="date"
               className="field-input"
               max={todayIst}
+              min={userRole === 'owner' ? undefined : todayIst}
               value={markDate}
               onChange={(e) => handleMarkDateChange(e.target.value)}
             />

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { formatIndiaDate, formatIndiaTime } from '../lib/date';
 import { formatInrFromPaise } from '../lib/money';
-import { formatIndiaPhone } from '../lib/phone';
+import { formatPhoneDisplay } from '../lib/phone';
 import { gymService, ServiceError } from '../services/serviceManager';
 import type { MemberSummary } from '../types/domain';
 import { PaymentStatusPill, ValidityStatusBadge } from './Badges';
@@ -231,7 +231,7 @@ export function MembersView({
                     </div>
                   </th>
                   <td data-label="Mobile" className="tabular-nums cell-nowrap">
-                    {formatIndiaPhone(m.phone)}
+                    {formatPhoneDisplay(m.phone, m.phone_country_code)}
                   </td>
                   <td data-label="Current Plan">
                     {m.latest_membership ? (

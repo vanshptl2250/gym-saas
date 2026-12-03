@@ -1,10 +1,11 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { getTodayIstIso, isValidIsoDate } from '../lib/date';
-import { normalizeIndiaPhone } from '../lib/phone';
+import { DEFAULT_COUNTRY_CODE, normalizePhoneInput, sanitizeCountryCode } from '../lib/phone';
 import { gymService, ServiceError } from '../services/serviceManager';
 import type { Member } from '../types/domain';
 import { CopyButton } from './CopyButton';
 import { ModalDialog } from './ModalDialog';
+import { PhoneNumberField } from './PhoneNumberField';
 
 interface MemberFormDialogProps {
   open: boolean;
@@ -24,6 +25,7 @@ export function MemberFormDialog({
   onViewProfile,
 }: MemberFormDialogProps) {
   const [fullName, setFullName] = useState('');
+  const [countryCode, setCountryCode] = useState(DEFAULT_COUNTRY_CODE);
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [dob, setDob] = useState('');
@@ -37,7 +39,6 @@ export function MemberFormDialog({
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const nameErrorId = useId();
-  const phoneErrorId = useId();
   const emailErrorId = useId();
   const joinedErrorId = useId();
   const createdCodeId = useId();
@@ -47,6 +48,7 @@ export function MemberFormDialog({
     setCreatedMember(null);
     if (editingMember) {
       setFullName(editingMember.full_name);
+      setCountryCode(sanitizeCountryCode(editingMember.phone_country_code));
       setPhone(editingMember.phone);
       setEmail(editingMember.email ?? '');
       setDob(editingMember.date_of_birth ?? '');
@@ -55,11 +57,12 @@ export function MemberFormDialog({
       setNotes(editingMember.notes);
     } else {
       setFullName('');
+      setCountryCode(DEFAULT_COUNTRY_CODE);
       setPhone('');
       setEmail('');
       setDob('');
       setJoinedAt(getTodayIstIso());
-      // Newly registered accounts always start as inactive until a membership plan is assigned
+      // Newly registered accounts always start inactive until a membership plan is assigned
       setStatus('inactive');
       setNotes('');
     }
@@ -72,7 +75,7 @@ export function MemberFormDialog({
       ? 'Error: Enter full name (minimum 2 characters).'
       : null;
 
-  const phoneCheck = normalizeIndiaPhone(phone);
+  const phoneCheck = normalizePhoneInput(phone, countryCode);
   const phoneError = touched.phone && !phoneCheck.ok ? `Error: ${phoneCheck.error}` : null;
 
   const emailTrimmed = email.trim();
@@ -110,7 +113,8 @@ export function MemberFormDialog({
     try {
       const payload = {
         full_name: fullName,
-        phone,
+        phone: phoneCheck.digits10,
+        phone_country_code: phoneCheck.countryCode,
         email: emailTrimmed || undefined,
         date_of_birth: dob || undefined,
         joined_at: joinedAt,
@@ -144,13 +148,13 @@ export function MemberFormDialog({
         <div className="form-stack">
           <div className="alert alert-success" role="status">
             <span>
-              <strong>{createdMember.full_name}</strong> was added as an{' '}
-              <strong>Inactive</strong> account.
+              <strong>{createdMember.full_name}</strong> added as an <strong>Inactive</strong>{' '}
+              account.
             </span>
           </div>
 
           <div className="created-id-spotlight">
-            <div className="created-id-label">Assigned Member Attendance ID</div>
+            <div className="created-id-label">Member Attendance ID</div>
             <div className="created-id-row">
               <span id={createdCodeId} className="created-id-value mono">
                 {createdMember.member_code}
@@ -162,17 +166,15 @@ export function MemberFormDialog({
               />
             </div>
             <p className="created-id-hint">
-              Share ID <strong className="mono">{createdMember.member_code}</strong> with{' '}
-              {createdMember.full_name} for Reception QR self check-in.
+              Share ID <strong className="mono">{createdMember.member_code}</strong> for reception
+              QR check-in.
             </p>
           </div>
 
           <div className="alert alert-info">
             <span>
-              <strong>Assign a membership plan now?</strong> This account stays{' '}
-              <strong>Inactive</strong> (cannot check in) until an active plan is assigned. Click{' '}
-              <strong>Assign Plan Now</strong> to switch directly to plan assignment and activate
-              the account.
+              <strong>Assign a plan now?</strong> Click <strong>Assign Plan Now</strong> to
+              activate this account for attendance.
             </span>
           </div>
 
@@ -188,7 +190,7 @@ export function MemberFormDialog({
                 }
               }}
             >
-              Skip &amp; View Profile (Inactive)
+              Skip &amp; View Profile
             </button>
             <button
               type="button"
@@ -212,8 +214,7 @@ export function MemberFormDialog({
             <div className="alert alert-info">
               <span>
                 <strong>Member Attendance ID:</strong>{' '}
-                <span className="mono">{editingMember.member_code}</span> — Member uses this ID at
-                the reception QR code to mark daily attendance.
+                <span className="mono">{editingMember.member_code}</span>
               </span>
             </div>
           ) : null}
@@ -249,32 +250,18 @@ export function MemberFormDialog({
               ) : null}
             </div>
 
-            <div className="field">
-              <label htmlFor="mf-phone" className="field-label">
-                Mobile number (India) <span aria-hidden="true">*</span>
-              </label>
-              <span id="mf-phone-hint" className="field-hint">
-                10-digit mobile number (e.g. 9880123456)
-              </span>
-              <input
-                id="mf-phone"
-                name="phone"
-                type="tel"
-                inputMode="tel"
-                className="field-input"
-                required
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                onBlur={() => setTouched((t) => ({ ...t, phone: true }))}
-                aria-invalid={phoneError ? 'true' : 'false'}
-                aria-describedby={phoneError ? `mf-phone-hint ${phoneErrorId}` : 'mf-phone-hint'}
-              />
-              {phoneError ? (
-                <div id={phoneErrorId} className="field-error">
-                  {phoneError}
-                </div>
-              ) : null}
-            </div>
+            <PhoneNumberField
+              idPrefix="mf"
+              label="Phone number"
+              required
+              countryCode={countryCode}
+              phone={phone}
+              error={phoneError}
+              hint="Select country & enter 10 digits"
+              onCountryCodeChange={setCountryCode}
+              onPhoneChange={setPhone}
+              onPhoneBlur={() => setTouched((t) => ({ ...t, phone: true }))}
+            />
           </div>
 
           <div className="form-row">
@@ -383,7 +370,7 @@ export function MemberFormDialog({
 
           <div className="field">
             <label htmlFor="mf-notes" className="field-label">
-              Reception notes (optional)
+              Notes (optional)
             </label>
             <textarea
               id="mf-notes"
@@ -399,7 +386,7 @@ export function MemberFormDialog({
               Cancel
             </button>
             <button type="submit" className="btn btn-primary" disabled={saving}>
-              {saving ? 'Saving…' : editingMember ? 'Save Member Changes' : 'Create Member & Show ID'}
+              {saving ? 'Saving…' : editingMember ? 'Save Changes' : 'Create Member'}
             </button>
           </div>
         </form>

@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { formatIndiaDate, formatIndiaTime, getIstGreeting, getTodayIstIso } from '../lib/date';
 import { formatInrFromPaise } from '../lib/money';
-import { formatIndiaPhone } from '../lib/phone';
+import { formatPhoneDisplay } from '../lib/phone';
 import { gymService, ServiceError } from '../services/serviceManager';
-import type { DashboardSummary, MemberSummary } from '../types/domain';
+import type { DashboardSummary, MemberSummary, UserRole } from '../types/domain';
 import { PaymentStatusPill, ValidityStatusBadge } from './Badges';
 import { AttendanceLineChart, MembershipDonutChart } from './DashboardCharts';
 import {
@@ -13,6 +13,7 @@ import {
   IconCheck,
   IconMembers,
   IconPayments,
+  IconPlans,
   IconPlus,
 } from './Icons';
 import { MemberQuickLookup } from './MemberQuickLookup';
@@ -20,6 +21,7 @@ import { ModalDialog } from './ModalDialog';
 
 interface DashboardViewProps {
   refreshKey: number;
+  userRole: UserRole;
   quickMembers: MemberSummary[];
   onOpenMember: (memberId: string) => void;
   onNewMember: () => void;
@@ -41,6 +43,7 @@ function getInitials(name: string): string {
 
 export function DashboardView({
   refreshKey,
+  userRole,
   quickMembers,
   onOpenMember,
   onNewMember,
@@ -56,6 +59,7 @@ export function DashboardView({
   const [error, setError] = useState<string | null>(null);
 
   const todayIst = getTodayIstIso();
+  const isOwner = userRole === 'owner';
   const [chartRange, setChartRange] = useState<'7d' | '14d'>('7d');
   const [deskTab, setDeskTab] = useState<'checkins' | 'expiring' | 'dues'>('checkins');
   const [checkinModalOpen, setCheckinModalOpen] = useState(false);
@@ -65,6 +69,12 @@ export function DashboardView({
   const [checkinBusy, setCheckinBusy] = useState(false);
 
   const allMembers = quickMembers.length > 0 ? quickMembers : fallbackMembers;
+
+  useEffect(() => {
+    if (!isOwner && deskTab === 'dues') {
+      setDeskTab('checkins');
+    }
+  }, [isOwner, deskTab]);
 
   useEffect(() => {
     let cancelled = false;
@@ -130,7 +140,7 @@ export function DashboardView({
   if (loading && !summary) {
     return (
       <div className="loading-state" role="status">
-        <p>Loading reception dashboard…</p>
+        <p>Loading dashboard…</p>
       </div>
     );
   }
@@ -150,31 +160,29 @@ export function DashboardView({
 
   return (
     <div className="dash-stack">
-      {/* Hero Greeting Banner + Floating 4-Card KPI Deck */}
-      <section className="dash-hero-wrap" aria-label="Gym reception welcome and key metrics">
-        <div className="dash-hero-banner">
-          <img
-            src="/images/hero-gym-banner.jpg"
-            alt=""
-            className="dash-hero-bg"
-            fetchPriority="high"
-            loading="eager"
-            decoding="async"
-            width={1280}
-            height={400}
-          />
-          <div className="dash-hero-scrim" aria-hidden="true" />
-          <div className="dash-hero-content">
-            <h1 className="dash-hero-title">
-              {getIstGreeting()} <span aria-hidden="true">👋</span>
-            </h1>
+      {/* Minimal Greeting Header + Balanced 4-Card KPI Row */}
+      <section className="dash-hero-wrap" aria-label="Gym overview and key metrics">
+        <div className="dash-minimal-header">
+          <div>
+            <h1 className="dash-hero-title">{getIstGreeting()}</h1>
             <p className="dash-hero-sub">
-              Here&apos;s what&apos;s happening at your gym today ({formatIndiaDate(summary.today_ist)}).
+              {formatIndiaDate(summary.today_ist)} •{' '}
+              {isOwner ? 'Owner overview' : 'Front desk overview'}
             </p>
+          </div>
+          <div className="header-actions">
+            <button type="button" className="btn btn-primary btn-sm" onClick={onNewMember}>
+              <IconPlus />
+              <span>Add Member</span>
+            </button>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={openCheckinModal}>
+              <IconAttendance />
+              <span>Check In</span>
+            </button>
           </div>
         </div>
 
-        <div className="dash-kpi-deck">
+        <div className="dash-kpi-deck dash-kpi-deck-minimal">
           <button
             type="button"
             className="kpi-float-card"
@@ -208,31 +216,52 @@ export function DashboardView({
                 <strong className="kpi-float-value tabular-nums">
                   {summary.today_checkins_count}
                 </strong>
-                <span className="kpi-float-delta delta-positive">IST desk log</span>
+                <span className="kpi-float-delta delta-positive">Checked in</span>
               </div>
             </div>
           </button>
 
-          <button
-            type="button"
-            className="kpi-float-card"
-            onClick={() => onGoToSection('payments')}
-          >
-            <span className="kpi-icon-tile kpi-tile-purple" aria-hidden="true">
-              <IconPayments />
-            </span>
-            <div className="kpi-float-body">
-              <span className="kpi-float-label">Monthly Revenue</span>
-              <div className="kpi-float-row">
-                <strong className="kpi-float-value tabular-nums">
-                  {formatInrFromPaise(summary.month_collections_paise)}
-                </strong>
-                <span className="kpi-float-delta delta-neutral tabular-nums">
-                  Today: {formatInrFromPaise(summary.today_collections_paise)}
-                </span>
+          {isOwner ? (
+            <button
+              type="button"
+              className="kpi-float-card"
+              onClick={() => onGoToSection('payments')}
+            >
+              <span className="kpi-icon-tile kpi-tile-purple" aria-hidden="true">
+                <IconPayments />
+              </span>
+              <div className="kpi-float-body">
+                <span className="kpi-float-label">Monthly Revenue</span>
+                <div className="kpi-float-row">
+                  <strong className="kpi-float-value tabular-nums">
+                    {formatInrFromPaise(summary.month_collections_paise)}
+                  </strong>
+                  <span className="kpi-float-delta delta-neutral tabular-nums">
+                    Today: {formatInrFromPaise(summary.today_collections_paise)}
+                  </span>
+                </div>
               </div>
-            </div>
-          </button>
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="kpi-float-card"
+              onClick={() => onGoToSection('members')}
+            >
+              <span className="kpi-icon-tile kpi-tile-purple" aria-hidden="true">
+                <IconPlans />
+              </span>
+              <div className="kpi-float-body">
+                <span className="kpi-float-label">Active Plans</span>
+                <div className="kpi-float-row">
+                  <strong className="kpi-float-value tabular-nums">
+                    {summary.active_memberships}
+                  </strong>
+                  <span className="kpi-float-delta delta-neutral">Valid memberships</span>
+                </div>
+              </div>
+            </button>
+          )}
 
           <button
             type="button"
@@ -257,7 +286,7 @@ export function DashboardView({
         </div>
       </section>
 
-      {/* Row 2: Live Attendance Overview Chart + Quick Actions + Stronger Together Spotlight */}
+      {/* Row 2: Balanced 2-Column Attendance Overview + Quick Actions */}
       <section className="dash-mid-grid" aria-label="Attendance overview and quick actions">
         <div className="card">
           <div className="card-header">
@@ -318,32 +347,9 @@ export function DashboardView({
             </button>
           </div>
         </div>
-
-        <div className="card card-promo-athlete" aria-label="Member community summary">
-          <div className="promo-athlete-copy">
-            <h2>Stronger Together</h2>
-            <p>A healthier you, a happier you!</p>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={() => onGoToSection('members')}
-            >
-              View Members →
-            </button>
-          </div>
-          <img
-            src="/images/stronger-athlete.jpg"
-            alt=""
-            className="promo-athlete-img"
-            loading="eager"
-            decoding="async"
-            width={480}
-            height={480}
-          />
-        </div>
       </section>
 
-      {/* Row 3: Recent Activity & Reception Queues + Membership Status Donut */}
+      {/* Row 3: Desk Activity Queues + Membership Status */}
       <section className="dash-bottom-grid" aria-label="Desk queues and membership distribution">
         <div className="card">
           <div className="card-header">
@@ -378,14 +384,16 @@ export function DashboardView({
                 >
                   Renewals ({summary.expiring_members.length})
                 </button>
-                <button
-                  type="button"
-                  className="filter-pill filter-pill-sm"
-                  aria-pressed={deskTab === 'dues'}
-                  onClick={() => setDeskTab('dues')}
-                >
-                  Dues ({summary.members_with_dues_count})
-                </button>
+                {isOwner ? (
+                  <button
+                    type="button"
+                    className="filter-pill filter-pill-sm"
+                    aria-pressed={deskTab === 'dues'}
+                    onClick={() => setDeskTab('dues')}
+                  >
+                    Dues ({summary.members_with_dues_count})
+                  </button>
+                ) : null}
               </div>
               <button
                 type="button"
@@ -394,7 +402,7 @@ export function DashboardView({
                   onGoToSection(
                     deskTab === 'checkins'
                       ? 'attendance'
-                      : deskTab === 'dues'
+                      : deskTab === 'dues' && isOwner
                         ? 'payments'
                         : 'members',
                   )
@@ -412,7 +420,7 @@ export function DashboardView({
                   <IconAttendance />
                 </div>
                 <h3>No check-ins yet today</h3>
-                <p>Use Mark Attendance above when the first member arrives at reception.</p>
+                <p>Mark attendance when the first member arrives at reception.</p>
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"
@@ -452,7 +460,7 @@ export function DashboardView({
                         daysRemaining={c.days_remaining_at_view}
                       />
                       <span className="activity-time tabular-nums">
-                        Today {formatIndiaTime(c.checked_in_at)}
+                        {formatIndiaTime(c.checked_in_at)}
                       </span>
                     </div>
                   </li>
@@ -490,7 +498,8 @@ export function DashboardView({
                           {m.full_name}
                         </button>
                         <div className="queue-item-sub">
-                          <span className="mono">{m.member_code}</span> • {formatIndiaPhone(m.phone)}
+                          <span className="mono">{m.member_code}</span> •{' '}
+                          {formatPhoneDisplay(m.phone, m.phone_country_code)}
                           {m.latest_membership
                             ? ` • Ends ${formatIndiaDate(m.latest_membership.end_date)}`
                             : ''}
@@ -516,7 +525,7 @@ export function DashboardView({
             )
           ) : null}
 
-          {deskTab === 'dues' ? (
+          {isOwner && deskTab === 'dues' ? (
             summary.dues_members.length === 0 ? (
               <div className="empty-state">
                 <div className="empty-icon" aria-hidden="true">
@@ -575,9 +584,11 @@ export function DashboardView({
         <div className="card">
           <div className="card-header">
             <h2 className="card-title">Membership Status</h2>
-            <span className="badge badge-neutral tabular-nums">
-              {formatInrFromPaise(summary.outstanding_dues_paise)} dues
-            </span>
+            {isOwner ? (
+              <span className="badge badge-neutral tabular-nums">
+                {formatInrFromPaise(summary.outstanding_dues_paise)} dues
+              </span>
+            ) : null}
           </div>
           <MembershipDonutChart
             breakdown={summary.membership_breakdown}
@@ -586,7 +597,7 @@ export function DashboardView({
         </div>
       </section>
 
-      {/* Instant Check-in Modal (triggered from Mark Attendance quick action) */}
+      {/* Instant Check-in Modal */}
       <ModalDialog
         open={checkinModalOpen}
         title="Mark Member Attendance"
@@ -602,10 +613,6 @@ export function DashboardView({
         }
       >
         <div className="form-stack">
-          <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-            Search any member by name, code, or mobile number and select Today or a previous IST
-            date (once per day per member).
-          </p>
           {checkinError ? (
             <div className="alert alert-error" role="alert">
               <span>{checkinError}</span>
@@ -615,9 +622,7 @@ export function DashboardView({
             members={allMembers}
             label="Member to check in"
             placeholder={
-              allMembers.length === 0
-                ? 'Loading member directory…'
-                : 'Search name, code, or phone…'
+              allMembers.length === 0 ? 'Loading members…' : 'Search name, ID, or phone…'
             }
             actionLabel={checkinDate === todayIst ? 'Check in →' : `Mark ${formatIndiaDate(checkinDate)} →`}
             busy={checkinBusy}
@@ -632,7 +637,8 @@ export function DashboardView({
                 id="modal-checkin-date"
                 type="date"
                 className="field-input"
-                max={todayIst}
+                max={isOwner ? todayIst : todayIst}
+                min={isOwner ? undefined : todayIst}
                 value={checkinDate}
                 onChange={(e) => {
                   setCheckinDate(e.target.value);
@@ -642,13 +648,13 @@ export function DashboardView({
             </div>
             <div className="field">
               <label htmlFor="modal-checkin-note" className="field-label">
-                Desk note (optional)
+                Note (optional)
               </label>
               <input
                 id="modal-checkin-note"
                 type="text"
                 className="field-input"
-                placeholder="e.g. Morning floor"
+                placeholder="e.g. Morning batch"
                 value={checkinNote}
                 onChange={(e) => setCheckinNote(e.target.value)}
               />

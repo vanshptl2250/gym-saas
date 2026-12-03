@@ -55,6 +55,13 @@ function readQrGymIdFromUrl(): string | null {
   return val && val.trim() ? val.trim() : null;
 }
 
+const RECEPTIONIST_ALLOWED_ROUTES = new Set<AppRoute>([
+  'dashboard',
+  'members',
+  'member-detail',
+  'attendance',
+]);
+
 const ROUTE_TITLES: Record<AppRoute, string> = {
   dashboard: 'Dashboard | Gym OS',
   members: 'Members | Gym OS',
@@ -173,14 +180,19 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [sessionKey]);
 
+  const effectiveRoute: AppRoute =
+    session?.user.role === 'owner' || RECEPTIONIST_ALLOWED_ROUTES.has(route)
+      ? route
+      : 'dashboard';
+
   useEffect(() => {
     if (qrGymId) return;
     if (workspacePrompt) {
       document.title = 'Set Up Gym Workspace | Gym OS';
       return;
     }
-    document.title = session ? ROUTE_TITLES[route] : 'Sign in | Gym OS';
-  }, [qrGymId, session, workspacePrompt, route]);
+    document.title = session ? ROUTE_TITLES[effectiveRoute] : 'Sign in | Gym OS';
+  }, [qrGymId, session, workspacePrompt, effectiveRoute]);
 
   function bumpRefresh() {
     setRefreshKey((k) => k + 1);
@@ -348,28 +360,39 @@ export function App() {
     <>
       <AppShell
         session={session}
-        activeRoute={route}
+        activeRoute={effectiveRoute}
         quickMembers={quickMembers}
-        onNavigate={(nextRoute) => setRoute(nextRoute)}
+        onNavigate={(nextRoute) => {
+          if (session.user.role === 'owner' || RECEPTIONIST_ALLOWED_ROUTES.has(nextRoute)) {
+            setRoute(nextRoute);
+          } else {
+            setRoute('dashboard');
+          }
+        }}
         onOpenMember={openMemberProfile}
         onSignOut={handleSignOut}
       >
-        {route === 'dashboard' ? (
+        {effectiveRoute === 'dashboard' ? (
           <DashboardView
             refreshKey={refreshKey}
+            userRole={session.user.role}
             quickMembers={quickMembers}
             onOpenMember={openMemberProfile}
             onNewMember={openNewMemberDialog}
             onRenewMember={(m) => setAssignMember(m)}
             onRecordPayment={openRecordPaymentDialog}
-            onGoToSection={(r) => setRoute(r)}
+            onGoToSection={(r) => {
+              if (session.user.role === 'owner' || RECEPTIONIST_ALLOWED_ROUTES.has(r)) {
+                setRoute(r);
+              }
+            }}
             onNotify={pushToast}
             onDataMutated={bumpRefresh}
           />
         ) : null}
 
         <Suspense fallback={routeFallback}>
-          {route === 'members' ? (
+          {effectiveRoute === 'members' ? (
             <MembersView
               refreshKey={refreshKey}
               onOpenMember={openMemberProfile}
@@ -379,7 +402,7 @@ export function App() {
             />
           ) : null}
 
-          {route === 'member-detail' && selectedMemberId ? (
+          {effectiveRoute === 'member-detail' && selectedMemberId ? (
             <MemberDetailView
               memberId={selectedMemberId}
               userRole={session.user.role}
@@ -398,7 +421,7 @@ export function App() {
             />
           ) : null}
 
-          {route === 'plans' ? (
+          {effectiveRoute === 'plans' && session.user.role === 'owner' ? (
             <PlansView
               refreshKey={refreshKey}
               userRole={session.user.role}
@@ -407,7 +430,7 @@ export function App() {
             />
           ) : null}
 
-          {route === 'payments' ? (
+          {effectiveRoute === 'payments' && session.user.role === 'owner' ? (
             <PaymentsView
               refreshKey={refreshKey}
               userRole={session.user.role}
@@ -419,7 +442,7 @@ export function App() {
             />
           ) : null}
 
-          {route === 'attendance' ? (
+          {effectiveRoute === 'attendance' ? (
             <AttendanceView
               refreshKey={refreshKey}
               gym={session.gym}
@@ -431,9 +454,11 @@ export function App() {
             />
           ) : null}
 
-          {route === 'reports' ? <ReportsView refreshKey={refreshKey} /> : null}
+          {effectiveRoute === 'reports' && session.user.role === 'owner' ? (
+            <ReportsView refreshKey={refreshKey} />
+          ) : null}
 
-          {route === 'settings' ? (
+          {effectiveRoute === 'settings' && session.user.role === 'owner' ? (
             <SettingsView
               refreshKey={refreshKey}
               userRole={session.user.role}

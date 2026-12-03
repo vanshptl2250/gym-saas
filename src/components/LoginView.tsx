@@ -229,7 +229,9 @@ export function LoginView({ onSignedIn, onNeedsWorkspaceSetup }: LoginViewProps)
               {authTab === 'signup' ? 'Create owner account' : 'Sign in to your gym'}
             </h1>
             <p className="page-subtitle" style={{ marginBlockEnd: '0.875rem' }}>
-              Sign in with your gym staff email and password.
+              {authTab === 'signup'
+                ? 'Register a Gym Owner account to create your workspace.'
+                : 'Sign in with your Gym Owner or Receptionist email and password.'}
             </p>
 
             <div className="tablist" role="tablist" aria-label="Authentication mode">
