@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { formatInrFromPaise, parseInrToPaise } from '../lib/money';
+import { getRoleCapabilities } from '../lib/permissions';
 import { gymService, ServiceError } from '../services/serviceManager';
 import type { MembershipPlan, UserRole } from '../types/domain';
 import { IconPlans, IconPlus } from './Icons';
@@ -54,7 +55,7 @@ export function PlansView({ refreshKey, userRole, onNotify, onDataMutated }: Pla
     };
   }, [refreshKey]);
 
-  const isOwner = userRole === 'owner';
+  const canManagePlans = getRoleCapabilities(userRole).managePlans;
   const parsedPrice = parseInrToPaise(priceInput);
 
   async function handleCreate(e: FormEvent<HTMLFormElement>) {
@@ -125,13 +126,13 @@ export function PlansView({ refreshKey, userRole, onNotify, onDataMutated }: Pla
           </p>
         </div>
         <div className="header-actions">
-          {isOwner ? (
+          {canManagePlans ? (
             <button type="button" className="btn btn-primary" onClick={() => setCreateOpen(true)}>
               <IconPlus />
               <span>New Plan</span>
             </button>
           ) : (
-            <span className="badge badge-neutral">Owner access required to edit plans</span>
+            <span className="badge badge-neutral">Owner or Manager access required to edit plans</span>
           )}
         </div>
       </div>
@@ -151,7 +152,7 @@ export function PlansView({ refreshKey, userRole, onNotify, onDataMutated }: Pla
           </div>
           <h3>No membership plans configured</h3>
           <p>Create your first monthly or quarterly INR plan to assign to members.</p>
-          {isOwner ? (
+          {canManagePlans ? (
             <button type="button" className="btn btn-primary" onClick={() => setCreateOpen(true)}>
               + Create Plan
             </button>
@@ -190,7 +191,7 @@ export function PlansView({ refreshKey, userRole, onNotify, onDataMutated }: Pla
                 {p.description || 'Standard gym floor membership.'}
               </p>
 
-              {isOwner ? (
+              {canManagePlans ? (
                 <div style={{ paddingBlockStart: '0.5rem', borderBlockStart: '1px solid var(--border-subtle)', display: 'flex', justifyContent: 'flex-end' }}>
                   <button
                     type="button"

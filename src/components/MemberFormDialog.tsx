@@ -171,17 +171,20 @@ export function MemberFormDialog({
             </p>
           </div>
 
-          <div className="alert alert-info">
-            <span>
-              <strong>Assign a plan now?</strong> Click <strong>Assign Plan Now</strong> to
-              activate this account for attendance.
-            </span>
-          </div>
+          {onAssignPlanNow ? (
+            <div className="alert alert-info">
+              <span>
+                <strong>Assign a plan now?</strong> Click <strong>Assign Plan Now</strong> to
+                activate this account for attendance.
+              </span>
+            </div>
+          ) : null}
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.625rem', flexWrap: 'wrap' }}>
             <button
               type="button"
-              className="btn btn-secondary"
+              className={onAssignPlanNow ? 'btn btn-secondary' : 'btn btn-primary'}
+              autoFocus={!onAssignPlanNow}
               onClick={() => {
                 if (onViewProfile) {
                   onViewProfile(createdMember);
@@ -190,22 +193,18 @@ export function MemberFormDialog({
                 }
               }}
             >
-              Skip &amp; View Profile
+              {onAssignPlanNow ? 'Skip & View Profile' : 'View Profile →'}
             </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              autoFocus
-              onClick={() => {
-                if (onAssignPlanNow) {
-                  onAssignPlanNow(createdMember);
-                } else {
-                  onClose();
-                }
-              }}
-            >
-              Assign Plan Now →
-            </button>
+            {onAssignPlanNow ? (
+              <button
+                type="button"
+                className="btn btn-primary"
+                autoFocus
+                onClick={() => onAssignPlanNow(createdMember)}
+              >
+                Assign Plan Now →
+              </button>
+            ) : null}
           </div>
         </div>
       ) : (

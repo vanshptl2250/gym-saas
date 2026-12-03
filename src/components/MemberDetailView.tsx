@@ -8,6 +8,7 @@ import {
 } from '../lib/date';
 import { formatInrFromPaise } from '../lib/money';
 import { formatPaymentMethod } from '../lib/paymentMethod';
+import { getRoleCapabilities } from '../lib/permissions';
 import { formatPhoneDisplay } from '../lib/phone';
 import type { MemberDetailResult } from '../services/gymService';
 import { gymService, ServiceError } from '../services/serviceManager';
@@ -50,6 +51,7 @@ export function MemberDetailView({
   onDataMutated,
 }: MemberDetailViewProps) {
   const todayIst = getTodayIstIso();
+  const caps = getRoleCapabilities(userRole);
   const [detail, setDetail] = useState<MemberDetailResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -61,6 +63,12 @@ export function MemberDetailView({
   const [calendarMonth, setCalendarMonth] = useState(() => getIstMonthKey(todayIst));
   const [activeTab, setActiveTab] = useState<'memberships' | 'payments' | 'attendance'>('memberships');
   const memberCodeElId = useId();
+
+  useEffect(() => {
+    if (!caps.viewFinancials && activeTab === 'payments') {
+      setActiveTab('memberships');
+    }
+  }, [caps.viewFinancials, activeTab]);
 
   const attendanceByDate = useMemo(() => {
     const map = new Map<string, AttendanceView>();
@@ -266,43 +274,56 @@ export function MemberDetailView({
                 />
               </h1>
               <p className="page-subtitle" style={{ marginBlockStart: '0.2rem' }}>
-                {formatPhoneDisplay(member.phone, member.phone_country_code)}
-                {member.email ? ` • ${member.email}` : ''} • Joined {formatIndiaDate(member.joined_at)} • ID:{' '}
+                {caps.manageMembers ? (
+                  <>
+                    {formatPhoneDisplay(member.phone, member.phone_country_code)}
+                    {member.email ? ` • ${member.email}` : ''} •{' '}
+                  </>
+                ) : null}
+                Joined {formatIndiaDate(member.joined_at)} • ID:{' '}
                 <strong className="mono">{member.member_code}</strong>
               </p>
             </div>
           </div>
 
           <div className="header-actions">
-            <button
-              type="button"
-              className="btn btn-secondary"
-              disabled={checkingIn || member.status !== 'active'}
-              onClick={() => handleCheckin()}
-            >
-              {checkingIn ? 'Checking in…' : 'Mark Check-in'}
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => onEditMember(member)}
-            >
-              Edit Details
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => onRecordPayment(member.id)}
-            >
-              Record Payment
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => onAssignOrRenew(member)}
-            >
-              {memberships.length > 0 ? 'Renew / Add Plan' : 'Assign Plan'}
-            </button>
+            {caps.markTodayAttendance ? (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={checkingIn || member.status !== 'active'}
+                onClick={() => handleCheckin()}
+              >
+                {checkingIn ? 'Checking in…' : 'Mark Check-in'}
+              </button>
+            ) : null}
+            {caps.manageMembers ? (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => onEditMember(member)}
+              >
+                Edit Details
+              </button>
+            ) : null}
+            {caps.recordPayments ? (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => onRecordPayment(member.id)}
+              >
+                Record Payment
+              </button>
+            ) : null}
+            {caps.managePlans ? (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => onAssignOrRenew(member)}
+              >
+                {memberships.length > 0 ? 'Renew / Add Plan' : 'Assign Plan'}
+              </button>
+            ) : null}
           </div>
         </div>
 
@@ -312,19 +333,26 @@ export function MemberDetailView({
               <strong>Inactive Account:</strong>{' '}
               {member.validity === 'expired'
                 ? 'Membership has expired, so this account is inactive and blocked from QR check-in until renewed.'
-                : 'Account is currently inactive. Assign or renew a membership plan to reactivate.'}
+                : caps.managePlans
+                  ? 'Account is currently inactive. Assign or renew a membership plan to reactivate.'
+                  : 'Account is currently inactive. Ask an Owner or Manager to assign a membership plan.'}
             </span>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={() => onAssignOrRenew(member)}
-            >
-              {memberships.length > 0 ? 'Renew Plan Now' : 'Assign Plan Now'}
-            </button>
+            {caps.managePlans ? (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => onAssignOrRenew(member)}
+              >
+                {memberships.length > 0 ? 'Renew Plan Now' : 'Assign Plan Now'}
+              </button>
+            ) : null}
           </div>
         ) : null}
 
-        <div className="kpi-grid-4" style={{ marginBlockEnd: 0 }}>
+        <div
+          className={caps.viewFinancials ? 'kpi-grid-4' : 'kpi-grid-3'}
+          style={{ marginBlockEnd: 0 }}
+        >
           <div className="kpi-card kpi-card-accent">
             <span className="kpi-label">Membership Validity</span>
             <div style={{ marginBlockStart: '0.15rem' }}>
@@ -340,15 +368,17 @@ export function MemberDetailView({
             </span>
           </div>
 
-          <div className={`kpi-card ${member.outstanding_dues_paise > 0 ? 'kpi-card-danger' : 'kpi-card-accent'}`}>
-            <span className="kpi-label">Outstanding Dues</span>
-            <span className="kpi-value tabular-nums">
-              {formatInrFromPaise(member.outstanding_dues_paise)}
-            </span>
-            <div>
-              <PaymentStatusPill status={member.payment_status} />
+          {caps.viewFinancials ? (
+            <div className={`kpi-card ${member.outstanding_dues_paise > 0 ? 'kpi-card-danger' : 'kpi-card-accent'}`}>
+              <span className="kpi-label">Outstanding Dues</span>
+              <span className="kpi-value tabular-nums">
+                {formatInrFromPaise(member.outstanding_dues_paise)}
+              </span>
+              <div>
+                <PaymentStatusPill status={member.payment_status} />
+              </div>
             </div>
-          </div>
+          ) : null}
 
           <div className="kpi-card kpi-card-info">
             <span className="kpi-label">Last Check-in</span>
@@ -381,16 +411,18 @@ export function MemberDetailView({
           >
             Memberships ({memberships.length})
           </button>
-          <button
-            type="button"
-            id="tab-pay"
-            role="tab"
-            className="tab-btn"
-            aria-selected={activeTab === 'payments'}
-            onClick={() => setActiveTab('payments')}
-          >
-            Payments ({payments.length})
-          </button>
+          {caps.viewFinancials ? (
+            <button
+              type="button"
+              id="tab-pay"
+              role="tab"
+              className="tab-btn"
+              aria-selected={activeTab === 'payments'}
+              onClick={() => setActiveTab('payments')}
+            >
+              Payments ({payments.length})
+            </button>
+          ) : null}
           <button
             type="button"
             id="tab-att"
@@ -414,14 +446,20 @@ export function MemberDetailView({
                 <IconPlans />
               </div>
               <h3>No memberships assigned</h3>
-              <p>Assign a plan to start tracking membership validity and billing.</p>
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={() => onAssignOrRenew(member)}
-              >
-                Assign Plan
-              </button>
+              <p>
+                {caps.managePlans
+                  ? 'Assign a plan to start tracking membership validity and billing.'
+                  : 'No plan has been assigned yet.'}
+              </p>
+              {caps.managePlans ? (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => onAssignOrRenew(member)}
+                >
+                  Assign Plan
+                </button>
+              ) : null}
             </div>
           ) : (
             <div className="table-wrapper" tabIndex={0} role="region" aria-label="Membership history">
@@ -431,15 +469,19 @@ export function MemberDetailView({
                     <th scope="col">Plan</th>
                     <th scope="col">Period</th>
                     <th scope="col">Validity</th>
-                    <th scope="col" className="num-col">
-                      Fee
-                    </th>
-                    <th scope="col" className="num-col">
-                      Paid
-                    </th>
-                    <th scope="col" className="num-col">
-                      Due
-                    </th>
+                    {caps.viewFinancials ? (
+                      <>
+                        <th scope="col" className="num-col">
+                          Fee
+                        </th>
+                        <th scope="col" className="num-col">
+                          Paid
+                        </th>
+                        <th scope="col" className="num-col">
+                          Due
+                        </th>
+                      </>
+                    ) : null}
                   </tr>
                 </thead>
                 <tbody>
@@ -452,21 +494,25 @@ export function MemberDetailView({
                       <td data-label="Validity">
                         <ValidityStatusBadge validity={ms.effective_validity} />
                       </td>
-                      <td data-label="Fee" className="num-col tabular-nums">
-                        {formatInrFromPaise(ms.plan_price_paise)}
-                      </td>
-                      <td data-label="Paid" className="num-col tabular-nums">
-                        {formatInrFromPaise(ms.paid_paise)}
-                      </td>
-                      <td data-label="Due" className="num-col tabular-nums">
-                        {ms.due_paise > 0 ? (
-                          <strong style={{ color: 'var(--danger)' }}>
-                            {formatInrFromPaise(ms.due_paise)}
-                          </strong>
-                        ) : (
-                          '₹0'
-                        )}
-                      </td>
+                      {caps.viewFinancials ? (
+                        <>
+                          <td data-label="Fee" className="num-col tabular-nums">
+                            {formatInrFromPaise(ms.plan_price_paise)}
+                          </td>
+                          <td data-label="Paid" className="num-col tabular-nums">
+                            {formatInrFromPaise(ms.paid_paise)}
+                          </td>
+                          <td data-label="Due" className="num-col tabular-nums">
+                            {ms.due_paise > 0 ? (
+                              <strong style={{ color: 'var(--danger)' }}>
+                                {formatInrFromPaise(ms.due_paise)}
+                              </strong>
+                            ) : (
+                              '₹0'
+                            )}
+                          </td>
+                        </>
+                      ) : null}
                     </tr>
                   ))}
                 </tbody>
@@ -475,11 +521,12 @@ export function MemberDetailView({
           )}
         </div>
 
-        <div
-          role="tabpanel"
-          aria-labelledby="tab-pay"
-          hidden={activeTab !== 'payments'}
-        >
+        {caps.viewFinancials ? (
+          <div
+            role="tabpanel"
+            aria-labelledby="tab-pay"
+            hidden={activeTab !== 'payments'}
+          >
           {payments.length === 0 ? (
             <div className="empty-state">
               <div className="empty-icon" aria-hidden="true">
@@ -547,7 +594,8 @@ export function MemberDetailView({
               </table>
             </div>
           )}
-        </div>
+          </div>
+        ) : null}
 
         <div
           role="tabpanel"
@@ -560,21 +608,21 @@ export function MemberDetailView({
               todayIst={todayIst}
               title="Monthly Attendance Calendar"
               subtitle={
-                userRole === 'owner'
+                caps.backfillAttendance
                   ? 'Click any date in any month to mark Present or unmark attendance.'
-                  : 'Green dates show recorded check-ins. Click a date to select it below.'
+                  : 'Green dates show recorded check-ins.'
               }
               summaryPill={`${monthPresentCount} day${monthPresentCount === 1 ? '' : 's'} present`}
-              selectedDate={userRole === 'owner' ? null : attDate}
+              selectedDate={caps.backfillAttendance ? null : attDate}
               onChangeMonth={setCalendarMonth}
               onJumpToday={() => {
                 setAttDate(todayIst);
               }}
               onSelectDate={(dateIso) => {
-                if (userRole === 'owner') {
+                if (caps.backfillAttendance) {
                   void handleOwnerToggleDate(dateIso, attendanceByDate.get(dateIso));
                 } else {
-                  setAttDate(dateIso);
+                  setAttDate(todayIst);
                 }
               }}
               renderDayMeta={(dateIso, isFuture) => {
@@ -590,24 +638,24 @@ export function MemberDetailView({
                 const busy = togglingDate === dateIso;
                 if (existing) {
                   return {
-                    badgeText: userRole === 'owner' ? '✓ Unmark' : '✓ Present',
+                    badgeText: caps.backfillAttendance ? '✓ Unmark' : '✓ Present',
                     isMarked: true,
                     intensity: 'high',
                     busy,
                     pressed: true,
                     ariaStatus:
-                      userRole === 'owner'
+                      caps.backfillAttendance
                         ? `Present at ${formatIndiaTime(existing.checked_in_at)}, click to unmark`
                         : `Present at ${formatIndiaTime(existing.checked_in_at)}`,
                   };
                 }
                 return {
-                  badgeText: userRole === 'owner' ? '+ Mark' : '—',
+                  badgeText: caps.backfillAttendance ? '+ Mark' : '—',
                   isMarked: false,
                   intensity: 'none',
                   busy,
                   pressed: false,
-                  ariaStatus: userRole === 'owner' ? 'Not marked, click to mark present' : 'Not marked',
+                  ariaStatus: caps.backfillAttendance ? 'Not marked, click to mark present' : 'Not marked',
                 };
               }}
               legend={[
@@ -629,15 +677,17 @@ export function MemberDetailView({
           >
             <div className="field" style={{ flex: '0 1 180px' }}>
               <label htmlFor="member-att-date" className="field-label">
-                Date (Today or previous IST)
+                {caps.backfillAttendance ? 'Date (Today or previous IST)' : 'Date (Today IST)'}
               </label>
               <input
                 id="member-att-date"
                 type="date"
                 className="field-input"
                 max={todayIst}
-                value={attDate}
+                min={caps.backfillAttendance ? undefined : todayIst}
+                value={caps.backfillAttendance ? attDate : todayIst}
                 onChange={(e) => {
+                  if (!caps.backfillAttendance) return;
                   const next = e.target.value;
                   setAttDate(next);
                   if (next) setCalendarMonth(getIstMonthKey(next));
@@ -652,7 +702,7 @@ export function MemberDetailView({
                 id="member-att-note"
                 type="text"
                 className="field-input"
-                placeholder="e.g. Missed check-in log"
+                placeholder="e.g. Morning check-in"
                 value={attNote}
                 onChange={(e) => setAttNote(e.target.value)}
               />
@@ -661,7 +711,7 @@ export function MemberDetailView({
               type="submit"
               className="btn btn-primary btn-sm"
               style={{ alignSelf: 'flex-end' }}
-              disabled={checkingIn || !attDate}
+              disabled={checkingIn || !attDate || (!caps.backfillAttendance && member.status !== 'active')}
             >
               {checkingIn ? 'Saving…' : 'Mark Attendance'}
             </button>
@@ -683,7 +733,7 @@ export function MemberDetailView({
                     <th scope="col">Checked in (IST)</th>
                     <th scope="col">Recorded By</th>
                     <th scope="col">Note</th>
-                    {userRole === 'owner' ? (
+                    {caps.backfillAttendance ? (
                       <th scope="col" className="num-col">
                         Action
                       </th>
@@ -698,7 +748,7 @@ export function MemberDetailView({
                       </th>
                       <td data-label="Recorded By">{a.recorded_by_name}</td>
                       <td data-label="Note">{a.note || '—'}</td>
-                      {userRole === 'owner' ? (
+                      {caps.backfillAttendance ? (
                         <td data-label="Action" className="num-col">
                           <button
                             type="button"

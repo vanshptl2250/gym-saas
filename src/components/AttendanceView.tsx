@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getIstMonthKey } from '../lib/calendar';
-import { addDaysToIsoDate, formatIndiaDate, formatIndiaTime, getTodayIstIso } from '../lib/date';
+import { formatIndiaDate, formatIndiaTime, getTodayIstIso, addDaysToIsoDate } from '../lib/date';
+import { getRoleCapabilities } from '../lib/permissions';
 import { gymService, ServiceError } from '../services/serviceManager';
 import type { AttendanceView as AttendanceRecordView, GymTenant, MemberSummary, UserRole } from '../types/domain';
 import { AttendanceCalendarBoard } from './AttendanceCalendarBoard';
@@ -30,6 +31,7 @@ export function AttendanceView({
 }: AttendanceViewProps) {
   const todayIst = getTodayIstIso();
   const yesterdayIst = addDaysToIsoDate(todayIst, -1);
+  const caps = getRoleCapabilities(userRole);
   const [selectedDate, setSelectedDate] = useState(todayIst);
   const [markDate, setMarkDate] = useState(todayIst);
   const [calendarMonth, setCalendarMonth] = useState(() => getIstMonthKey(todayIst));
@@ -99,12 +101,15 @@ export function AttendanceView({
     if (!nextDate) return;
     setSelectedDate(nextDate);
     setCalendarMonth(getIstMonthKey(nextDate));
-    if (userRole === 'owner' && nextDate <= todayIst) {
+    if (caps.backfillAttendance && nextDate <= todayIst) {
       setMarkDate(nextDate);
     }
   }
 
   function handleMarkDateChange(nextDate: string) {
+    if (!caps.backfillAttendance && nextDate !== todayIst) {
+      return;
+    }
     setMarkDate(nextDate);
     if (nextDate) {
       setSelectedDate(nextDate);
@@ -161,26 +166,28 @@ export function AttendanceView({
             Browse any month dynamically on the attendance calendar, mark daily check-ins (IST), or display the reception QR poster.
           </p>
         </div>
-        <div className="header-actions">
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => setQrOpen(true)}
-          >
-            <IconQrCode />
-            <span>Reception QR Code</span>
-          </button>
-        </div>
+        {caps.viewQrPoster ? (
+          <div className="header-actions">
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => setQrOpen(true)}
+            >
+              <IconQrCode />
+              <span>Reception QR Code</span>
+            </button>
+          </div>
+        ) : null}
       </div>
 
       <section className="card" style={{ marginBlockEnd: '1rem' }} aria-labelledby="att-form-h">
         <div className="card-header" style={{ marginBlockEnd: '0.75rem' }}>
           <h2 id="att-form-h" className="card-title">
-            {userRole === 'owner'
+            {caps.backfillAttendance
               ? 'Mark Check-in (Today or Previous Days IST)'
               : 'Mark Today Check-in (IST)'}
           </h2>
-          {userRole === 'owner' ? (
+          {caps.backfillAttendance ? (
             <div className="pill-row" role="group" aria-label="Quick attendance date presets">
               <button
                 type="button"
@@ -209,10 +216,14 @@ export function AttendanceView({
             placeholder={
               members.length === 0
                 ? 'No members registered yet…'
-                : 'Search name, ID, or phone…'
+                : caps.manageMembers
+                  ? 'Search name, ID, or phone…'
+                  : 'Search name or member ID…'
             }
             actionLabel={markDate === todayIst ? 'Check in →' : `Mark ${formatIndiaDate(markDate)} →`}
             busy={checkinBusy}
+            showFinancials={caps.viewFinancials}
+            showPhone={caps.manageMembers}
             onSelectMember={handleInstantCheckin}
           />
 
@@ -225,8 +236,8 @@ export function AttendanceView({
               type="date"
               className="field-input"
               max={todayIst}
-              min={userRole === 'owner' ? undefined : todayIst}
-              value={markDate}
+              min={caps.backfillAttendance ? undefined : todayIst}
+              value={caps.backfillAttendance ? markDate : todayIst}
               onChange={(e) => handleMarkDateChange(e.target.value)}
             />
           </div>
@@ -376,7 +387,7 @@ export function AttendanceView({
                   <td data-label="Note">{r.note || '—'}</td>
                   <td data-label="Actions" className="num-col">
                     <div style={{ display: 'inline-flex', gap: '0.35rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                      {userRole === 'owner' ? (
+                      {caps.backfillAttendance ? (
                         <button
                           type="button"
                           className="btn btn-secondary btn-sm"

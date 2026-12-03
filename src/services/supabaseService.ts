@@ -9,6 +9,7 @@ import {
 } from '../lib/date';
 import { assertIntegerPaise } from '../lib/money';
 import { matchesMemberAttendanceId } from '../lib/memberLifecycle';
+import { getRoleCapabilities } from '../lib/permissions';
 import { normalizePhoneInput, sanitizeCountryCode } from '../lib/phone';
 import { notifyGymMutation } from '../lib/sync';
 import type {
@@ -27,6 +28,7 @@ import type {
   QrCheckinResult,
   QrGymInfo,
   SessionContext,
+  StaffAssignableRole,
   UserProfile,
 } from '../types/domain';
 import type {
@@ -511,6 +513,12 @@ export class SupabaseGymService implements GymDataService {
     return session;
   }
 
+  private requireCapability(allowed: boolean, message: string): void {
+    if (!allowed) {
+      throw new ServiceError('FORBIDDEN', message);
+    }
+  }
+
   async signInWithCredentials(email: string, password: string): Promise<SessionContext> {
     const sb = this.client();
     this.invalidateAll();
@@ -784,7 +792,11 @@ export class SupabaseGymService implements GymDataService {
   }
 
   async createMember(input: MemberInput): Promise<Member> {
-    const { gym } = await this.requireContext();
+    const { gym, user } = await this.requireContext();
+    this.requireCapability(
+      getRoleCapabilities(user.role).manageMembers,
+      'Your role does not have permission to register members.',
+    );
     const sb = this.client();
     const fullName = input.full_name.trim();
     if (fullName.length < 2) {
@@ -838,7 +850,11 @@ export class SupabaseGymService implements GymDataService {
   }
 
   async updateMember(memberId: string, input: MemberInput): Promise<Member> {
-    const { gym } = await this.requireContext();
+    const { gym, user } = await this.requireContext();
+    this.requireCapability(
+      getRoleCapabilities(user.role).manageMembers,
+      'Your role does not have permission to edit member details.',
+    );
     const sb = this.client();
     const fullName = input.full_name.trim();
     if (fullName.length < 2) {
@@ -932,9 +948,10 @@ export class SupabaseGymService implements GymDataService {
 
   async createPlan(input: PlanInput): Promise<MembershipPlan> {
     const { gym, user } = await this.requireContext();
-    if (user.role !== 'owner') {
-      throw new ServiceError('FORBIDDEN', 'Only a Gym Owner / Admin can create plans.');
-    }
+    this.requireCapability(
+      getRoleCapabilities(user.role).managePlans,
+      'Only a Gym Owner or Manager can create plans.',
+    );
     const sb = this.client();
     const price = assertIntegerPaise(input.price_paise, 'plan price');
 
@@ -965,9 +982,10 @@ export class SupabaseGymService implements GymDataService {
 
   async togglePlanActive(planId: string): Promise<MembershipPlan> {
     const { gym, user } = await this.requireContext();
-    if (user.role !== 'owner') {
-      throw new ServiceError('FORBIDDEN', 'Only a Gym Owner / Admin can archive plans.');
-    }
+    this.requireCapability(
+      getRoleCapabilities(user.role).managePlans,
+      'Only a Gym Owner or Manager can archive plans.',
+    );
     const sb = this.client();
     const cachedPlan =
       this.cachedPlans?.gymId === gym.id
@@ -1005,7 +1023,11 @@ export class SupabaseGymService implements GymDataService {
   }
 
   async assignOrRenewMembership(input: AssignMembershipInput): Promise<MemberMembership> {
-    const { gym } = await this.requireContext();
+    const { gym, user } = await this.requireContext();
+    this.requireCapability(
+      getRoleCapabilities(user.role).managePlans,
+      'Only a Gym Owner or Manager can assign or renew membership plans.',
+    );
     const sb = this.client();
     if (!isValidIsoDate(input.start_date)) {
       throw new ServiceError('VALIDATION', 'Enter a valid start date.');
@@ -1093,7 +1115,11 @@ export class SupabaseGymService implements GymDataService {
     method?: PaymentMethod | 'all';
     search?: string;
   }): Promise<PaymentView[]> {
-    const { members, memberships, payments, staff } = await this.fetchGymDataset();
+    const { session, members, memberships, payments, staff } = await this.fetchGymDataset();
+    this.requireCapability(
+      getRoleCapabilities(session.user.role).viewFinancials,
+      'Financial records are restricted to Gym Owner and Manager roles.',
+    );
     const methodFilter = filters?.method ?? 'all';
     const query = (filters?.search ?? '').trim().toLowerCase();
 
@@ -1110,7 +1136,11 @@ export class SupabaseGymService implements GymDataService {
   }
 
   async recordPayment(input: RecordPaymentInput): Promise<PaymentView> {
-    const { gym } = await this.requireContext();
+    const { gym, user } = await this.requireContext();
+    this.requireCapability(
+      getRoleCapabilities(user.role).recordPayments,
+      'Only a Gym Owner or Manager can record payments.',
+    );
     const sb = this.client();
     const amountPaise = assertIntegerPaise(input.amount_paise, 'payment amount');
     if (amountPaise <= 0) {
@@ -1224,6 +1254,11 @@ export class SupabaseGymService implements GymDataService {
 
   async checkInMember(memberId: string, note = '', dateIso?: string): Promise<AttendanceView> {
     const { gym, user } = await this.requireContext();
+    const caps = getRoleCapabilities(user.role);
+    this.requireCapability(
+      caps.markTodayAttendance,
+      'Your role does not have permission to mark attendance.',
+    );
     const sb = this.client();
     const todayIst = getTodayIstIso();
     const dateCheck = validateAttendanceDate(dateIso, todayIst);
@@ -1231,6 +1266,12 @@ export class SupabaseGymService implements GymDataService {
       throw new ServiceError('VALIDATION', dateCheck.error);
     }
     const targetDate = dateCheck.dateIso;
+    if (targetDate < todayIst && !caps.backfillAttendance) {
+      throw new ServiceError(
+        'FORBIDDEN',
+        'Only a Gym Owner can mark or backfill attendance for previous dates.',
+      );
+    }
 
     const currentDataset = await this.fetchGymDataset();
     const targetMember = currentDataset.members.find((m) => m.id === memberId);
@@ -1450,13 +1491,17 @@ export class SupabaseGymService implements GymDataService {
   }
 
   async getReports(fromDate: string, toDate: string): Promise<ReportsSnapshot> {
+    const { session, members, memberships, payments, attendance } = await this.fetchGymDataset();
+    this.requireCapability(
+      getRoleCapabilities(session.user.role).viewReports,
+      'Reports are restricted to Gym Owner and Manager roles.',
+    );
     if (!isValidIsoDate(fromDate) || !isValidIsoDate(toDate)) {
       throw new ServiceError('VALIDATION', 'Select valid From and To dates.');
     }
     if (fromDate > toDate) {
       throw new ServiceError('VALIDATION', 'From date cannot be later than To date.');
     }
-    const { members, memberships, payments, attendance } = await this.fetchGymDataset();
     return buildReportsSnapshotFromData(
       fromDate,
       toDate,
@@ -1470,6 +1515,10 @@ export class SupabaseGymService implements GymDataService {
 
   async getGymSettings(): Promise<{ gym: GymTenant; staff: UserProfile[] }> {
     const { session, staff } = await this.fetchGymDataset();
+    this.requireCapability(
+      getRoleCapabilities(session.user.role).manageSettings,
+      'Gym settings and staff roles are restricted to Gym Owners.',
+    );
     return {
       gym: { ...session.gym },
       staff,
@@ -1534,25 +1583,28 @@ export class SupabaseGymService implements GymDataService {
     return updatedGym;
   }
 
-  async createReceptionistAccount(input: {
+  async createStaffAccount(input: {
     full_name: string;
     email: string;
     password: string;
+    role: StaffAssignableRole;
   }): Promise<UserProfile> {
-    const { user } = await this.requireContext();
-    if (user.role !== 'owner') {
-      throw new ServiceError('FORBIDDEN', 'Only a Gym Owner can create receptionist logins.');
-    }
+    const { gym, user } = await this.requireContext();
+    this.requireCapability(
+      getRoleCapabilities(user.role).manageStaff,
+      'Only a Gym Owner can create staff accounts.',
+    );
     const cleanName = input.full_name.trim();
     const cleanEmail = input.email.trim().toLowerCase();
+    const role = input.role;
     if (cleanName.length < 2) {
-      throw new ServiceError('VALIDATION', 'Enter receptionist full name (at least 2 characters).');
+      throw new ServiceError('VALIDATION', 'Enter staff full name (at least 2 characters).');
     }
     if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      throw new ServiceError('VALIDATION', 'Enter a valid receptionist email address.');
+      throw new ServiceError('VALIDATION', 'Enter a valid email address for the staff login.');
     }
     if (input.password.trim().length < 6) {
-      throw new ServiceError('VALIDATION', 'Receptionist password must be at least 6 characters.');
+      throw new ServiceError('VALIDATION', 'Password must be at least 6 characters.');
     }
 
     const ephemeral = createEphemeralAuthClient();
@@ -1576,36 +1628,96 @@ export class SupabaseGymService implements GymDataService {
     ) {
       throw new ServiceError(
         'CONFLICT',
-        'An account with this email already exists. Use a different email for your receptionist login.',
+        'An account with this email already exists. Use a different email for this staff account.',
       );
     }
 
-    const { data: profileData, error: rpcErr } = await sb.rpc('create_receptionist_profile', {
-      p_receptionist_user_id: signUpData.user.id,
+    let { data: profileData, error: rpcErr } = await sb.rpc('create_staff_profile', {
+      p_staff_user_id: signUpData.user.id,
       p_full_name: cleanName,
       p_email: cleanEmail,
+      p_role: role,
     });
+
+    if (rpcErr?.code === 'PGRST202' && role === 'receptionist') {
+      const legacy = await sb.rpc('create_receptionist_profile', {
+        p_receptionist_user_id: signUpData.user.id,
+        p_full_name: cleanName,
+        p_email: cleanEmail,
+      });
+      profileData = legacy.data;
+      rpcErr = legacy.error;
+    }
 
     if (rpcErr || !profileData) {
       if (rpcErr?.code === 'PGRST202') {
         throw new ServiceError(
           'SCHEMA_MISSING',
-          'Receptionist login provisioning requires running supabase/migrations/006_phone_country_and_receptionist.sql in your Supabase SQL Editor.',
+          role === 'receptionist'
+            ? 'Receptionist provisioning requires running supabase/migrations/006_phone_country_and_receptionist.sql in your Supabase SQL Editor.'
+            : 'Manager & Trainer roles require running supabase/migrations/007_role_based_access.sql in your Supabase SQL Editor.',
         );
       }
-      throw mapPgError(rpcErr, 'Could not link receptionist account to this gym.');
+      throw mapPgError(rpcErr, 'Could not link staff account to this gym.');
     }
 
     const createdProfile = profileData as UserProfile;
-    this.invalidateDataCaches();
+    this.commitCacheMutation(gym.id, (prev) => ({
+      ...prev,
+      staff: [...prev.staff, createdProfile],
+    }));
     return createdProfile;
   }
 
-  async toggleStaffActive(authUserId: string, active: boolean): Promise<UserProfile> {
-    const { user } = await this.requireContext();
-    if (user.role !== 'owner') {
-      throw new ServiceError('FORBIDDEN', 'Only a Gym Owner can manage staff accounts.');
+  async createReceptionistAccount(input: {
+    full_name: string;
+    email: string;
+    password: string;
+  }): Promise<UserProfile> {
+    return this.createStaffAccount({ ...input, role: 'receptionist' });
+  }
+
+  async updateStaffRole(authUserId: string, role: StaffAssignableRole): Promise<UserProfile> {
+    const { gym, user } = await this.requireContext();
+    this.requireCapability(
+      getRoleCapabilities(user.role).manageStaff,
+      'Only a Gym Owner can change staff roles.',
+    );
+    if (authUserId === user.auth_user_id) {
+      throw new ServiceError('VALIDATION', 'You cannot change your own owner role.');
     }
+
+    const sb = this.client();
+    const { data, error } = await sb
+      .from('user_profiles')
+      .update({ role })
+      .eq('auth_user_id', authUserId)
+      .select('*')
+      .single();
+
+    if (error || !data) {
+      if (error?.code === '23514') {
+        throw new ServiceError(
+          'SCHEMA_MISSING',
+          'Manager & Trainer roles require running supabase/migrations/007_role_based_access.sql in your Supabase SQL Editor.',
+        );
+      }
+      throw mapPgError(error, 'Unable to update staff role.');
+    }
+    const updated = data as UserProfile;
+    this.commitCacheMutation(gym.id, (prev) => ({
+      ...prev,
+      staff: prev.staff.map((s) => (s.auth_user_id === authUserId ? updated : s)),
+    }));
+    return updated;
+  }
+
+  async toggleStaffActive(authUserId: string, active: boolean): Promise<UserProfile> {
+    const { gym, user } = await this.requireContext();
+    this.requireCapability(
+      getRoleCapabilities(user.role).manageStaff,
+      'Only a Gym Owner can manage staff accounts.',
+    );
     if (authUserId === user.auth_user_id) {
       throw new ServiceError('VALIDATION', 'You cannot deactivate your own owner account.');
     }
@@ -1622,7 +1734,10 @@ export class SupabaseGymService implements GymDataService {
       throw mapPgError(error, 'Unable to update staff status.');
     }
     const updated = data as UserProfile;
-    this.invalidateDataCaches();
+    this.commitCacheMutation(gym.id, (prev) => ({
+      ...prev,
+      staff: prev.staff.map((s) => (s.auth_user_id === authUserId ? updated : s)),
+    }));
     return updated;
   }
 }

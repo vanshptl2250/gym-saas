@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { formatIndiaDate, formatIndiaTime } from '../lib/date';
 import { formatInrFromPaise } from '../lib/money';
+import { getRoleCapabilities } from '../lib/permissions';
 import { formatPhoneDisplay } from '../lib/phone';
 import { gymService, ServiceError } from '../services/serviceManager';
-import type { MemberSummary } from '../types/domain';
+import type { MemberSummary, UserRole } from '../types/domain';
 import { PaymentStatusPill, ValidityStatusBadge } from './Badges';
 import { IconMembers, IconPlus, IconSearch } from './Icons';
 
 interface MembersViewProps {
   refreshKey: number;
+  userRole: UserRole;
   onOpenMember: (memberId: string, knownMember?: MemberSummary) => void;
   onNewMember: () => void;
   onNotify: (tone: 'success' | 'error' | 'info', text: string) => void;
@@ -25,11 +27,13 @@ const VALIDITY_PILLS: Array<{ id: string; label: string }> = [
 
 export function MembersView({
   refreshKey,
+  userRole,
   onOpenMember,
   onNewMember,
   onNotify,
   onDataMutated,
 }: MembersViewProps) {
+  const caps = getRoleCapabilities(userRole);
   const [allMembers, setAllMembers] = useState<MemberSummary[]>([]);
   const [search, setSearch] = useState('');
   const [validity, setValidity] = useState('all');
@@ -68,10 +72,10 @@ export function MembersView({
         if (!hay.includes(query)) return false;
       }
       if (validity !== 'all' && m.validity !== validity) return false;
-      if (duesOnly && m.outstanding_dues_paise <= 0) return false;
+      if (caps.viewFinancials && duesOnly && m.outstanding_dues_paise <= 0) return false;
       return true;
     });
-  }, [allMembers, search, validity, duesOnly]);
+  }, [allMembers, search, validity, duesOnly, caps.viewFinancials]);
 
   async function handleQuickCheckin(member: MemberSummary) {
     setCheckingInId(member.id);
@@ -95,16 +99,21 @@ export function MembersView({
         <div>
           <h1 className="page-title">Members Directory</h1>
           <p className="page-subtitle">
-            Search by name, member ID, or mobile number. Validity and dues status are shown side by
-            side.
+            {caps.viewFinancials
+              ? 'Search by name, member ID, or mobile number. Validity and dues status are shown side by side.'
+              : caps.manageMembers
+                ? 'Search by name, member ID, or mobile number to verify plan validity and mark attendance.'
+                : 'Search by name or member ID to inspect active plan validity and mark floor attendance.'}
           </p>
         </div>
-        <div className="header-actions">
-          <button type="button" className="btn btn-primary" onClick={onNewMember}>
-            <IconPlus />
-            <span>Add Member</span>
-          </button>
-        </div>
+        {caps.manageMembers ? (
+          <div className="header-actions">
+            <button type="button" className="btn btn-primary" onClick={onNewMember}>
+              <IconPlus />
+              <span>Add Member</span>
+            </button>
+          </div>
+        ) : null}
       </div>
 
       <search>
@@ -130,7 +139,7 @@ export function MembersView({
                   type="search"
                   className="field-input"
                   style={{ paddingInlineStart: '2.45rem' }}
-                  placeholder="Search name, code, or phone…"
+                  placeholder={caps.manageMembers ? 'Search name, code, or phone…' : 'Search name or member ID…'}
                   spellCheck={false}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
@@ -138,14 +147,16 @@ export function MembersView({
               </div>
             </div>
 
-            <label className="radio-option">
-              <input
-                type="checkbox"
-                checked={duesOnly}
-                onChange={(e) => setDuesOnly(e.target.checked)}
-              />
-              <span>Outstanding dues only</span>
-            </label>
+            {caps.viewFinancials ? (
+              <label className="radio-option">
+                <input
+                  type="checkbox"
+                  checked={duesOnly}
+                  onChange={(e) => setDuesOnly(e.target.checked)}
+                />
+                <span>Outstanding dues only</span>
+              </label>
+            ) : null}
           </div>
 
           <div className="pill-row" role="group" aria-label="Filter by validity status">
@@ -178,7 +189,7 @@ export function MembersView({
             <IconMembers />
           </div>
           <h3>No matching members</h3>
-          <p>Try clearing filters or register a new gym member.</p>
+          <p>Try clearing filters{caps.manageMembers ? ' or register a new gym member.' : '.'}</p>
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'center' }}>
             <button
               type="button"
@@ -191,9 +202,11 @@ export function MembersView({
             >
               Clear Filters
             </button>
-            <button type="button" className="btn btn-primary" onClick={onNewMember}>
-              + Add Member
-            </button>
+            {caps.manageMembers ? (
+              <button type="button" className="btn btn-primary" onClick={onNewMember}>
+                + Add Member
+              </button>
+            ) : null}
           </div>
         </div>
       ) : (
@@ -202,13 +215,15 @@ export function MembersView({
             <thead>
               <tr>
                 <th scope="col">Member</th>
-                <th scope="col">Mobile</th>
+                {caps.manageMembers ? <th scope="col">Mobile</th> : null}
                 <th scope="col">Current Plan</th>
                 <th scope="col">Validity</th>
-                <th scope="col">Payment Status</th>
-                <th scope="col" className="num-col">
-                  Dues (INR)
-                </th>
+                {caps.viewFinancials ? <th scope="col">Payment Status</th> : null}
+                {caps.viewFinancials ? (
+                  <th scope="col" className="num-col">
+                    Dues (INR)
+                  </th>
+                ) : null}
                 <th scope="col" className="num-col">
                   Actions
                 </th>
@@ -230,9 +245,11 @@ export function MembersView({
                       {m.status === 'inactive' ? ' • Inactive account' : ''}
                     </div>
                   </th>
-                  <td data-label="Mobile" className="tabular-nums cell-nowrap">
-                    {formatPhoneDisplay(m.phone, m.phone_country_code)}
-                  </td>
+                  {caps.manageMembers ? (
+                    <td data-label="Mobile" className="tabular-nums cell-nowrap">
+                      {formatPhoneDisplay(m.phone, m.phone_country_code)}
+                    </td>
+                  ) : null}
                   <td data-label="Current Plan">
                     {m.latest_membership ? (
                       <div>
@@ -248,28 +265,34 @@ export function MembersView({
                   <td data-label="Validity">
                     <ValidityStatusBadge validity={m.validity} daysRemaining={m.days_remaining} />
                   </td>
-                  <td data-label="Payment Status">
-                    <PaymentStatusPill status={m.payment_status} />
-                  </td>
-                  <td data-label="Dues (INR)" className="num-col tabular-nums">
-                    {m.outstanding_dues_paise > 0 ? (
-                      <strong style={{ color: 'var(--danger)' }}>
-                        {formatInrFromPaise(m.outstanding_dues_paise)}
-                      </strong>
-                    ) : (
-                      '₹0'
-                    )}
-                  </td>
+                  {caps.viewFinancials ? (
+                    <td data-label="Payment Status">
+                      <PaymentStatusPill status={m.payment_status} />
+                    </td>
+                  ) : null}
+                  {caps.viewFinancials ? (
+                    <td data-label="Dues (INR)" className="num-col tabular-nums">
+                      {m.outstanding_dues_paise > 0 ? (
+                        <strong style={{ color: 'var(--danger)' }}>
+                          {formatInrFromPaise(m.outstanding_dues_paise)}
+                        </strong>
+                      ) : (
+                        '₹0'
+                      )}
+                    </td>
+                  ) : null}
                   <td data-label="Actions" className="num-col">
                     <div style={{ display: 'inline-flex', gap: '0.35rem', flexWrap: 'nowrap', justifyContent: 'flex-end' }}>
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        disabled={checkingInId === m.id || m.status !== 'active'}
-                        onClick={() => handleQuickCheckin(m)}
-                      >
-                        {checkingInId === m.id ? 'Checking…' : 'Check in'}
-                      </button>
+                      {caps.markTodayAttendance ? (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          disabled={checkingInId === m.id || m.status !== 'active'}
+                          onClick={() => handleQuickCheckin(m)}
+                        >
+                          {checkingInId === m.id ? 'Checking…' : 'Check in'}
+                        </button>
+                      ) : null}
                       <button
                         type="button"
                         className="btn btn-secondary btn-sm"

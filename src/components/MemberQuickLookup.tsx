@@ -12,6 +12,8 @@ interface MemberQuickLookupProps {
   actionLabel: string;
   busy?: boolean;
   compact?: boolean;
+  showFinancials?: boolean;
+  showPhone?: boolean;
   onSelectMember: (member: MemberSummary) => void;
   enableGlobalShortcut?: boolean;
 }
@@ -23,6 +25,8 @@ export function MemberQuickLookup({
   actionLabel,
   busy = false,
   compact = false,
+  showFinancials = true,
+  showPhone = true,
   onSelectMember,
   enableGlobalShortcut = false,
 }: MemberQuickLookupProps) {
@@ -167,12 +171,14 @@ export function MemberQuickLookup({
                       {m.member_code}
                     </span>
                   </div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                    {formatPhoneDisplay(m.phone, m.phone_country_code)}
-                    {m.outstanding_dues_paise > 0
-                      ? ` • Due ${formatInrFromPaise(m.outstanding_dues_paise)}`
-                      : ''}
-                  </div>
+                  {(showPhone || (showFinancials && m.outstanding_dues_paise > 0)) ? (
+                    <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                      {showPhone ? formatPhoneDisplay(m.phone, m.phone_country_code) : null}
+                      {showFinancials && m.outstanding_dues_paise > 0
+                        ? `${showPhone ? ' • ' : ''}Due ${formatInrFromPaise(m.outstanding_dues_paise)}`
+                        : ''}
+                    </div>
+                  ) : null}
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
                   <ValidityStatusBadge validity={m.validity} daysRemaining={m.days_remaining} />

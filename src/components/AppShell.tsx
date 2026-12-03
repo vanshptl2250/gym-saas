@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { SUPPORT_CONTACT_CONFIG } from '../config/supportConfig';
 import { formatIndiaDate, getTodayIstIso } from '../lib/date';
 import { formatInrFromPaise } from '../lib/money';
+import { canAccessRoute, getRoleCapabilities } from '../lib/permissions';
 import { formatPhoneDisplay } from '../lib/phone';
-import type { MemberSummary, SessionContext } from '../types/domain';
+import type { AppRoute, MemberSummary, SessionContext } from '../types/domain';
 import { ValidityStatusBadge } from './Badges';
 import {
   IconAttendance,
@@ -23,21 +24,12 @@ import { MemberQuickLookup } from './MemberQuickLookup';
 import { ModalDialog } from './ModalDialog';
 import { ThemeToggle } from './ThemeToggle';
 
-export type AppRoute =
-  | 'dashboard'
-  | 'members'
-  | 'member-detail'
-  | 'plans'
-  | 'payments'
-  | 'attendance'
-  | 'reports'
-  | 'settings';
+export type { AppRoute };
 
 interface NavItem {
   id: Exclude<AppRoute, 'member-detail'>;
   label: string;
   shortLabel: string;
-  ownerOnly?: boolean;
   icon: ReactNode;
 }
 
@@ -45,10 +37,10 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'dashboard', label: 'Dashboard', shortLabel: 'Home', icon: <IconDashboard /> },
   { id: 'members', label: 'Members', shortLabel: 'Members', icon: <IconMembers /> },
   { id: 'attendance', label: 'Attendance', shortLabel: 'Check-in', icon: <IconAttendance /> },
-  { id: 'payments', label: 'Payments', shortLabel: 'Payments', ownerOnly: true, icon: <IconPayments /> },
-  { id: 'plans', label: 'Membership Plans', shortLabel: 'Plans', ownerOnly: true, icon: <IconPlans /> },
-  { id: 'reports', label: 'Reports', shortLabel: 'Reports', ownerOnly: true, icon: <IconReports /> },
-  { id: 'settings', label: 'Settings', shortLabel: 'Settings', ownerOnly: true, icon: <IconSettings /> },
+  { id: 'payments', label: 'Payments', shortLabel: 'Payments', icon: <IconPayments /> },
+  { id: 'plans', label: 'Membership Plans', shortLabel: 'Plans', icon: <IconPlans /> },
+  { id: 'reports', label: 'Reports', shortLabel: 'Reports', icon: <IconReports /> },
+  { id: 'settings', label: 'Settings', shortLabel: 'Settings', icon: <IconSettings /> },
 ];
 
 function getInitials(name: string): string {
@@ -86,10 +78,10 @@ export function AppShell({
   const alertsPopoverRef = useRef<HTMLDivElement>(null);
   const accountPopoverRef = useRef<HTMLDivElement>(null);
 
-  const isOwner = session.user.role === 'owner';
+  const caps = getRoleCapabilities(session.user.role);
   const visibleNavItems = useMemo(
-    () => NAV_ITEMS.filter((item) => isOwner || !item.ownerOnly),
-    [isOwner],
+    () => NAV_ITEMS.filter((item) => canAccessRoute(session.user.role, item.id)),
+    [session.user.role],
   );
 
   const currentNavId = activeRoute === 'member-detail' ? 'members' : activeRoute;
@@ -97,15 +89,17 @@ export function AppShell({
 
   const alertMembers = useMemo(
     () =>
-      quickMembers
-        .filter(
-          (m) =>
-            m.validity === 'expiring_soon' ||
-            m.validity === 'expired' ||
-            (isOwner && m.outstanding_dues_paise > 0),
-        )
-        .slice(0, 8),
-    [quickMembers, isOwner],
+      caps.manageMembers
+        ? quickMembers
+            .filter(
+              (m) =>
+                m.validity === 'expiring_soon' ||
+                m.validity === 'expired' ||
+                (caps.viewFinancials && m.outstanding_dues_paise > 0),
+            )
+            .slice(0, 8)
+        : [],
+    [quickMembers, caps.manageMembers, caps.viewFinancials],
   );
 
   useEffect(() => {
@@ -239,7 +233,7 @@ export function AppShell({
               {session.user.full_name}
             </div>
             <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
-              {isOwner ? 'Owner' : 'Receptionist'}
+              {caps.label}
             </div>
           </div>
           <button
@@ -290,20 +284,22 @@ export function AppShell({
             <span className="truncate-line">{session.gym.name}</span>
           </button>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-          <button
-            type="button"
-            className="icon-bell-btn"
-            popoverTarget="desk-alerts-popover"
-            aria-label={`Desk notifications (${alertMembers.length} pending alerts)`}
-            style={{ inlineSize: '36px', blockSize: '36px' }}
-          >
-            <IconBell />
-            {alertMembers.length > 0 ? (
-              <span className="bell-count tabular-nums">{alertMembers.length}</span>
-            ) : null}
-          </button>
-        </div>
+        {caps.manageMembers ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+            <button
+              type="button"
+              className="icon-bell-btn"
+              popoverTarget="desk-alerts-popover"
+              aria-label={`Desk notifications (${alertMembers.length} pending alerts)`}
+              style={{ inlineSize: '36px', blockSize: '36px' }}
+            >
+              <IconBell />
+              {alertMembers.length > 0 ? (
+                <span className="bell-count tabular-nums">{alertMembers.length}</span>
+              ) : null}
+            </button>
+          </div>
+        ) : null}
       </header>
 
       <div className="shell-grid">
@@ -343,26 +339,34 @@ export function AppShell({
             <MemberQuickLookup
               members={quickMembers}
               label="Quick find member"
-              placeholder="Search member (name, ID, phone)…  Ctrl+K"
+              placeholder={
+                caps.manageMembers
+                  ? 'Search member (name, ID, phone)…  Ctrl+K'
+                  : 'Search member (name or ID)…  Ctrl+K'
+              }
               actionLabel="Open"
               compact
+              showFinancials={caps.viewFinancials}
+              showPhone={caps.manageMembers}
               enableGlobalShortcut
               onSelectMember={(m) => onOpenMember(m.id)}
             />
 
             <div className="header-right-cluster">
-              <button
-                type="button"
-                className="icon-bell-btn bell-anchor"
-                popoverTarget="desk-alerts-popover"
-                aria-label={`Desk notifications (${alertMembers.length} pending alerts)`}
-                title="Expiring memberships & pending alerts"
-              >
-                <IconBell />
-                {alertMembers.length > 0 ? (
-                  <span className="bell-count tabular-nums">{alertMembers.length}</span>
-                ) : null}
-              </button>
+              {caps.manageMembers ? (
+                <button
+                  type="button"
+                  className="icon-bell-btn bell-anchor"
+                  popoverTarget="desk-alerts-popover"
+                  aria-label={`Desk notifications (${alertMembers.length} pending alerts)`}
+                  title="Expiring memberships & pending alerts"
+                >
+                  <IconBell />
+                  {alertMembers.length > 0 ? (
+                    <span className="bell-count tabular-nums">{alertMembers.length}</span>
+                  ) : null}
+                </button>
+              ) : null}
 
               <button
                 type="button"
@@ -373,7 +377,7 @@ export function AppShell({
                   {getInitials(session.user.full_name)}
                 </span>
                 <span style={{ fontWeight: 600, fontSize: '0.875rem' }}>
-                  {isOwner ? 'Owner' : 'Reception'}
+                  {caps.shortLabel}
                 </span>
                 <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }} aria-hidden="true">
                   ▾
@@ -392,7 +396,9 @@ export function AppShell({
           >
             <div className="popover-header">
               <strong>
-                {isOwner ? `Renewals & Dues (${alertMembers.length})` : `Renewals (${alertMembers.length})`}
+                {caps.viewFinancials
+                  ? `Renewals & Dues (${alertMembers.length})`
+                  : `Renewals (${alertMembers.length})`}
               </strong>
               <span className="badge badge-info">{todayLabel}</span>
             </div>
@@ -416,7 +422,7 @@ export function AppShell({
                       <div style={{ fontWeight: 600, fontSize: '0.875rem' }}>{m.full_name}</div>
                       <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
                         <span className="mono">{m.member_code}</span>
-                        {isOwner && m.outstanding_dues_paise > 0
+                        {caps.viewFinancials && m.outstanding_dues_paise > 0
                           ? ` • Due ${formatInrFromPaise(m.outstanding_dues_paise)}`
                           : ''}
                       </div>
@@ -443,13 +449,13 @@ export function AppShell({
               </div>
               <div style={{ marginBlockStart: '0.35rem', display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
                 <span className="badge badge-neutral">
-                  {isOwner ? 'Owner / Admin' : 'Receptionist'}
+                  {caps.label}
                 </span>
                 <span className="badge badge-info">{session.gym.city}</span>
               </div>
             </div>
             <div className="popover-actions">
-              {isOwner ? (
+              {caps.manageSettings ? (
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
@@ -458,7 +464,7 @@ export function AppShell({
                     onNavigate('settings');
                   }}
                 >
-                  Settings &amp; Reception Login
+                  Settings &amp; Staff Roles
                 </button>
               ) : null}
               <button

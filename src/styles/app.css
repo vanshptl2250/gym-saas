@@ -832,6 +832,19 @@ dialog.modal-dialog[open] {
   }
 }
 
+.kpi-grid-3 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.875rem;
+  margin-block-end: 1.25rem;
+}
+
+@media (min-width: 560px) {
+  .kpi-grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 .kpi-card {
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);

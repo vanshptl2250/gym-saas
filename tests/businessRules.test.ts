@@ -17,6 +17,7 @@ import {
 } from '../src/lib/date.ts';
 import { addPaise, formatInrFromPaise, parseInrToPaise } from '../src/lib/money.ts';
 import { matchesMemberAttendanceId, resolveEffectiveMemberStatus } from '../src/lib/memberLifecycle.ts';
+import { canAccessRoute, getRoleCapabilities } from '../src/lib/permissions.ts';
 import { formatPhoneDisplay, normalizePhoneInput } from '../src/lib/phone.ts';
 
 test('exact INR paise parsing avoids floating-point drift', () => {
@@ -196,4 +197,50 @@ test('reception QR links stay isolated per gym tenant and bypass Vercel preview/
   const fromProd = buildReceptionQrCheckinUrl('https://thegymsaas.vercel.app/', 'gym-uuid-a');
   assert.equal(fromProd.redirectedFromPreviewOrLocal, false);
   assert.equal(fromProd.url, 'https://thegymsaas.vercel.app/?checkin=gym-uuid-a');
+});
+
+test('role-based capabilities restrict routes, financials, and actions per staff role', () => {
+  const owner = getRoleCapabilities('owner');
+  assert.equal(owner.viewFinancials, true);
+  assert.equal(owner.manageStaff, true);
+  assert.equal(owner.backfillAttendance, true);
+  assert.equal(canAccessRoute('owner', 'settings'), true);
+  assert.equal(canAccessRoute('owner', 'payments'), true);
+
+  const manager = getRoleCapabilities('manager');
+  assert.equal(manager.viewFinancials, true);
+  assert.equal(manager.recordPayments, true);
+  assert.equal(manager.managePlans, true);
+  assert.equal(manager.viewReports, true);
+  assert.equal(manager.manageStaff, false);
+  assert.equal(manager.reversePayments, false);
+  assert.equal(manager.backfillAttendance, false);
+  assert.equal(canAccessRoute('manager', 'payments'), true);
+  assert.equal(canAccessRoute('manager', 'settings'), false);
+
+  const receptionist = getRoleCapabilities('receptionist');
+  assert.equal(receptionist.manageMembers, true);
+  assert.equal(receptionist.markTodayAttendance, true);
+  assert.equal(receptionist.viewQrPoster, true);
+  assert.equal(receptionist.viewFinancials, false);
+  assert.equal(receptionist.recordPayments, false);
+  assert.equal(receptionist.managePlans, false);
+  assert.equal(receptionist.viewReports, false);
+  assert.equal(receptionist.manageSettings, false);
+  assert.equal(canAccessRoute('receptionist', 'dashboard'), true);
+  assert.equal(canAccessRoute('receptionist', 'members'), true);
+  assert.equal(canAccessRoute('receptionist', 'attendance'), true);
+  assert.equal(canAccessRoute('receptionist', 'payments'), false);
+  assert.equal(canAccessRoute('receptionist', 'plans'), false);
+  assert.equal(canAccessRoute('receptionist', 'reports'), false);
+  assert.equal(canAccessRoute('receptionist', 'settings'), false);
+
+  const trainer = getRoleCapabilities('trainer');
+  assert.equal(trainer.markTodayAttendance, true);
+  assert.equal(trainer.manageMembers, false);
+  assert.equal(trainer.viewFinancials, false);
+  assert.equal(trainer.viewQrPoster, false);
+  assert.equal(canAccessRoute('trainer', 'attendance'), true);
+  assert.equal(canAccessRoute('trainer', 'plans'), false);
+  assert.equal(canAccessRoute('trainer', 'settings'), false);
 });

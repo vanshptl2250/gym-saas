@@ -13,6 +13,7 @@ import type {
   QrCheckinResult,
   QrGymInfo,
   SessionContext,
+  StaffAssignableRole,
   UserProfile,
 } from '../types/domain';
 
@@ -144,10 +145,17 @@ export interface GymDataService {
     phone_country_code?: string;
     duplicate_checkin_rule?: DuplicateCheckinRule;
   }): Promise<GymTenant>;
+  createStaffAccount?(input: {
+    full_name: string;
+    email: string;
+    password: string;
+    role: StaffAssignableRole;
+  }): Promise<UserProfile>;
   createReceptionistAccount?(input: {
     full_name: string;
     email: string;
     password: string;
   }): Promise<UserProfile>;
+  updateStaffRole?(authUserId: string, role: StaffAssignableRole): Promise<UserProfile>;
   toggleStaffActive?(authUserId: string, active: boolean): Promise<UserProfile>;
 }

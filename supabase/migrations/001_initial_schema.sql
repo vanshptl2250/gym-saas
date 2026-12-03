@@ -29,7 +29,7 @@ create table if not exists public.user_profiles (
   gym_id uuid not null references public.gyms(id) on delete cascade,
   full_name text not null check (char_length(trim(full_name)) >= 2),
   email text not null,
-  role text not null check (role in ('owner', 'receptionist')),
+  role text not null check (role in ('owner', 'manager', 'receptionist', 'trainer')),
   active boolean not null default true,
   created_at timestamptz not null default now()
 );

@@ -1,12 +1,16 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
+  ASSIGNABLE_STAFF_ROLES,
+  getRoleCapabilities,
+} from '../lib/permissions';
+import {
   DEFAULT_COUNTRY_CODE,
   formatPhoneDisplay,
   normalizePhoneInput,
   sanitizeCountryCode,
 } from '../lib/phone';
 import { gymService, ServiceError } from '../services/serviceManager';
-import type { GymTenant, UserProfile, UserRole } from '../types/domain';
+import type { GymTenant, StaffAssignableRole, UserProfile, UserRole } from '../types/domain';
 import { PhoneNumberField } from './PhoneNumberField';
 
 interface SettingsViewProps {
@@ -33,13 +37,16 @@ export function SettingsView({
   const [recName, setRecName] = useState('');
   const [recEmail, setRecEmail] = useState('');
   const [recPassword, setRecPassword] = useState('');
+  const [staffRole, setStaffRole] = useState<StaffAssignableRole>('receptionist');
   const [creatingRec, setCreatingRec] = useState(false);
   const [recError, setRecError] = useState<string | null>(null);
   const [createdCredentials, setCreatedCredentials] = useState<{
     email: string;
     name: string;
+    roleLabel: string;
   } | null>(null);
   const [togglingStaffId, setTogglingStaffId] = useState<string | null>(null);
+  const [updatingRoleId, setUpdatingRoleId] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -73,6 +80,8 @@ export function SettingsView({
   }, [refreshKey]);
 
   const isOwner = userRole === 'owner';
+  const selectedRoleInfo =
+    ASSIGNABLE_STAFF_ROLES.find((item) => item.role === staffRole) ?? ASSIGNABLE_STAFF_ROLES[0];
   const phoneCheck = normalizePhoneInput(phone, countryCode);
   const phoneError = phoneTouched && !phoneCheck.ok ? `Error: ${phoneCheck.error}` : null;
 
@@ -102,17 +111,17 @@ export function SettingsView({
     }
   }
 
-  async function handleCreateReceptionist(e: FormEvent<HTMLFormElement>) {
+  async function handleCreateStaff(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setRecError(null);
     setCreatedCredentials(null);
 
     if (recName.trim().length < 2) {
-      setRecError('Enter receptionist full name (at least 2 characters).');
+      setRecError('Enter staff full name (at least 2 characters).');
       return;
     }
     if (!recEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recEmail.trim())) {
-      setRecError('Enter a valid email address for the receptionist login.');
+      setRecError('Enter a valid email address for the staff login.');
       return;
     }
     if (recPassword.trim().length < 6) {
@@ -122,25 +131,52 @@ export function SettingsView({
 
     setCreatingRec(true);
     try {
-      const profile = await gymService.createReceptionistAccount?.({
-        full_name: recName,
-        email: recEmail,
-        password: recPassword,
-      });
+      const profile = gymService.createStaffAccount
+        ? await gymService.createStaffAccount({
+            full_name: recName,
+            email: recEmail,
+            password: recPassword,
+            role: staffRole,
+          })
+        : await gymService.createReceptionistAccount?.({
+            full_name: recName,
+            email: recEmail,
+            password: recPassword,
+          });
       if (profile) {
-        setCreatedCredentials({ email: profile.email, name: profile.full_name });
+        const roleLabel = getRoleCapabilities(profile.role).label;
+        setCreatedCredentials({ email: profile.email, name: profile.full_name, roleLabel });
         setRecName('');
         setRecEmail('');
         setRecPassword('');
-        onNotify('success', `Receptionist login created for ${profile.email}.`);
+        onNotify('success', `${roleLabel} login created for ${profile.email}.`);
         onDataMutated();
       }
     } catch (err) {
       setRecError(
-        err instanceof ServiceError ? err.message : 'Unable to create receptionist account.',
+        err instanceof ServiceError ? err.message : 'Unable to create staff account.',
       );
     } finally {
       setCreatingRec(false);
+    }
+  }
+
+  async function handleRoleChange(member: UserProfile, nextRole: StaffAssignableRole) {
+    if (nextRole === member.role) return;
+    setUpdatingRoleId(member.auth_user_id);
+    try {
+      const updated = await gymService.updateStaffRole?.(member.auth_user_id, nextRole);
+      if (updated) {
+        onNotify(
+          'success',
+          `${updated.full_name} is now ${getRoleCapabilities(updated.role).label}.`,
+        );
+        onDataMutated();
+      }
+    } catch (err) {
+      onNotify('error', err instanceof ServiceError ? err.message : 'Could not update staff role.');
+    } finally {
+      setUpdatingRoleId(null);
     }
   }
 
@@ -174,9 +210,10 @@ export function SettingsView({
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Settings &amp; Reception Login</h1>
+          <h1 className="page-title">Settings &amp; Staff Roles</h1>
           <p className="page-subtitle">
-            Manage gym profile details and create restricted front-desk receptionist logins.
+            Manage gym profile details and assign role-based logins for Reception, Trainers, and
+            Managers.
           </p>
         </div>
       </div>
@@ -283,10 +320,10 @@ export function SettingsView({
 
         <section className="card" aria-labelledby="staff-roster-h">
           <h2 id="staff-roster-h" className="card-title" style={{ marginBlockEnd: '0.35rem' }}>
-            Staff &amp; Receptionist Login
+            Staff Roles &amp; Logins
           </h2>
           <p style={{ margin: '0 0 0.875rem', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-            Receptionist logins only see reception tasks (Dashboard desk, Members, and Attendance).
+            Assign each staff member only the screens and actions their role requires.
           </p>
 
           {isOwner ? (
@@ -299,10 +336,10 @@ export function SettingsView({
                 border: '1px solid var(--border-subtle)',
                 marginBlockEnd: '1rem',
               }}
-              onSubmit={handleCreateReceptionist}
+              onSubmit={handleCreateStaff}
               noValidate
             >
-              <strong style={{ fontSize: '0.9rem' }}>Create Receptionist Login</strong>
+              <strong style={{ fontSize: '0.9rem' }}>Create Staff Login</strong>
 
               {recError ? (
                 <div className="alert alert-error" role="alert">
@@ -313,7 +350,8 @@ export function SettingsView({
               {createdCredentials ? (
                 <div className="alert alert-success" role="status">
                   <span>
-                    Receptionist account ready for <strong>{createdCredentials.name}</strong> (
+                    {createdCredentials.roleLabel} account ready for{' '}
+                    <strong>{createdCredentials.name}</strong> (
                     <span className="mono">{createdCredentials.email}</span>). Share their email and
                     password to sign in at the Login screen.
                   </span>
@@ -323,7 +361,7 @@ export function SettingsView({
               <div className="form-row">
                 <div className="field">
                   <label htmlFor="rec-name" className="field-label">
-                    Receptionist name <span aria-hidden="true">*</span>
+                    Staff full name <span aria-hidden="true">*</span>
                   </label>
                   <input
                     id="rec-name"
@@ -335,6 +373,39 @@ export function SettingsView({
                     onChange={(e) => setRecName(e.target.value)}
                   />
                 </div>
+                <div className="field">
+                  <label htmlFor="rec-role" className="field-label">
+                    Role <span aria-hidden="true">*</span>
+                  </label>
+                  <select
+                    id="rec-role"
+                    className="field-select"
+                    value={staffRole}
+                    onChange={(e) => setStaffRole(e.target.value as StaffAssignableRole)}
+                  >
+                    {ASSIGNABLE_STAFF_ROLES.map((item) => (
+                      <option key={item.role} value={item.role}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div
+                style={{
+                  fontSize: '0.8rem',
+                  color: 'var(--text-secondary)',
+                  padding: '0.55rem 0.7rem',
+                  borderRadius: 'var(--radius-sm)',
+                  background: 'var(--bg-surface)',
+                  border: '1px solid var(--border-subtle)',
+                }}
+              >
+                <strong>{selectedRoleInfo.label} access:</strong> {selectedRoleInfo.summary}
+              </div>
+
+              <div className="form-row">
                 <div className="field">
                   <label htmlFor="rec-email" className="field-label">
                     Login email <span aria-hidden="true">*</span>
@@ -350,30 +421,30 @@ export function SettingsView({
                     onChange={(e) => setRecEmail(e.target.value)}
                   />
                 </div>
-              </div>
 
-              <div className="field">
-                <label htmlFor="rec-pass" className="field-label">
-                  Temporary password <span aria-hidden="true">*</span>
-                </label>
-                <span id="rec-pass-hint" className="field-hint">
-                  Minimum 6 characters
-                </span>
-                <input
-                  id="rec-pass"
-                  type="password"
-                  className="field-input"
-                  minLength={6}
-                  aria-describedby="rec-pass-hint"
-                  required
-                  value={recPassword}
-                  onChange={(e) => setRecPassword(e.target.value)}
-                />
+                <div className="field">
+                  <label htmlFor="rec-pass" className="field-label">
+                    Temporary password <span aria-hidden="true">*</span>
+                  </label>
+                  <span id="rec-pass-hint" className="field-hint">
+                    Minimum 6 characters
+                  </span>
+                  <input
+                    id="rec-pass"
+                    type="password"
+                    className="field-input"
+                    minLength={6}
+                    aria-describedby="rec-pass-hint"
+                    required
+                    value={recPassword}
+                    onChange={(e) => setRecPassword(e.target.value)}
+                  />
+                </div>
               </div>
 
               <div>
                 <button type="submit" className="btn btn-primary btn-sm" disabled={creatingRec}>
-                  {creatingRec ? 'Creating login…' : 'Create Receptionist Login'}
+                  {creatingRec ? 'Creating login…' : `Create ${selectedRoleInfo.label} Login`}
                 </button>
               </div>
             </form>
@@ -402,9 +473,27 @@ export function SettingsView({
                       {s.email}
                     </td>
                     <td data-label="Role">
-                      <span className="badge badge-info">
-                        {s.role === 'owner' ? 'Owner' : 'Receptionist'}
-                      </span>
+                      {isOwner && s.role !== 'owner' ? (
+                        <select
+                          aria-label={`Role for ${s.full_name}`}
+                          className="compact-select"
+                          disabled={updatingRoleId === s.auth_user_id}
+                          value={s.role}
+                          onChange={(e) =>
+                            handleRoleChange(s, e.target.value as StaffAssignableRole)
+                          }
+                        >
+                          {ASSIGNABLE_STAFF_ROLES.map((item) => (
+                            <option key={item.role} value={item.role}>
+                              {item.label}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span className="badge badge-info">
+                          {getRoleCapabilities(s.role).label}
+                        </span>
+                      )}
                     </td>
                     <td data-label="Status">
                       <span className={`badge ${s.active ? 'badge-success' : 'badge-neutral'}`}>

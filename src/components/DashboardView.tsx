@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { formatIndiaDate, formatIndiaTime, getIstGreeting, getTodayIstIso } from '../lib/date';
 import { formatInrFromPaise } from '../lib/money';
+import { getRoleCapabilities } from '../lib/permissions';
 import { formatPhoneDisplay } from '../lib/phone';
 import { gymService, ServiceError } from '../services/serviceManager';
 import type { DashboardSummary, MemberSummary, UserRole } from '../types/domain';
@@ -59,7 +60,7 @@ export function DashboardView({
   const [error, setError] = useState<string | null>(null);
 
   const todayIst = getTodayIstIso();
-  const isOwner = userRole === 'owner';
+  const caps = getRoleCapabilities(userRole);
   const [chartRange, setChartRange] = useState<'7d' | '14d'>('7d');
   const [deskTab, setDeskTab] = useState<'checkins' | 'expiring' | 'dues'>('checkins');
   const [checkinModalOpen, setCheckinModalOpen] = useState(false);
@@ -71,10 +72,13 @@ export function DashboardView({
   const allMembers = quickMembers.length > 0 ? quickMembers : fallbackMembers;
 
   useEffect(() => {
-    if (!isOwner && deskTab === 'dues') {
+    if (!caps.viewFinancials && deskTab === 'dues') {
       setDeskTab('checkins');
     }
-  }, [isOwner, deskTab]);
+    if (!caps.manageMembers && deskTab === 'expiring') {
+      setDeskTab('checkins');
+    }
+  }, [caps.viewFinancials, caps.manageMembers, deskTab]);
 
   useEffect(() => {
     let cancelled = false;
@@ -166,15 +170,16 @@ export function DashboardView({
           <div>
             <h1 className="dash-hero-title">{getIstGreeting()}</h1>
             <p className="dash-hero-sub">
-              {formatIndiaDate(summary.today_ist)} •{' '}
-              {isOwner ? 'Owner overview' : 'Front desk overview'}
+              {formatIndiaDate(summary.today_ist)} • {caps.deskSubtitle}
             </p>
           </div>
           <div className="header-actions">
-            <button type="button" className="btn btn-primary btn-sm" onClick={onNewMember}>
-              <IconPlus />
-              <span>Add Member</span>
-            </button>
+            {caps.manageMembers ? (
+              <button type="button" className="btn btn-primary btn-sm" onClick={onNewMember}>
+                <IconPlus />
+                <span>Add Member</span>
+              </button>
+            ) : null}
             <button type="button" className="btn btn-secondary btn-sm" onClick={openCheckinModal}>
               <IconAttendance />
               <span>Check In</span>
@@ -221,7 +226,7 @@ export function DashboardView({
             </div>
           </button>
 
-          {isOwner ? (
+          {caps.viewFinancials ? (
             <button
               type="button"
               className="kpi-float-card"
@@ -272,13 +277,17 @@ export function DashboardView({
               <IconCalendarClock />
             </span>
             <div className="kpi-float-body">
-              <span className="kpi-float-label">Upcoming Renewals</span>
+              <span className="kpi-float-label">
+                {caps.manageMembers ? 'Upcoming Renewals' : 'Expired Accounts'}
+              </span>
               <div className="kpi-float-row">
                 <strong className="kpi-float-value tabular-nums">
-                  {summary.expiring_within_7_days}
+                  {caps.manageMembers ? summary.expiring_within_7_days : summary.expired_memberships}
                 </strong>
                 <span className="kpi-float-delta delta-warn">
-                  Next 7d • {summary.expired_memberships} expired
+                  {caps.manageMembers
+                    ? `Next 7d • ${summary.expired_memberships} expired`
+                    : `${summary.expiring_within_7_days} expiring 7d`}
                 </span>
               </div>
             </div>
@@ -325,26 +334,49 @@ export function DashboardView({
           </div>
 
           <div className="quick-actions-stack">
-            <button type="button" className="btn btn-primary" onClick={onNewMember}>
-              <IconPlus />
-              <span>Add New Member</span>
-            </button>
+            {caps.manageMembers ? (
+              <button type="button" className="btn btn-primary" onClick={onNewMember}>
+                <IconPlus />
+                <span>Add New Member</span>
+              </button>
+            ) : null}
             <button
               type="button"
-              className="btn btn-quick-white"
+              className={caps.manageMembers ? 'btn btn-quick-white' : 'btn btn-primary'}
               onClick={openCheckinModal}
             >
               <IconAttendance />
               <span>Mark Attendance</span>
             </button>
-            <button
-              type="button"
-              className="btn btn-quick-white"
-              onClick={() => onRecordPayment()}
-            >
-              <IconPayments />
-              <span>Collect Payment</span>
-            </button>
+            {caps.recordPayments ? (
+              <button
+                type="button"
+                className="btn btn-quick-white"
+                onClick={() => onRecordPayment()}
+              >
+                <IconPayments />
+                <span>Collect Payment</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-quick-white"
+                onClick={() => onGoToSection('attendance')}
+              >
+                <IconAttendance />
+                <span>Attendance Desk</span>
+              </button>
+            )}
+            {!caps.manageMembers ? (
+              <button
+                type="button"
+                className="btn btn-quick-white"
+                onClick={() => onGoToSection('members')}
+              >
+                <IconMembers />
+                <span>Member Directory</span>
+              </button>
+            ) : null}
           </div>
         </div>
       </section>
@@ -376,15 +408,17 @@ export function DashboardView({
                 >
                   Check-ins ({summary.today_checkins_count})
                 </button>
-                <button
-                  type="button"
-                  className="filter-pill filter-pill-sm"
-                  aria-pressed={deskTab === 'expiring'}
-                  onClick={() => setDeskTab('expiring')}
-                >
-                  Renewals ({summary.expiring_members.length})
-                </button>
-                {isOwner ? (
+                {caps.manageMembers ? (
+                  <button
+                    type="button"
+                    className="filter-pill filter-pill-sm"
+                    aria-pressed={deskTab === 'expiring'}
+                    onClick={() => setDeskTab('expiring')}
+                  >
+                    Renewals ({summary.expiring_members.length})
+                  </button>
+                ) : null}
+                {caps.viewFinancials ? (
                   <button
                     type="button"
                     className="filter-pill filter-pill-sm"
@@ -402,7 +436,7 @@ export function DashboardView({
                   onGoToSection(
                     deskTab === 'checkins'
                       ? 'attendance'
-                      : deskTab === 'dues' && isOwner
+                      : deskTab === 'dues' && caps.viewFinancials
                         ? 'payments'
                         : 'members',
                   )
@@ -511,13 +545,23 @@ export function DashboardView({
                         validity={m.validity}
                         daysRemaining={m.days_remaining}
                       />
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => onRenewMember(m)}
-                      >
-                        Renew
-                      </button>
+                      {caps.managePlans ? (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => onRenewMember(m)}
+                        >
+                          Renew
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => onOpenMember(m.id)}
+                        >
+                          Open
+                        </button>
+                      )}
                     </div>
                   </li>
                 ))}
@@ -525,7 +569,7 @@ export function DashboardView({
             )
           ) : null}
 
-          {isOwner && deskTab === 'dues' ? (
+          {caps.viewFinancials && deskTab === 'dues' ? (
             summary.dues_members.length === 0 ? (
               <div className="empty-state">
                 <div className="empty-icon" aria-hidden="true">
@@ -584,7 +628,7 @@ export function DashboardView({
         <div className="card">
           <div className="card-header">
             <h2 className="card-title">Membership Status</h2>
-            {isOwner ? (
+            {caps.viewFinancials ? (
               <span className="badge badge-neutral tabular-nums">
                 {formatInrFromPaise(summary.outstanding_dues_paise)} dues
               </span>
@@ -622,10 +666,16 @@ export function DashboardView({
             members={allMembers}
             label="Member to check in"
             placeholder={
-              allMembers.length === 0 ? 'Loading members…' : 'Search name, ID, or phone…'
+              allMembers.length === 0
+                ? 'Loading members…'
+                : caps.manageMembers
+                  ? 'Search name, ID, or phone…'
+                  : 'Search name or member ID…'
             }
             actionLabel={checkinDate === todayIst ? 'Check in →' : `Mark ${formatIndiaDate(checkinDate)} →`}
             busy={checkinBusy}
+            showFinancials={caps.viewFinancials}
+            showPhone={caps.manageMembers}
             onSelectMember={handleInstantCheckin}
           />
           <div className="form-row">
@@ -637,8 +687,8 @@ export function DashboardView({
                 id="modal-checkin-date"
                 type="date"
                 className="field-input"
-                max={isOwner ? todayIst : todayIst}
-                min={isOwner ? undefined : todayIst}
+                max={todayIst}
+                min={caps.backfillAttendance ? undefined : todayIst}
                 value={checkinDate}
                 onChange={(e) => {
                   setCheckinDate(e.target.value);

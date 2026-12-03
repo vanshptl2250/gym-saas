@@ -1,4 +1,15 @@
-export type UserRole = 'owner' | 'receptionist';
+export type StaffAssignableRole = 'manager' | 'receptionist' | 'trainer';
+export type UserRole = 'owner' | StaffAssignableRole;
+
+export type AppRoute =
+  | 'dashboard'
+  | 'members'
+  | 'member-detail'
+  | 'plans'
+  | 'payments'
+  | 'attendance'
+  | 'reports'
+  | 'settings';
 
 export type DuplicateCheckinRule = 'block_same_day' | 'allow_with_note';
 

@@ -1,12 +1,13 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { AppShell, type AppRoute } from './components/AppShell';
+import { AppShell } from './components/AppShell';
 import { DashboardView } from './components/DashboardView';
 import { LoginView } from './components/LoginView';
 import { ToastRegion, type ToastMessage } from './components/ToastRegion';
+import { canAccessRoute, getRoleCapabilities } from './lib/permissions';
 import { subscribeGymMutation } from './lib/sync';
 import type { WorkspaceSetupPrompt } from './services/gymService';
 import { gymService } from './services/serviceManager';
-import type { Member, MemberSummary, PaymentView, SessionContext } from './types/domain';
+import type { AppRoute, Member, MemberSummary, PaymentView, SessionContext } from './types/domain';
 
 const WorkspaceSetupView = lazy(() =>
   import('./components/WorkspaceSetupView').then((m) => ({ default: m.WorkspaceSetupView })),
@@ -55,13 +56,6 @@ function readQrGymIdFromUrl(): string | null {
   const val = new URL(window.location.href).searchParams.get('checkin');
   return val && val.trim() ? val.trim() : null;
 }
-
-const RECEPTIONIST_ALLOWED_ROUTES = new Set<AppRoute>([
-  'dashboard',
-  'members',
-  'member-detail',
-  'attendance',
-]);
 
 const ROUTE_TITLES: Record<AppRoute, string> = {
   dashboard: 'Dashboard | Gym OS',
@@ -215,10 +209,9 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [sessionKey]);
 
+  const caps = session ? getRoleCapabilities(session.user.role) : null;
   const effectiveRoute: AppRoute =
-    session?.user.role === 'owner' || RECEPTIONIST_ALLOWED_ROUTES.has(route)
-      ? route
-      : 'dashboard';
+    session && canAccessRoute(session.user.role, route) ? route : 'dashboard';
 
   useEffect(() => {
     if (qrGymId) return;
@@ -259,7 +252,7 @@ export function App() {
   function openMemberProfile(memberId: string, knownMember?: MemberSummary) {
     const candidate = knownMember ?? quickMembers.find((m) => m.id === memberId);
     if (
-      session?.user.role === 'owner' &&
+      caps?.managePlans &&
       candidate &&
       (candidate.status === 'inactive' || candidate.validity === 'expired')
     ) {
@@ -288,16 +281,19 @@ export function App() {
   }
 
   function openNewMemberDialog() {
+    if (!caps?.manageMembers) return;
     setEditingMember(null);
     setMemberDialogOpen(true);
   }
 
   function openEditMemberDialog(member: Member) {
+    if (!caps?.manageMembers) return;
     setEditingMember(member);
     setMemberDialogOpen(true);
   }
 
   function openRecordPaymentDialog(memberId?: string) {
+    if (!caps?.recordPayments) return;
     setPaymentMemberId(memberId);
     setPaymentDialogOpen(true);
   }
@@ -393,7 +389,7 @@ export function App() {
         activeRoute={effectiveRoute}
         quickMembers={quickMembers}
         onNavigate={(nextRoute) => {
-          if (session.user.role === 'owner' || RECEPTIONIST_ALLOWED_ROUTES.has(nextRoute)) {
+          if (canAccessRoute(session.user.role, nextRoute)) {
             setRoute(nextRoute);
           } else {
             setRoute('dashboard');
@@ -409,10 +405,12 @@ export function App() {
             quickMembers={quickMembers}
             onOpenMember={openMemberProfile}
             onNewMember={openNewMemberDialog}
-            onRenewMember={(m) => setAssignMember(m)}
+            onRenewMember={(m) => {
+              if (caps?.managePlans) setAssignMember(m);
+            }}
             onRecordPayment={openRecordPaymentDialog}
             onGoToSection={(r) => {
-              if (session.user.role === 'owner' || RECEPTIONIST_ALLOWED_ROUTES.has(r)) {
+              if (canAccessRoute(session.user.role, r)) {
                 setRoute(r);
               }
             }}
@@ -425,6 +423,7 @@ export function App() {
           {effectiveRoute === 'members' ? (
             <MembersView
               refreshKey={refreshKey}
+              userRole={session.user.role}
               onOpenMember={openMemberProfile}
               onNewMember={openNewMemberDialog}
               onNotify={pushToast}
@@ -440,6 +439,7 @@ export function App() {
               onBack={() => setRoute('members')}
               onEditMember={openEditMemberDialog}
               onAssignOrRenew={(m) => {
+                if (!caps?.managePlans) return;
                 setAssignFallbackProfileId(null);
                 setAssignMember(m);
               }}
@@ -450,7 +450,7 @@ export function App() {
             />
           ) : null}
 
-          {effectiveRoute === 'plans' && session.user.role === 'owner' ? (
+          {effectiveRoute === 'plans' && caps?.managePlans ? (
             <PlansView
               refreshKey={refreshKey}
               userRole={session.user.role}
@@ -459,7 +459,7 @@ export function App() {
             />
           ) : null}
 
-          {effectiveRoute === 'payments' && session.user.role === 'owner' ? (
+          {effectiveRoute === 'payments' && caps?.viewFinancials ? (
             <PaymentsView
               refreshKey={refreshKey}
               userRole={session.user.role}
@@ -483,11 +483,11 @@ export function App() {
             />
           ) : null}
 
-          {effectiveRoute === 'reports' && session.user.role === 'owner' ? (
+          {effectiveRoute === 'reports' && caps?.viewReports ? (
             <ReportsView refreshKey={refreshKey} />
           ) : null}
 
-          {effectiveRoute === 'settings' && session.user.role === 'owner' ? (
+          {effectiveRoute === 'settings' && caps?.manageSettings ? (
             <SettingsView
               refreshKey={refreshKey}
               userRole={session.user.role}
@@ -501,7 +501,7 @@ export function App() {
       <ToastRegion toasts={toasts} suppressed={anyModalOpen} onDismiss={dismissToast} />
 
       <Suspense fallback={null}>
-        {memberDialogOpen ? (
+        {memberDialogOpen && caps?.manageMembers ? (
           <MemberFormDialog
             open={memberDialogOpen}
             editingMember={editingMember}
@@ -517,20 +517,24 @@ export function App() {
                 navigateDirectlyToProfile(savedMember.id);
               }
             }}
-            onAssignPlanNow={(savedMember) => {
-              const inactiveSummary: MemberSummary = {
-                ...savedMember,
-                latest_membership: null,
-                validity: 'none',
-                days_remaining: null,
-                payment_status: 'no_plan',
-                outstanding_dues_paise: 0,
-                last_checkin_at: null,
-              };
-              setMemberDialogOpen(false);
-              setAssignMember(inactiveSummary);
-              setAssignFallbackProfileId(savedMember.id);
-            }}
+            onAssignPlanNow={
+              caps.managePlans
+                ? (savedMember) => {
+                    const inactiveSummary: MemberSummary = {
+                      ...savedMember,
+                      latest_membership: null,
+                      validity: 'none',
+                      days_remaining: null,
+                      payment_status: 'no_plan',
+                      outstanding_dues_paise: 0,
+                      last_checkin_at: null,
+                    };
+                    setMemberDialogOpen(false);
+                    setAssignMember(inactiveSummary);
+                    setAssignFallbackProfileId(savedMember.id);
+                  }
+                : undefined
+            }
             onViewProfile={(savedMember) => {
               setMemberDialogOpen(false);
               pushToast(
@@ -542,7 +546,7 @@ export function App() {
           />
         ) : null}
 
-        {assignMember ? (
+        {assignMember && caps?.managePlans ? (
           <AssignMembershipDialog
             open={Boolean(assignMember)}
             member={assignMember}
@@ -577,7 +581,7 @@ export function App() {
           />
         ) : null}
 
-        {paymentDialogOpen ? (
+        {paymentDialogOpen && caps?.recordPayments ? (
           <RecordPaymentDialog
             open={paymentDialogOpen}
             preselectedMemberId={paymentMemberId}
