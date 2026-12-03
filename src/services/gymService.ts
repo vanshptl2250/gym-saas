@@ -159,7 +159,7 @@ export interface GymDataService {
   updateStaffRole?(authUserId: string, role: StaffAssignableRole): Promise<UserProfile>;
   updateStaffProfile?(
     authUserId: string,
-    patch: { full_name: string; role: StaffAssignableRole },
+    patch: { full_name: string; email?: string; role: StaffAssignableRole },
   ): Promise<UserProfile>;
   toggleStaffActive?(authUserId: string, active: boolean): Promise<UserProfile>;
   removeStaffAccount?(authUserId: string): Promise<void>;

@@ -1749,7 +1749,7 @@ export class SupabaseGymService implements GymDataService {
 
   async updateStaffProfile(
     authUserId: string,
-    patch: { full_name: string; role: StaffAssignableRole },
+    patch: { full_name: string; email?: string; role: StaffAssignableRole },
   ): Promise<UserProfile> {
     const { gym, user } = await this.requireContext();
     this.requireCapability(
@@ -1763,30 +1763,85 @@ export class SupabaseGymService implements GymDataService {
     if (cleanName.length < 2) {
       throw new ServiceError('VALIDATION', 'Enter staff full name (at least 2 characters).');
     }
+    const cleanEmail = patch.email !== undefined ? patch.email.trim().toLowerCase() : undefined;
+    if (cleanEmail !== undefined && (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail))) {
+      throw new ServiceError('VALIDATION', 'Enter a valid email address for the staff login.');
+    }
 
+    const existing = this.cachedDataset?.data.staff.find((s) => s.auth_user_id === authUserId);
     const sb = this.client();
-    const { data, error } = await sb
-      .from('user_profiles')
-      .update({ full_name: cleanName, role: patch.role })
-      .eq('auth_user_id', authUserId)
-      .select('*')
-      .single();
 
-    if (error || !data) {
-      if (error?.code === '23514') {
+    const { data: rpcData, error: rpcErr } = await sb.rpc('update_staff_profile', {
+      p_staff_user_id: authUserId,
+      p_full_name: cleanName,
+      p_role: patch.role,
+      p_email: cleanEmail ?? null,
+    });
+
+    let updated: UserProfile | null = (rpcData as UserProfile | null) ?? null;
+
+    if (rpcErr) {
+      if (rpcErr.code === 'PGRST202') {
+        if (cleanEmail !== undefined) {
+          let currentEmail = existing?.email.trim().toLowerCase();
+          if (!currentEmail) {
+            const { data: currentRow } = await sb
+              .from('user_profiles')
+              .select('email')
+              .eq('auth_user_id', authUserId)
+              .maybeSingle();
+            currentEmail =
+              typeof currentRow?.email === 'string'
+                ? currentRow.email.trim().toLowerCase()
+                : undefined;
+          }
+          if (cleanEmail !== currentEmail) {
+            throw new ServiceError(
+              'SCHEMA_MISSING',
+              'Editing staff login email requires running supabase/migrations/010_staff_edit_email.sql in your Supabase SQL Editor.',
+            );
+          }
+        }
+
+        const { data: rowData, error: rowErr } = await sb
+          .from('user_profiles')
+          .update({ full_name: cleanName, role: patch.role })
+          .eq('auth_user_id', authUserId)
+          .select('*')
+          .single();
+
+        if (rowErr || !rowData) {
+          if (rowErr?.code === '23514') {
+            throw new ServiceError(
+              'SCHEMA_MISSING',
+              'Manager & Trainer roles require running supabase/migrations/007_role_based_access.sql in your Supabase SQL Editor.',
+            );
+          }
+          throw mapPgError(rowErr, 'Unable to update staff profile.');
+        }
+        updated = rowData as UserProfile;
+      } else if (rpcErr.message?.toLowerCase().includes('already exists')) {
+        throw new ServiceError('CONFLICT', rpcErr.message);
+      } else if (rpcErr.code === '23514') {
         throw new ServiceError(
           'SCHEMA_MISSING',
           'Manager & Trainer roles require running supabase/migrations/007_role_based_access.sql in your Supabase SQL Editor.',
         );
+      } else {
+        throw mapPgError(rpcErr, 'Unable to update staff profile.');
       }
-      throw mapPgError(error, 'Unable to update staff profile.');
     }
-    const updated = data as UserProfile;
+
+    if (!updated) {
+      throw new ServiceError('NOT_FOUND', 'Staff profile was not found.');
+    }
+
+    const finalUpdated = updated;
     this.commitCacheMutation(gym.id, (prev) => ({
       ...prev,
-      staff: prev.staff.map((s) => (s.auth_user_id === authUserId ? updated : s)),
+      staff: prev.staff.map((s) => (s.auth_user_id === authUserId ? finalUpdated : s)),
     }));
-    return updated;
+    return finalUpdated;
   }
 
   async removeStaffAccount(authUserId: string): Promise<void> {

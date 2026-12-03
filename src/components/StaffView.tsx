@@ -24,6 +24,11 @@ function getInitials(name: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
+function isValidEmail(value: string): boolean {
+  const clean = value.trim();
+  return Boolean(clean && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean));
+}
+
 export function StaffView({
   refreshKey,
   currentUserId,
@@ -55,7 +60,10 @@ export function StaffView({
 
   const [editingStaff, setEditingStaff] = useState<UserProfile | null>(null);
   const [editName, setEditName] = useState('');
+  const [editEmail, setEditEmail] = useState('');
   const [editRole, setEditRole] = useState<StaffAssignableRole>('receptionist');
+  const [editDirty, setEditDirty] = useState<Record<string, boolean>>({});
+  const [editTouched, setEditTouched] = useState<Record<string, boolean>>({});
   const [savingEdit, setSavingEdit] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
 
@@ -67,6 +75,8 @@ export function StaffView({
 
   const createFormId = useId();
   const editFormId = useId();
+  const editNameErrorId = useId();
+  const editEmailErrorId = useId();
   const tableCaptionId = useId();
 
   useEffect(() => {
@@ -133,9 +143,12 @@ export function StaffView({
   function openEditDialog(member: UserProfile) {
     setEditingStaff(member);
     setEditName(member.full_name);
+    setEditEmail(member.email);
     setEditRole(
       member.role === 'manager' || member.role === 'trainer' ? member.role : 'receptionist',
     );
+    setEditDirty({});
+    setEditTouched({});
     setEditError(null);
   }
 
@@ -145,7 +158,7 @@ export function StaffView({
       : null;
   const emailTrimmed = email.trim();
   const emailError =
-    touched.email && (!emailTrimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrimmed))
+    touched.email && !isValidEmail(emailTrimmed)
       ? 'Error: Enter a valid login email address.'
       : null;
   const passwordError =
@@ -155,6 +168,16 @@ export function StaffView({
   const confirmError =
     touched.confirmPassword && confirmPassword !== password
       ? 'Error: Passwords do not match.'
+      : null;
+
+  const editEmailTrimmed = editEmail.trim().toLowerCase();
+  const editNameError =
+    editTouched.fullName && editName.trim().length < 2
+      ? 'Error: Enter staff full name (minimum 2 characters).'
+      : null;
+  const editEmailError =
+    editTouched.email && !isValidEmail(editEmailTrimmed)
+      ? 'Error: Enter a valid login email address in the format name@example.com.'
       : null;
 
   async function handleCreateSubmit(e: FormEvent<HTMLFormElement>) {
@@ -167,7 +190,7 @@ export function StaffView({
       document.getElementById('st-name')?.focus();
       return;
     }
-    if (!emailTrimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrimmed)) {
+    if (!isValidEmail(emailTrimmed)) {
       document.getElementById('st-email')?.focus();
       return;
     }
@@ -215,9 +238,16 @@ export function StaffView({
   async function handleEditSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!editingStaff) return;
+    setEditDirty({ fullName: true, email: true });
+    setEditTouched({ fullName: true, email: true });
     setEditError(null);
+
     if (editName.trim().length < 2) {
-      setEditError('Enter staff full name (minimum 2 characters).');
+      document.getElementById('edit-staff-name')?.focus();
+      return;
+    }
+    if (!isValidEmail(editEmailTrimmed)) {
+      document.getElementById('edit-staff-email')?.focus();
       return;
     }
 
@@ -226,12 +256,16 @@ export function StaffView({
       const updated = gymService.updateStaffProfile
         ? await gymService.updateStaffProfile(editingStaff.auth_user_id, {
             full_name: editName,
+            email: editEmailTrimmed,
             role: editRole,
           })
         : await gymService.updateStaffRole?.(editingStaff.auth_user_id, editRole);
       if (updated) {
         setEditingStaff(null);
-        onNotify('success', `Updated ${updated.full_name} (${getRoleCapabilities(updated.role).label}).`);
+        onNotify(
+          'success',
+          `Updated ${updated.full_name} (${updated.email} · ${getRoleCapabilities(updated.role).label}).`,
+        );
         onDataMutated();
       }
     } catch (err) {
@@ -760,6 +794,7 @@ export function StaffView({
       <ModalDialog
         open={Boolean(editingStaff)}
         title={editingStaff ? `Edit Staff — ${editingStaff.full_name}` : 'Edit Staff'}
+        wide
         onClose={() => {
           if (!savingEdit) setEditingStaff(null);
         }}
@@ -787,43 +822,87 @@ export function StaffView({
             </div>
           ) : null}
 
-          {editingStaff ? (
-            <div className="member-id-pill">
-              <span className="member-id-pill-label">Email</span>
-              <span className="member-id-pill-code">{editingStaff.email}</span>
+          <div className="form-row">
+            <div className="field">
+              <label htmlFor="edit-staff-name" className="field-label">
+                Staff full name <span aria-hidden="true">*</span>
+              </label>
+              <input
+                id="edit-staff-name"
+                name="full_name"
+                type="text"
+                autoComplete="name"
+                className="field-input"
+                required
+                value={editName}
+                onChange={(e) => {
+                  setEditName(e.target.value);
+                  setEditDirty((d) => ({ ...d, fullName: true }));
+                }}
+                onBlur={() => {
+                  if (editDirty.fullName) setEditTouched((t) => ({ ...t, fullName: true }));
+                }}
+                aria-invalid={editNameError ? 'true' : 'false'}
+                aria-describedby={editNameError ? editNameErrorId : undefined}
+              />
+              {editNameError ? (
+                <div id={editNameErrorId} className="field-error">
+                  {editNameError}
+                </div>
+              ) : null}
             </div>
-          ) : null}
 
-          <div className="field">
-            <label htmlFor="edit-staff-name" className="field-label">
-              Staff full name <span aria-hidden="true">*</span>
-            </label>
-            <input
-              id="edit-staff-name"
-              type="text"
-              className="field-input"
-              required
-              value={editName}
-              onChange={(e) => setEditName(e.target.value)}
-            />
+            <div className="field">
+              <label htmlFor="edit-staff-role" className="field-label">
+                Role <span aria-hidden="true">*</span>
+              </label>
+              <select
+                id="edit-staff-role"
+                name="role"
+                className="field-select"
+                value={editRole}
+                onChange={(e) => setEditRole(e.target.value as StaffAssignableRole)}
+              >
+                {ASSIGNABLE_STAFF_ROLES.map((item) => (
+                  <option key={item.role} value={item.role}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           <div className="field">
-            <label htmlFor="edit-staff-role" className="field-label">
-              Role <span aria-hidden="true">*</span>
+            <label htmlFor="edit-staff-email" className="field-label">
+              Login email <span aria-hidden="true">*</span>
             </label>
-            <select
-              id="edit-staff-role"
-              className="field-select"
-              value={editRole}
-              onChange={(e) => setEditRole(e.target.value as StaffAssignableRole)}
-            >
-              {ASSIGNABLE_STAFF_ROLES.map((item) => (
-                <option key={item.role} value={item.role}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
+            <input
+              id="edit-staff-email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              placeholder="desk@yourgym.com"
+              className="field-input"
+              required
+              value={editEmail}
+              onChange={(e) => {
+                setEditEmail(e.target.value);
+                setEditDirty((d) => ({ ...d, email: true }));
+              }}
+              onBlur={() => {
+                if (editDirty.email) setEditTouched((t) => ({ ...t, email: true }));
+              }}
+              aria-invalid={editEmailError ? 'true' : 'false'}
+              aria-describedby={editEmailError ? editEmailErrorId : undefined}
+            />
+            {editEmailError ? (
+              <div id={editEmailErrorId} className="field-error">
+                {editEmailError}
+              </div>
+            ) : null}
           </div>
         </form>
       </ModalDialog>
