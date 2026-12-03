@@ -1765,13 +1765,41 @@ dialog.modal-dialog[open] {
 }
 
 .password-wrap {
+  position: relative;
   display: flex;
-  gap: 0.5rem;
-  align-items: stretch;
+  align-items: center;
 }
 
-.password-wrap .field-input {
-  flex: 1;
+.password-input {
+  inline-size: 100%;
+  padding-inline-end: 2.85rem;
+}
+
+.password-input::-ms-reveal,
+.password-input::-ms-clear {
+  display: none;
+}
+
+.password-toggle-btn {
+  position: absolute;
+  inset-inline-end: 0.35rem;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  inline-size: 36px;
+  block-size: 36px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: color 120ms ease, background-color 120ms ease;
+}
+
+.password-toggle-btn:hover {
+  color: var(--text-primary);
+  background: var(--bg-subtle);
 }
 
 /* Progress Ratio Bar (Reports) */

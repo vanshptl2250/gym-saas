@@ -3,6 +3,7 @@ import type { SchemaHealth, WorkspaceSetupPrompt } from '../services/gymService'
 import { gymService, ServiceError } from '../services/serviceManager';
 import type { SessionContext } from '../types/domain';
 import { IconCheck, IconDumbbell, IconShield } from './Icons';
+import { PasswordInput } from './PasswordInput';
 import { ThemeToggle } from './ThemeToggle';
 
 interface LoginViewProps {
@@ -16,11 +17,12 @@ export function LoginView({ onSignedIn, onNeedsWorkspaceSetup }: LoginViewProps)
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [touched, setTouched] = useState<{
     fullName?: boolean;
     email?: boolean;
     password?: boolean;
+    confirmPassword?: boolean;
   }>({});
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -32,6 +34,8 @@ export function LoginView({ onSignedIn, onNeedsWorkspaceSetup }: LoginViewProps)
   const emailErrorId = useId();
   const passwordErrorId = useId();
   const passwordHintId = useId();
+  const confirmPasswordErrorId = useId();
+  const confirmPasswordHintId = useId();
 
   async function checkSchema() {
     setCheckingSchema(true);
@@ -53,10 +57,19 @@ export function LoginView({ onSignedIn, onNeedsWorkspaceSetup }: LoginViewProps)
     Boolean(touched.email) && (!emailTrimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrimmed));
   const minPasswordLen = authTab === 'signup' ? 6 : 4;
   const passwordInvalid = Boolean(touched.password) && password.trim().length < minPasswordLen;
+  const confirmPasswordInvalid =
+    authTab === 'signup' &&
+    Boolean(touched.confirmPassword) &&
+    (!confirmPassword || confirmPassword !== password);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setTouched({ fullName: authTab === 'signup', email: true, password: true });
+    setTouched({
+      fullName: authTab === 'signup',
+      email: true,
+      password: true,
+      confirmPassword: authTab === 'signup',
+    });
     setErrorMessage(null);
     setInfoMessage(null);
 
@@ -70,6 +83,10 @@ export function LoginView({ onSignedIn, onNeedsWorkspaceSetup }: LoginViewProps)
     }
     if (password.trim().length < minPasswordLen) {
       document.getElementById('login-password')?.focus();
+      return;
+    }
+    if (authTab === 'signup' && (!confirmPassword || confirmPassword !== password)) {
+      document.getElementById('login-confirm-password')?.focus();
       return;
     }
 
@@ -239,6 +256,8 @@ export function LoginView({ onSignedIn, onNeedsWorkspaceSetup }: LoginViewProps)
                 aria-selected={authTab === 'signin'}
                 onClick={() => {
                   setAuthTab('signin');
+                  setConfirmPassword('');
+                  setTouched({});
                   setErrorMessage(null);
                 }}
               >
@@ -251,6 +270,8 @@ export function LoginView({ onSignedIn, onNeedsWorkspaceSetup }: LoginViewProps)
                 aria-selected={authTab === 'signup'}
                 onClick={() => {
                   setAuthTab('signup');
+                  setConfirmPassword('');
+                  setTouched({});
                   setErrorMessage(null);
                 }}
               >
@@ -330,40 +351,62 @@ export function LoginView({ onSignedIn, onNeedsWorkspaceSetup }: LoginViewProps)
                 <span id={passwordHintId} className="field-hint">
                   {authTab === 'signup' ? 'Minimum 6 characters.' : 'Enter your account password.'}
                 </span>
-                <div className="password-wrap">
-                  <input
-                    id="login-password"
-                    name="password"
-                    type={showPassword ? 'text' : 'password'}
-                    className="field-input"
-                    autoComplete={authTab === 'signup' ? 'new-password' : 'current-password'}
-                    enterKeyHint="done"
-                    required
-                    minLength={minPasswordLen}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    onBlur={() => setTouched((t) => ({ ...t, password: true }))}
-                    aria-invalid={passwordInvalid ? 'true' : 'false'}
-                    aria-describedby={
-                      passwordInvalid ? `${passwordHintId} ${passwordErrorId}` : passwordHintId
-                    }
-                  />
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    aria-pressed={showPassword}
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    onClick={() => setShowPassword((prev) => !prev)}
-                  >
-                    {showPassword ? 'Hide' : 'Show'}
-                  </button>
-                </div>
+                <PasswordInput
+                  id="login-password"
+                  name="password"
+                  autoComplete={authTab === 'signup' ? 'new-password' : 'current-password'}
+                  enterKeyHint={authTab === 'signup' ? 'next' : 'done'}
+                  required
+                  minLength={minPasswordLen}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  onBlur={() => setTouched((t) => ({ ...t, password: true }))}
+                  aria-invalid={passwordInvalid ? 'true' : 'false'}
+                  aria-describedby={
+                    passwordInvalid ? `${passwordHintId} ${passwordErrorId}` : passwordHintId
+                  }
+                />
                 {passwordInvalid ? (
                   <div id={passwordErrorId} className="field-error">
                     Error: Password must be at least {minPasswordLen} characters.
                   </div>
                 ) : null}
               </div>
+
+              {authTab === 'signup' ? (
+                <div className="field">
+                  <label htmlFor="login-confirm-password" className="field-label">
+                    Confirm password <span aria-hidden="true">*</span>
+                  </label>
+                  <span id={confirmPasswordHintId} className="field-hint">
+                    Re-enter your password.
+                  </span>
+                  <PasswordInput
+                    id="login-confirm-password"
+                    name="confirm_password"
+                    autoComplete="new-password"
+                    enterKeyHint="done"
+                    required
+                    minLength={minPasswordLen}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    onBlur={() => setTouched((t) => ({ ...t, confirmPassword: true }))}
+                    aria-invalid={confirmPasswordInvalid ? 'true' : 'false'}
+                    aria-describedby={
+                      confirmPasswordInvalid
+                        ? `${confirmPasswordHintId} ${confirmPasswordErrorId}`
+                        : confirmPasswordHintId
+                    }
+                  />
+                  {confirmPasswordInvalid ? (
+                    <div id={confirmPasswordErrorId} className="field-error">
+                      {confirmPassword
+                        ? 'Error: Passwords do not match. Re-enter the same password.'
+                        : 'Error: Confirm your password.'}
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
 
               <button
                 type="submit"

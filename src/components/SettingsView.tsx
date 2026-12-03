@@ -11,6 +11,7 @@ import {
 } from '../lib/phone';
 import { gymService, ServiceError } from '../services/serviceManager';
 import type { GymTenant, StaffAssignableRole, UserProfile, UserRole } from '../types/domain';
+import { PasswordInput } from './PasswordInput';
 import { PhoneNumberField } from './PhoneNumberField';
 
 interface SettingsViewProps {
@@ -429,10 +430,9 @@ export function SettingsView({
                   <span id="rec-pass-hint" className="field-hint">
                     Minimum 6 characters
                   </span>
-                  <input
+                  <PasswordInput
                     id="rec-pass"
-                    type="password"
-                    className="field-input"
+                    autoComplete="new-password"
                     minLength={6}
                     aria-describedby="rec-pass-hint"
                     required
