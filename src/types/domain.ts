@@ -9,6 +9,7 @@ export type AppRoute =
   | 'payments'
   | 'attendance'
   | 'reports'
+  | 'staff'
   | 'settings';
 
 export type DuplicateCheckinRule = 'block_same_day' | 'allow_with_note';

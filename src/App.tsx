@@ -30,6 +30,9 @@ const AttendanceView = lazy(() =>
 const ReportsView = lazy(() =>
   import('./components/ReportsView').then((m) => ({ default: m.ReportsView })),
 );
+const StaffView = lazy(() =>
+  import('./components/StaffView').then((m) => ({ default: m.StaffView })),
+);
 const SettingsView = lazy(() =>
   import('./components/SettingsView').then((m) => ({ default: m.SettingsView })),
 );
@@ -65,7 +68,8 @@ const ROUTE_TITLES: Record<AppRoute, string> = {
   payments: 'Payments & Receipts | Gym OS',
   attendance: 'Attendance | Gym OS',
   reports: 'Reports | Gym OS',
-  settings: 'Settings & Staff | Gym OS',
+  staff: 'Staff Management | Gym OS',
+  settings: 'Gym Settings | Gym OS',
 };
 
 export function App() {
@@ -195,6 +199,7 @@ export function App() {
       void import('./components/PlansView');
       void import('./components/MemberDetailView');
       void import('./components/ReportsView');
+      void import('./components/StaffView');
       void import('./components/SettingsView');
       void import('./components/MemberFormDialog');
       void import('./components/AssignPlanDialog');
@@ -477,10 +482,21 @@ export function App() {
             <ReportsView refreshKey={refreshKey} />
           ) : null}
 
+          {effectiveRoute === 'staff' && caps?.manageStaff ? (
+            <StaffView
+              refreshKey={refreshKey}
+              currentUserId={session.user.auth_user_id}
+              userRole={session.user.role}
+              onNotify={pushToast}
+              onDataMutated={bumpRefresh}
+            />
+          ) : null}
+
           {effectiveRoute === 'settings' && caps?.manageSettings ? (
             <SettingsView
               refreshKey={refreshKey}
               userRole={session.user.role}
+              onOpenStaffManagement={caps.manageStaff ? () => setRoute('staff') : undefined}
               onNotify={pushToast}
               onDataMutated={bumpRefresh}
             />

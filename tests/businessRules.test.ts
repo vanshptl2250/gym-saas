@@ -225,6 +225,7 @@ test('role-based capabilities restrict routes, financials, and actions per staff
   assert.equal(owner.managePlans, true);
   assert.equal(owner.assignPlans, true);
   assert.equal(owner.backfillAttendance, true);
+  assert.equal(canAccessRoute('owner', 'staff'), true);
   assert.equal(canAccessRoute('owner', 'settings'), true);
   assert.equal(canAccessRoute('owner', 'payments'), true);
 
@@ -238,6 +239,7 @@ test('role-based capabilities restrict routes, financials, and actions per staff
   assert.equal(manager.reversePayments, false);
   assert.equal(manager.backfillAttendance, false);
   assert.equal(canAccessRoute('manager', 'payments'), true);
+  assert.equal(canAccessRoute('manager', 'staff'), false);
   assert.equal(canAccessRoute('manager', 'settings'), false);
 
   const receptionist = getRoleCapabilities('receptionist');
@@ -256,6 +258,7 @@ test('role-based capabilities restrict routes, financials, and actions per staff
   assert.equal(canAccessRoute('receptionist', 'payments'), false);
   assert.equal(canAccessRoute('receptionist', 'plans'), false);
   assert.equal(canAccessRoute('receptionist', 'reports'), false);
+  assert.equal(canAccessRoute('receptionist', 'staff'), false);
   assert.equal(canAccessRoute('receptionist', 'settings'), false);
 
   const trainer = getRoleCapabilities('trainer');
@@ -267,6 +270,7 @@ test('role-based capabilities restrict routes, financials, and actions per staff
   assert.equal(trainer.viewQrPoster, false);
   assert.equal(canAccessRoute('trainer', 'attendance'), true);
   assert.equal(canAccessRoute('trainer', 'plans'), false);
+  assert.equal(canAccessRoute('trainer', 'staff'), false);
   assert.equal(canAccessRoute('trainer', 'settings'), false);
 });
 

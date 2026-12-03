@@ -4,10 +4,7 @@ import {
   formatGymLocation,
   parseGymLocation,
 } from '../lib/locations';
-import {
-  ASSIGNABLE_STAFF_ROLES,
-  getRoleCapabilities,
-} from '../lib/permissions';
+import { getRoleCapabilities } from '../lib/permissions';
 import {
   DEFAULT_COUNTRY_CODE,
   formatPhoneDisplay,
@@ -15,14 +12,15 @@ import {
   sanitizeCountryCode,
 } from '../lib/phone';
 import { gymService, ServiceError } from '../services/serviceManager';
-import type { GymTenant, StaffAssignableRole, UserProfile, UserRole } from '../types/domain';
+import type { GymTenant, UserProfile, UserRole } from '../types/domain';
+import { IconShield } from './Icons';
 import { LocationFields } from './LocationFields';
-import { PasswordInput } from './PasswordInput';
 import { PhoneNumberField } from './PhoneNumberField';
 
 interface SettingsViewProps {
   refreshKey: number;
   userRole: UserRole;
+  onOpenStaffManagement?: () => void;
   onNotify: (tone: 'success' | 'error' | 'info', text: string) => void;
   onDataMutated: () => void;
 }
@@ -30,6 +28,7 @@ interface SettingsViewProps {
 export function SettingsView({
   refreshKey,
   userRole,
+  onOpenStaffManagement,
   onNotify,
   onDataMutated,
 }: SettingsViewProps) {
@@ -44,20 +43,6 @@ export function SettingsView({
   const [countryCode, setCountryCode] = useState(DEFAULT_COUNTRY_CODE);
   const [phone, setPhone] = useState('');
   const [phoneTouched, setPhoneTouched] = useState(false);
-
-  const [recName, setRecName] = useState('');
-  const [recEmail, setRecEmail] = useState('');
-  const [recPassword, setRecPassword] = useState('');
-  const [staffRole, setStaffRole] = useState<StaffAssignableRole>('receptionist');
-  const [creatingRec, setCreatingRec] = useState(false);
-  const [recError, setRecError] = useState<string | null>(null);
-  const [createdCredentials, setCreatedCredentials] = useState<{
-    email: string;
-    name: string;
-    roleLabel: string;
-  } | null>(null);
-  const [togglingStaffId, setTogglingStaffId] = useState<string | null>(null);
-  const [updatingRoleId, setUpdatingRoleId] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -91,8 +76,6 @@ export function SettingsView({
   }, [refreshKey]);
 
   const isOwner = userRole === 'owner';
-  const selectedRoleInfo =
-    ASSIGNABLE_STAFF_ROLES.find((item) => item.role === staffRole) ?? ASSIGNABLE_STAFF_ROLES[0];
   const phoneCheck = normalizePhoneInput(phone, countryCode);
   const phoneError = phoneTouched && !phoneCheck.ok ? `Error: ${phoneCheck.error}` : null;
 
@@ -122,93 +105,6 @@ export function SettingsView({
     }
   }
 
-  async function handleCreateStaff(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setRecError(null);
-    setCreatedCredentials(null);
-
-    if (recName.trim().length < 2) {
-      setRecError('Enter staff full name (at least 2 characters).');
-      return;
-    }
-    if (!recEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recEmail.trim())) {
-      setRecError('Enter a valid email address for the staff login.');
-      return;
-    }
-    if (recPassword.trim().length < 6) {
-      setRecError('Password must be at least 6 characters.');
-      return;
-    }
-
-    setCreatingRec(true);
-    try {
-      const profile = gymService.createStaffAccount
-        ? await gymService.createStaffAccount({
-            full_name: recName,
-            email: recEmail,
-            password: recPassword,
-            role: staffRole,
-          })
-        : await gymService.createReceptionistAccount?.({
-            full_name: recName,
-            email: recEmail,
-            password: recPassword,
-          });
-      if (profile) {
-        const roleLabel = getRoleCapabilities(profile.role).label;
-        setCreatedCredentials({ email: profile.email, name: profile.full_name, roleLabel });
-        setRecName('');
-        setRecEmail('');
-        setRecPassword('');
-        onNotify('success', `${roleLabel} login created for ${profile.email}.`);
-        onDataMutated();
-      }
-    } catch (err) {
-      setRecError(
-        err instanceof ServiceError ? err.message : 'Unable to create staff account.',
-      );
-    } finally {
-      setCreatingRec(false);
-    }
-  }
-
-  async function handleRoleChange(member: UserProfile, nextRole: StaffAssignableRole) {
-    if (nextRole === member.role) return;
-    setUpdatingRoleId(member.auth_user_id);
-    try {
-      const updated = await gymService.updateStaffRole?.(member.auth_user_id, nextRole);
-      if (updated) {
-        onNotify(
-          'success',
-          `${updated.full_name} is now ${getRoleCapabilities(updated.role).label}.`,
-        );
-        onDataMutated();
-      }
-    } catch (err) {
-      onNotify('error', err instanceof ServiceError ? err.message : 'Could not update staff role.');
-    } finally {
-      setUpdatingRoleId(null);
-    }
-  }
-
-  async function handleToggleStaff(member: UserProfile) {
-    setTogglingStaffId(member.auth_user_id);
-    try {
-      const updated = await gymService.toggleStaffActive?.(member.auth_user_id, !member.active);
-      if (updated) {
-        onNotify(
-          'info',
-          `${updated.full_name} is now ${updated.active ? 'Active' : 'Disabled'}.`,
-        );
-        onDataMutated();
-      }
-    } catch (err) {
-      onNotify('error', err instanceof ServiceError ? err.message : 'Could not update staff access.');
-    } finally {
-      setTogglingStaffId(null);
-    }
-  }
-
   if (loading) {
     return (
       <div className="loading-state" role="status">
@@ -217,14 +113,15 @@ export function SettingsView({
     );
   }
 
+  const activeStaffCount = staff.filter((s) => s.active).length;
+
   return (
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Settings &amp; Staff Roles</h1>
+          <h1 className="page-title">Gym Settings</h1>
           <p className="page-subtitle">
-            Manage gym profile details and assign role-based logins for Reception, Trainers, and
-            Managers.
+            Manage your gym branch profile, receipt contact information, and workspace configuration.
           </p>
         </div>
       </div>
@@ -324,213 +221,61 @@ export function SettingsView({
           </div>
         </section>
 
-        <section className="card" aria-labelledby="staff-roster-h">
-          <h2 id="staff-roster-h" className="card-title" style={{ marginBlockEnd: '0.35rem' }}>
-            Staff Roles &amp; Logins
-          </h2>
-          <p style={{ margin: '0 0 0.875rem', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-            Assign each staff member only the screens and actions their role requires.
+        <section className="card" aria-labelledby="staff-shortcut-h">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', marginBlockEnd: '0.6rem', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <span style={{ color: 'var(--accent)' }} aria-hidden="true">
+                <IconShield />
+              </span>
+              <h2 id="staff-shortcut-h" className="card-title">
+                Staff Management
+              </h2>
+            </div>
+            <span className="badge badge-success">
+              {activeStaffCount} active login{activeStaffCount === 1 ? '' : 's'}
+            </span>
+          </div>
+          <p style={{ margin: '0 0 1rem', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
+            Create staff logins with permanent passwords, edit names or roles, send password resets,
+            disable access, or remove team members in the dedicated Staff workspace.
           </p>
 
-          {isOwner ? (
-            <form
-              className="form-stack"
-              style={{
-                padding: '0.9rem',
-                borderRadius: 'var(--radius-sm)',
-                background: 'var(--bg-subtle)',
-                border: '1px solid var(--border-subtle)',
-                marginBlockEnd: '1rem',
-              }}
-              onSubmit={handleCreateStaff}
-              noValidate
-            >
-              <strong style={{ fontSize: '0.9rem' }}>Create Staff Login</strong>
-
-              {recError ? (
-                <div className="alert alert-error" role="alert">
-                  <span>{recError}</span>
-                </div>
-              ) : null}
-
-              {createdCredentials ? (
-                <div className="alert alert-success" role="status">
-                  <span>
-                    {createdCredentials.roleLabel} account ready for{' '}
-                    <strong>{createdCredentials.name}</strong> (
-                    <span className="mono">{createdCredentials.email}</span>). Share their email and
-                    password to sign in at the Login screen.
-                  </span>
-                </div>
-              ) : null}
-
-              <div className="form-row">
-                <div className="field">
-                  <label htmlFor="rec-name" className="field-label">
-                    Staff full name <span aria-hidden="true">*</span>
-                  </label>
-                  <input
-                    id="rec-name"
-                    type="text"
-                    className="field-input"
-                    placeholder="e.g. Priya Desk"
-                    required
-                    value={recName}
-                    onChange={(e) => setRecName(e.target.value)}
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="rec-role" className="field-label">
-                    Role <span aria-hidden="true">*</span>
-                  </label>
-                  <select
-                    id="rec-role"
-                    className="field-select"
-                    value={staffRole}
-                    onChange={(e) => setStaffRole(e.target.value as StaffAssignableRole)}
-                  >
-                    {ASSIGNABLE_STAFF_ROLES.map((item) => (
-                      <option key={item.role} value={item.role}>
-                        {item.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
+          <div className="form-stack" style={{ gap: '0.5rem', marginBlockEnd: '1rem' }}>
+            {staff.slice(0, 5).map((member) => (
               <div
+                key={member.auth_user_id}
                 style={{
-                  fontSize: '0.8rem',
-                  color: 'var(--text-secondary)',
-                  padding: '0.55rem 0.7rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '0.75rem',
+                  padding: '0.55rem 0.75rem',
                   borderRadius: 'var(--radius-sm)',
-                  background: 'var(--bg-surface)',
                   border: '1px solid var(--border-subtle)',
+                  background: 'var(--bg-subtle)',
                 }}
               >
-                <strong>{selectedRoleInfo.label} access:</strong> {selectedRoleInfo.summary}
-              </div>
-
-              <div className="form-row">
-                <div className="field">
-                  <label htmlFor="rec-email" className="field-label">
-                    Login email <span aria-hidden="true">*</span>
-                  </label>
-                  <input
-                    id="rec-email"
-                    type="email"
-                    className="field-input"
-                    placeholder="desk@yourgym.com"
-                    spellCheck={false}
-                    required
-                    value={recEmail}
-                    onChange={(e) => setRecEmail(e.target.value)}
-                  />
+                <div style={{ minInlineSize: 0 }}>
+                  <div style={{ fontWeight: 600, fontSize: '0.88rem' }}>{member.full_name}</div>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                    {member.email}
+                  </div>
                 </div>
-
-                <div className="field">
-                  <label htmlFor="rec-pass" className="field-label">
-                    Temporary password <span aria-hidden="true">*</span>
-                  </label>
-                  <span id="rec-pass-hint" className="field-hint">
-                    Minimum 6 characters
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0 }}>
+                  <span className="badge badge-info">{getRoleCapabilities(member.role).shortLabel}</span>
+                  <span className={`badge ${member.active ? 'badge-success' : 'badge-neutral'}`}>
+                    {member.active ? 'Active' : 'Disabled'}
                   </span>
-                  <PasswordInput
-                    id="rec-pass"
-                    autoComplete="new-password"
-                    minLength={6}
-                    aria-describedby="rec-pass-hint"
-                    required
-                    value={recPassword}
-                    onChange={(e) => setRecPassword(e.target.value)}
-                  />
                 </div>
               </div>
-
-              <div>
-                <button type="submit" className="btn btn-primary btn-sm" disabled={creatingRec}>
-                  {creatingRec ? 'Creating login…' : `Create ${selectedRoleInfo.label} Login`}
-                </button>
-              </div>
-            </form>
-          ) : null}
-
-          <div className="table-wrapper" tabIndex={0} role="region" aria-labelledby="staff-roster-h">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th scope="col">Name</th>
-                  <th scope="col">Email</th>
-                  <th scope="col">Role</th>
-                  <th scope="col">Status</th>
-                  {isOwner ? (
-                    <th scope="col" className="num-col">
-                      Access
-                    </th>
-                  ) : null}
-                </tr>
-              </thead>
-              <tbody>
-                {staff.map((s) => (
-                  <tr key={s.auth_user_id}>
-                    <th scope="row">{s.full_name}</th>
-                    <td data-label="Email" style={{ overflowWrap: 'anywhere' }}>
-                      {s.email}
-                    </td>
-                    <td data-label="Role">
-                      {isOwner && s.role !== 'owner' ? (
-                        <select
-                          aria-label={`Role for ${s.full_name}`}
-                          className="compact-select"
-                          disabled={updatingRoleId === s.auth_user_id}
-                          value={s.role}
-                          onChange={(e) =>
-                            handleRoleChange(s, e.target.value as StaffAssignableRole)
-                          }
-                        >
-                          {ASSIGNABLE_STAFF_ROLES.map((item) => (
-                            <option key={item.role} value={item.role}>
-                              {item.label}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <span className="badge badge-info">
-                          {getRoleCapabilities(s.role).label}
-                        </span>
-                      )}
-                    </td>
-                    <td data-label="Status">
-                      <span className={`badge ${s.active ? 'badge-success' : 'badge-neutral'}`}>
-                        <span className="badge-dot" aria-hidden="true" />
-                        {s.active ? 'Active' : 'Disabled'}
-                      </span>
-                    </td>
-                    {isOwner ? (
-                      <td data-label="Access" className="num-col">
-                        {s.role === 'owner' ? (
-                          <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Admin</span>
-                        ) : (
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            disabled={togglingStaffId === s.auth_user_id}
-                            onClick={() => handleToggleStaff(s)}
-                          >
-                            {togglingStaffId === s.auth_user_id
-                              ? 'Updating…'
-                              : s.active
-                                ? 'Disable'
-                                : 'Enable'}
-                          </button>
-                        )}
-                      </td>
-                    ) : null}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            ))}
           </div>
+
+          {onOpenStaffManagement ? (
+            <button type="button" className="btn btn-primary" onClick={onOpenStaffManagement}>
+              Open Staff Management →
+            </button>
+          ) : null}
         </section>
       </div>
     </div>

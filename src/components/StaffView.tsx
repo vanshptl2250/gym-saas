@@ -1,0 +1,872 @@
+import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
+import {
+  ASSIGNABLE_STAFF_ROLES,
+  getRoleCapabilities,
+} from '../lib/permissions';
+import { gymService, ServiceError } from '../services/serviceManager';
+import type { StaffAssignableRole, UserProfile, UserRole } from '../types/domain';
+import { IconCheck, IconPlus, IconSearch, IconShield } from './Icons';
+import { ModalDialog } from './ModalDialog';
+import { PasswordInput } from './PasswordInput';
+
+interface StaffViewProps {
+  refreshKey: number;
+  currentUserId: string;
+  userRole: UserRole;
+  onNotify: (tone: 'success' | 'error' | 'info', text: string) => void;
+  onDataMutated: () => void;
+}
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'S';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+export function StaffView({
+  refreshKey,
+  currentUserId,
+  userRole,
+  onNotify,
+  onDataMutated,
+}: StaffViewProps) {
+  const caps = getRoleCapabilities(userRole);
+  const canManageStaff = caps.manageStaff;
+
+  const [staff, setStaff] = useState<UserProfile[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'disabled'>('all');
+  const [roleFilter, setRoleFilter] = useState<'all' | UserRole>('all');
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [fullName, setFullName] = useState('');
+  const [role, setRole] = useState<StaffAssignableRole>('receptionist');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [dirty, setDirty] = useState<Record<string, boolean>>({});
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+
+  const [editingStaff, setEditingStaff] = useState<UserProfile | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editRole, setEditRole] = useState<StaffAssignableRole>('receptionist');
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+
+  const [confirmRemove, setConfirmRemove] = useState<UserProfile | null>(null);
+  const [removing, setRemoving] = useState(false);
+
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [resettingId, setResettingId] = useState<string | null>(null);
+
+  const createFormId = useId();
+  const editFormId = useId();
+  const tableCaptionId = useId();
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading((prev) => prev && staff.length === 0);
+    setError(null);
+    gymService
+      .getGymSettings()
+      .then((res) => {
+        if (!cancelled) setStaff(res.staff);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(err instanceof ServiceError ? err.message : 'Unable to load staff list.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshKey]);
+
+  const counts = useMemo(() => {
+    let active = 0;
+    let disabled = 0;
+    let receptionOrTrainer = 0;
+    for (const s of staff) {
+      if (s.active) active += 1;
+      else disabled += 1;
+      if (s.role === 'receptionist' || s.role === 'trainer') receptionOrTrainer += 1;
+    }
+    return { total: staff.length, active, disabled, receptionOrTrainer };
+  }, [staff]);
+
+  const filteredStaff = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return staff.filter((s) => {
+      if (statusFilter === 'active' && !s.active) return false;
+      if (statusFilter === 'disabled' && s.active) return false;
+      if (roleFilter !== 'all' && s.role !== roleFilter) return false;
+      if (query) {
+        const roleLabel = getRoleCapabilities(s.role).label.toLowerCase();
+        const hay = `${s.full_name} ${s.email} ${roleLabel}`.toLowerCase();
+        if (!hay.includes(query)) return false;
+      }
+      return true;
+    });
+  }, [staff, search, statusFilter, roleFilter]);
+
+  function openCreateDialog() {
+    setFullName('');
+    setRole('receptionist');
+    setEmail('');
+    setPassword('');
+    setConfirmPassword('');
+    setDirty({});
+    setTouched({});
+    setCreateError(null);
+    setCreateOpen(true);
+  }
+
+  function openEditDialog(member: UserProfile) {
+    setEditingStaff(member);
+    setEditName(member.full_name);
+    setEditRole(
+      member.role === 'manager' || member.role === 'trainer' ? member.role : 'receptionist',
+    );
+    setEditError(null);
+  }
+
+  const nameError =
+    touched.fullName && fullName.trim().length < 2
+      ? 'Error: Enter staff full name (minimum 2 characters).'
+      : null;
+  const emailTrimmed = email.trim();
+  const emailError =
+    touched.email && (!emailTrimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrimmed))
+      ? 'Error: Enter a valid login email address.'
+      : null;
+  const passwordError =
+    touched.password && password.length < 6
+      ? 'Error: Password must be at least 6 characters.'
+      : null;
+  const confirmError =
+    touched.confirmPassword && confirmPassword !== password
+      ? 'Error: Passwords do not match.'
+      : null;
+
+  async function handleCreateSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setDirty({ fullName: true, email: true, password: true, confirmPassword: true });
+    setTouched({ fullName: true, email: true, password: true, confirmPassword: true });
+    setCreateError(null);
+
+    if (fullName.trim().length < 2) {
+      document.getElementById('st-name')?.focus();
+      return;
+    }
+    if (!emailTrimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrimmed)) {
+      document.getElementById('st-email')?.focus();
+      return;
+    }
+    if (password.length < 6) {
+      document.getElementById('st-pass')?.focus();
+      return;
+    }
+    if (confirmPassword !== password) {
+      document.getElementById('st-confirm-pass')?.focus();
+      return;
+    }
+
+    setCreating(true);
+    try {
+      const created = gymService.createStaffAccount
+        ? await gymService.createStaffAccount({
+            full_name: fullName,
+            email: emailTrimmed,
+            password,
+            role,
+          })
+        : await gymService.createReceptionistAccount?.({
+            full_name: fullName,
+            email: emailTrimmed,
+            password,
+          });
+      if (created) {
+        const roleLabel = getRoleCapabilities(created.role).label;
+        setCreateOpen(false);
+        onNotify(
+          'success',
+          `${roleLabel} account created for ${created.full_name} (${created.email}).`,
+        );
+        onDataMutated();
+      }
+    } catch (err) {
+      setCreateError(
+        err instanceof ServiceError ? err.message : 'Unable to create staff account.',
+      );
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  async function handleEditSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!editingStaff) return;
+    setEditError(null);
+    if (editName.trim().length < 2) {
+      setEditError('Enter staff full name (minimum 2 characters).');
+      return;
+    }
+
+    setSavingEdit(true);
+    try {
+      const updated = gymService.updateStaffProfile
+        ? await gymService.updateStaffProfile(editingStaff.auth_user_id, {
+            full_name: editName,
+            role: editRole,
+          })
+        : await gymService.updateStaffRole?.(editingStaff.auth_user_id, editRole);
+      if (updated) {
+        setEditingStaff(null);
+        onNotify('success', `Updated ${updated.full_name} (${getRoleCapabilities(updated.role).label}).`);
+        onDataMutated();
+      }
+    } catch (err) {
+      setEditError(err instanceof ServiceError ? err.message : 'Could not update staff member.');
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
+  async function handleInlineRoleChange(member: UserProfile, nextRole: StaffAssignableRole) {
+    if (nextRole === member.role) return;
+    setBusyId(member.auth_user_id);
+    try {
+      const updated = await gymService.updateStaffRole?.(member.auth_user_id, nextRole);
+      if (updated) {
+        onNotify(
+          'success',
+          `${updated.full_name} role changed to ${getRoleCapabilities(updated.role).label}.`,
+        );
+        onDataMutated();
+      }
+    } catch (err) {
+      onNotify('error', err instanceof ServiceError ? err.message : 'Could not update staff role.');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleToggleActive(member: UserProfile) {
+    setBusyId(member.auth_user_id);
+    try {
+      const updated = await gymService.toggleStaffActive?.(member.auth_user_id, !member.active);
+      if (updated) {
+        onNotify(
+          'info',
+          `${updated.full_name} access is now ${updated.active ? 'Active' : 'Disabled'}.`,
+        );
+        onDataMutated();
+      }
+    } catch (err) {
+      onNotify('error', err instanceof ServiceError ? err.message : 'Could not update staff status.');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleSendPasswordReset(member: UserProfile) {
+    setResettingId(member.auth_user_id);
+    try {
+      await gymService.sendStaffPasswordReset?.(member.email);
+      onNotify('success', `Password reset email sent to ${member.email}.`);
+    } catch (err) {
+      onNotify(
+        'error',
+        err instanceof ServiceError ? err.message : 'Could not send password reset email.',
+      );
+    } finally {
+      setResettingId(null);
+    }
+  }
+
+  async function handleRemoveConfirm() {
+    if (!confirmRemove) return;
+    setRemoving(true);
+    try {
+      await gymService.removeStaffAccount?.(confirmRemove.auth_user_id);
+      const removedName = confirmRemove.full_name;
+      setConfirmRemove(null);
+      onNotify('info', `Removed ${removedName} from your gym team.`);
+      onDataMutated();
+    } catch (err) {
+      onNotify(
+        'error',
+        err instanceof ServiceError ? err.message : 'Unable to remove staff account.',
+      );
+    } finally {
+      setRemoving(false);
+    }
+  }
+
+  if (!canManageStaff) {
+    return (
+      <div className="alert alert-error" role="alert">
+        <span>Only the Gym Owner / Admin can manage staff accounts and permissions.</span>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Staff Management</h1>
+          <p className="page-subtitle">
+            Create permanent staff logins, change roles, reset passwords, and enable or revoke desk
+            access.
+          </p>
+        </div>
+        <div className="header-actions">
+          <button type="button" className="btn btn-primary" onClick={openCreateDialog}>
+            <IconPlus />
+            <span>Add Staff</span>
+          </button>
+        </div>
+      </div>
+
+      <div className="kpi-grid-4" style={{ marginBlockEnd: '1rem' }}>
+        <div className="kpi-card kpi-card-accent">
+          <span className="kpi-label">Total Staff</span>
+          <span className="kpi-value tabular-nums">{counts.total}</span>
+          <span className="kpi-meta">Gym team accounts</span>
+        </div>
+        <div className="kpi-card">
+          <span className="kpi-label">Active Logins</span>
+          <span className="kpi-value tabular-nums" style={{ color: 'var(--success)' }}>
+            {counts.active}
+          </span>
+          <span className="kpi-meta">Can sign in now</span>
+        </div>
+        <div className="kpi-card">
+          <span className="kpi-label">Disabled</span>
+          <span className="kpi-value tabular-nums">{counts.disabled}</span>
+          <span className="kpi-meta">Access paused</span>
+        </div>
+        <div className="kpi-card">
+          <span className="kpi-label">Desk &amp; Floor</span>
+          <span className="kpi-value tabular-nums">{counts.receptionOrTrainer}</span>
+          <span className="kpi-meta">Reception &amp; trainers</span>
+        </div>
+      </div>
+
+      <search>
+        <form
+          className="card form-stack"
+          style={{ marginBlockEnd: '1rem', gap: '0.75rem' }}
+          onSubmit={(e) => e.preventDefault()}
+        >
+          <div className="toolbar" style={{ marginBlockEnd: 0 }}>
+            <div className="field toolbar-search">
+              <label htmlFor="staff-search" className="visually-hidden">
+                Search staff members
+              </label>
+              <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                <span
+                  style={{
+                    position: 'absolute',
+                    insetInlineStart: '0.75rem',
+                    color: 'var(--text-muted)',
+                    pointerEvents: 'none',
+                  }}
+                >
+                  <IconSearch />
+                </span>
+                <input
+                  id="staff-search"
+                  type="search"
+                  className="field-input"
+                  style={{ paddingInlineStart: '2.45rem' }}
+                  placeholder="Search staff by name, email, or role…"
+                  spellCheck={false}
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="field" style={{ minInlineSize: '175px' }}>
+              <label htmlFor="staff-role-filter" className="visually-hidden">
+                Filter by role
+              </label>
+              <select
+                id="staff-role-filter"
+                className="field-select"
+                value={roleFilter}
+                onChange={(e) => setRoleFilter(e.target.value as 'all' | UserRole)}
+              >
+                <option value="all">All roles</option>
+                <option value="owner">Gym Owner</option>
+                <option value="manager">Branch Manager</option>
+                <option value="receptionist">Receptionist</option>
+                <option value="trainer">Floor Trainer</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="pill-row" role="group" aria-label="Filter by account status">
+            {(
+              [
+                { id: 'all', label: 'All' },
+                { id: 'active', label: 'Active' },
+                { id: 'disabled', label: 'Disabled' },
+              ] as const
+            ).map((pill) => (
+              <button
+                key={pill.id}
+                type="button"
+                className="filter-pill"
+                aria-pressed={statusFilter === pill.id}
+                onClick={() => setStatusFilter(pill.id)}
+              >
+                {pill.label}
+              </button>
+            ))}
+          </div>
+        </form>
+      </search>
+
+      {loading ? (
+        <div className="loading-state" role="status">
+          <p>Loading staff accounts…</p>
+        </div>
+      ) : error ? (
+        <div className="alert alert-error" role="alert">
+          <span>{error}</span>
+        </div>
+      ) : filteredStaff.length === 0 ? (
+        <div className="empty-state">
+          <div className="empty-icon" aria-hidden="true">
+            <IconShield />
+          </div>
+          <h3>No matching staff accounts</h3>
+          <p>Try clearing filters or add a new staff member login.</p>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'center' }}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => {
+                setSearch('');
+                setStatusFilter('all');
+                setRoleFilter('all');
+              }}
+            >
+              Clear Filters
+            </button>
+            <button type="button" className="btn btn-primary" onClick={openCreateDialog}>
+              <IconPlus />
+              <span>Add Staff</span>
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="table-wrapper" tabIndex={0} role="region" aria-labelledby={tableCaptionId}>
+          <table className="data-table staff-table">
+            <caption id={tableCaptionId} className="visually-hidden">
+              Gym staff directory and access controls
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Staff Member</th>
+                <th scope="col">Email</th>
+                <th scope="col">Role</th>
+                <th scope="col">Status</th>
+                <th scope="col" className="num-col">
+                  Actions
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredStaff.map((member) => {
+                const isSelf = member.auth_user_id === currentUserId;
+                const isOwnerRow = member.role === 'owner';
+                const rowBusy = busyId === member.auth_user_id;
+                const rowResetting = resettingId === member.auth_user_id;
+
+                return (
+                  <tr key={member.auth_user_id}>
+                    <th scope="row">
+                      <div className="staff-member-cell">
+                        <span className="avatar-circle" aria-hidden="true">
+                          {getInitials(member.full_name)}
+                        </span>
+                        <div className="staff-member-meta">
+                          <span className="staff-member-name">{member.full_name}</span>
+                          {isSelf ? <span className="badge badge-info">You</span> : null}
+                        </div>
+                      </div>
+                    </th>
+                    <td data-label="Email" className="staff-email-cell">
+                      {member.email}
+                    </td>
+                    <td data-label="Role">
+                      {!isOwnerRow && !isSelf ? (
+                        <select
+                          aria-label={`Role for ${member.full_name}`}
+                          className="compact-select"
+                          disabled={rowBusy}
+                          value={member.role}
+                          onChange={(e) =>
+                            void handleInlineRoleChange(
+                              member,
+                              e.target.value as StaffAssignableRole,
+                            )
+                          }
+                        >
+                          {ASSIGNABLE_STAFF_ROLES.map((item) => (
+                            <option key={item.role} value={item.role}>
+                              {item.label}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span className="badge badge-info">
+                          {getRoleCapabilities(member.role).label}
+                        </span>
+                      )}
+                    </td>
+                    <td data-label="Status">
+                      <span
+                        className={`badge ${member.active ? 'badge-success' : 'badge-neutral'}`}
+                      >
+                        <span className="badge-dot" aria-hidden="true" />
+                        {member.active ? 'Active' : 'Disabled'}
+                      </span>
+                    </td>
+                    <td data-label="Actions" className="num-col">
+                      {isOwnerRow ? (
+                        <span className="staff-admin-tag">
+                          <IconCheck width="14" height="14" aria-hidden="true" />
+                          <span>Admin</span>
+                        </span>
+                      ) : (
+                        <div className="staff-actions-row">
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            disabled={rowBusy}
+                            onClick={() => openEditDialog(member)}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            disabled={rowResetting || !member.active}
+                            onClick={() => void handleSendPasswordReset(member)}
+                          >
+                            {rowResetting ? 'Sending…' : 'Reset Pass'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            disabled={rowBusy}
+                            onClick={() => void handleToggleActive(member)}
+                          >
+                            {rowBusy ? 'Saving…' : member.active ? 'Disable' : 'Enable'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            style={{ color: 'var(--danger)' }}
+                            disabled={rowBusy}
+                            onClick={() => setConfirmRemove(member)}
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Create Staff Login Modal */}
+      <ModalDialog
+        open={createOpen}
+        title="Add Staff Login"
+        wide
+        onClose={() => {
+          if (!creating) setCreateOpen(false);
+        }}
+        allowLightDismiss={!creating}
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={creating}
+              onClick={() => setCreateOpen(false)}
+            >
+              Cancel
+            </button>
+            <button type="submit" form={createFormId} className="btn btn-primary" disabled={creating}>
+              {creating ? 'Creating account…' : 'Create Staff Account'}
+            </button>
+          </>
+        }
+      >
+        <form id={createFormId} className="form-stack" onSubmit={handleCreateSubmit} noValidate>
+          {createError ? (
+            <div className="alert alert-error" role="alert">
+              <span>{createError}</span>
+            </div>
+          ) : null}
+
+          <div className="form-row">
+            <div className="field">
+              <label htmlFor="st-name" className="field-label">
+                Staff full name <span aria-hidden="true">*</span>
+              </label>
+              <input
+                id="st-name"
+                name="full_name"
+                type="text"
+                autoComplete="name"
+                placeholder="e.g. Priya Desk"
+                className="field-input"
+                required
+                value={fullName}
+                onChange={(e) => {
+                  setFullName(e.target.value);
+                  setDirty((d) => ({ ...d, fullName: true }));
+                }}
+                onBlur={() => {
+                  if (dirty.fullName) setTouched((t) => ({ ...t, fullName: true }));
+                }}
+                aria-invalid={nameError ? 'true' : 'false'}
+              />
+              {nameError ? <div className="field-error">{nameError}</div> : null}
+            </div>
+
+            <div className="field">
+              <label htmlFor="st-role" className="field-label">
+                Role <span aria-hidden="true">*</span>
+              </label>
+              <select
+                id="st-role"
+                name="role"
+                className="field-select"
+                value={role}
+                onChange={(e) => setRole(e.target.value as StaffAssignableRole)}
+              >
+                {ASSIGNABLE_STAFF_ROLES.map((item) => (
+                  <option key={item.role} value={item.role}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="field">
+            <label htmlFor="st-email" className="field-label">
+              Login email <span aria-hidden="true">*</span>
+            </label>
+            <input
+              id="st-email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              placeholder="desk@yourgym.com"
+              className="field-input"
+              required
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setDirty((d) => ({ ...d, email: true }));
+              }}
+              onBlur={() => {
+                if (dirty.email) setTouched((t) => ({ ...t, email: true }));
+              }}
+              aria-invalid={emailError ? 'true' : 'false'}
+            />
+            {emailError ? <div className="field-error">{emailError}</div> : null}
+          </div>
+
+          <div className="form-row">
+            <div className="field">
+              <label htmlFor="st-pass" className="field-label">
+                Password <span aria-hidden="true">*</span>
+              </label>
+              <PasswordInput
+                id="st-pass"
+                autoComplete="new-password"
+                placeholder="Min 6 characters"
+                minLength={6}
+                required
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  setDirty((d) => ({ ...d, password: true }));
+                }}
+                onBlur={() => {
+                  if (dirty.password) setTouched((t) => ({ ...t, password: true }));
+                }}
+                aria-invalid={passwordError ? 'true' : 'false'}
+              />
+              {passwordError ? <div className="field-error">{passwordError}</div> : null}
+            </div>
+
+            <div className="field">
+              <label htmlFor="st-confirm-pass" className="field-label">
+                Confirm password <span aria-hidden="true">*</span>
+              </label>
+              <PasswordInput
+                id="st-confirm-pass"
+                autoComplete="new-password"
+                placeholder="Re-enter password"
+                minLength={6}
+                required
+                value={confirmPassword}
+                onChange={(e) => {
+                  setConfirmPassword(e.target.value);
+                  setDirty((d) => ({ ...d, confirmPassword: true }));
+                }}
+                onBlur={() => {
+                  if (dirty.confirmPassword) {
+                    setTouched((t) => ({ ...t, confirmPassword: true }));
+                  }
+                }}
+                aria-invalid={confirmError ? 'true' : 'false'}
+              />
+              {confirmError ? <div className="field-error">{confirmError}</div> : null}
+            </div>
+          </div>
+        </form>
+      </ModalDialog>
+
+      {/* Edit Staff Profile Modal */}
+      <ModalDialog
+        open={Boolean(editingStaff)}
+        title={editingStaff ? `Edit Staff — ${editingStaff.full_name}` : 'Edit Staff'}
+        onClose={() => {
+          if (!savingEdit) setEditingStaff(null);
+        }}
+        allowLightDismiss={!savingEdit}
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={savingEdit}
+              onClick={() => setEditingStaff(null)}
+            >
+              Cancel
+            </button>
+            <button type="submit" form={editFormId} className="btn btn-primary" disabled={savingEdit}>
+              {savingEdit ? 'Saving…' : 'Save Changes'}
+            </button>
+          </>
+        }
+      >
+        <form id={editFormId} className="form-stack" onSubmit={handleEditSubmit} noValidate>
+          {editError ? (
+            <div className="alert alert-error" role="alert">
+              <span>{editError}</span>
+            </div>
+          ) : null}
+
+          {editingStaff ? (
+            <div className="member-id-pill">
+              <span className="member-id-pill-label">Email</span>
+              <span className="member-id-pill-code">{editingStaff.email}</span>
+            </div>
+          ) : null}
+
+          <div className="field">
+            <label htmlFor="edit-staff-name" className="field-label">
+              Staff full name <span aria-hidden="true">*</span>
+            </label>
+            <input
+              id="edit-staff-name"
+              type="text"
+              className="field-input"
+              required
+              value={editName}
+              onChange={(e) => setEditName(e.target.value)}
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="edit-staff-role" className="field-label">
+              Role <span aria-hidden="true">*</span>
+            </label>
+            <select
+              id="edit-staff-role"
+              className="field-select"
+              value={editRole}
+              onChange={(e) => setEditRole(e.target.value as StaffAssignableRole)}
+            >
+              {ASSIGNABLE_STAFF_ROLES.map((item) => (
+                <option key={item.role} value={item.role}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </form>
+      </ModalDialog>
+
+      {/* Confirm Remove Staff Modal */}
+      <ModalDialog
+        open={Boolean(confirmRemove)}
+        title="Remove Staff Account"
+        onClose={() => {
+          if (!removing) setConfirmRemove(null);
+        }}
+        allowLightDismiss={!removing}
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={removing}
+              onClick={() => setConfirmRemove(null)}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger"
+              disabled={removing}
+              onClick={() => void handleRemoveConfirm()}
+            >
+              {removing ? 'Removing…' : 'Remove Staff'}
+            </button>
+          </>
+        }
+      >
+        {confirmRemove ? (
+          <div className="form-stack">
+            <p style={{ margin: 0 }}>
+              Remove <strong>{confirmRemove.full_name}</strong> ({confirmRemove.email}) from your
+              gym staff? They will lose access immediately while past check-ins and receipts remain
+              intact.
+            </p>
+          </div>
+        ) : null}
+      </ModalDialog>
+    </div>
+  );
+}

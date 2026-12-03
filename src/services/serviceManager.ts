@@ -86,6 +86,13 @@ export const gymService: GymDataService = {
   getReports: (fromDate, toDate) => getActiveService().getReports(fromDate, toDate),
   getGymSettings: () => getActiveService().getGymSettings(),
   updateGymSettings: (patch) => getActiveService().updateGymSettings(patch),
+  createStaffAccount: (input) => {
+    const svc = getActiveService();
+    if (!svc.createStaffAccount) {
+      throw new ServiceError('VALIDATION', 'Staff provisioning is unavailable.');
+    }
+    return svc.createStaffAccount(input);
+  },
   createReceptionistAccount: (input) => {
     const svc = getActiveService();
     if (!svc.createReceptionistAccount) {
@@ -93,11 +100,39 @@ export const gymService: GymDataService = {
     }
     return svc.createReceptionistAccount(input);
   },
+  updateStaffRole: (authUserId, role) => {
+    const svc = getActiveService();
+    if (!svc.updateStaffRole) {
+      throw new ServiceError('VALIDATION', 'Staff role update is unavailable.');
+    }
+    return svc.updateStaffRole(authUserId, role);
+  },
+  updateStaffProfile: (authUserId, patch) => {
+    const svc = getActiveService();
+    if (!svc.updateStaffProfile) {
+      throw new ServiceError('VALIDATION', 'Staff profile update is unavailable.');
+    }
+    return svc.updateStaffProfile(authUserId, patch);
+  },
   toggleStaffActive: (authUserId, active) => {
     const svc = getActiveService();
     if (!svc.toggleStaffActive) {
       throw new ServiceError('VALIDATION', 'Staff status update is unavailable.');
     }
     return svc.toggleStaffActive(authUserId, active);
+  },
+  removeStaffAccount: (authUserId) => {
+    const svc = getActiveService();
+    if (!svc.removeStaffAccount) {
+      throw new ServiceError('VALIDATION', 'Staff removal is unavailable.');
+    }
+    return svc.removeStaffAccount(authUserId);
+  },
+  sendStaffPasswordReset: (email) => {
+    const svc = getActiveService();
+    if (!svc.sendStaffPasswordReset) {
+      throw new ServiceError('VALIDATION', 'Password reset email is unavailable.');
+    }
+    return svc.sendStaffPasswordReset(email);
   },
 };

@@ -19,6 +19,7 @@ import {
   IconPlans,
   IconReports,
   IconSettings,
+  IconShield,
 } from './Icons';
 import { MemberQuickLookup } from './MemberQuickLookup';
 import { ModalDialog } from './ModalDialog';
@@ -40,6 +41,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'payments', label: 'Payments', shortLabel: 'Payments', icon: <IconPayments /> },
   { id: 'plans', label: 'Membership Plans', shortLabel: 'Plans', icon: <IconPlans /> },
   { id: 'reports', label: 'Reports', shortLabel: 'Reports', icon: <IconReports /> },
+  { id: 'staff', label: 'Staff', shortLabel: 'Staff', icon: <IconShield /> },
   { id: 'settings', label: 'Settings', shortLabel: 'Settings', icon: <IconSettings /> },
 ];
 
@@ -451,6 +453,18 @@ export function AppShell({
               </div>
             </div>
             <div className="popover-actions">
+              {caps.manageStaff ? (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    hidePopovers();
+                    onNavigate('staff');
+                  }}
+                >
+                  Staff Management
+                </button>
+              ) : null}
               {caps.manageSettings ? (
                 <button
                   type="button"
@@ -460,7 +474,7 @@ export function AppShell({
                     onNavigate('settings');
                   }}
                 >
-                  Settings &amp; Staff Roles
+                  Gym Settings
                 </button>
               ) : null}
               <button

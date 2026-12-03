@@ -1746,4 +1746,99 @@ export class SupabaseGymService implements GymDataService {
     }));
     return updated;
   }
+
+  async updateStaffProfile(
+    authUserId: string,
+    patch: { full_name: string; role: StaffAssignableRole },
+  ): Promise<UserProfile> {
+    const { gym, user } = await this.requireContext();
+    this.requireCapability(
+      getRoleCapabilities(user.role).manageStaff,
+      'Only a Gym Owner can edit staff profiles.',
+    );
+    if (authUserId === user.auth_user_id) {
+      throw new ServiceError('VALIDATION', 'Use your account profile or settings for your own admin profile.');
+    }
+    const cleanName = patch.full_name.trim();
+    if (cleanName.length < 2) {
+      throw new ServiceError('VALIDATION', 'Enter staff full name (at least 2 characters).');
+    }
+
+    const sb = this.client();
+    const { data, error } = await sb
+      .from('user_profiles')
+      .update({ full_name: cleanName, role: patch.role })
+      .eq('auth_user_id', authUserId)
+      .select('*')
+      .single();
+
+    if (error || !data) {
+      if (error?.code === '23514') {
+        throw new ServiceError(
+          'SCHEMA_MISSING',
+          'Manager & Trainer roles require running supabase/migrations/007_role_based_access.sql in your Supabase SQL Editor.',
+        );
+      }
+      throw mapPgError(error, 'Unable to update staff profile.');
+    }
+    const updated = data as UserProfile;
+    this.commitCacheMutation(gym.id, (prev) => ({
+      ...prev,
+      staff: prev.staff.map((s) => (s.auth_user_id === authUserId ? updated : s)),
+    }));
+    return updated;
+  }
+
+  async removeStaffAccount(authUserId: string): Promise<void> {
+    const { gym, user } = await this.requireContext();
+    this.requireCapability(
+      getRoleCapabilities(user.role).manageStaff,
+      'Only a Gym Owner can remove staff accounts.',
+    );
+    if (authUserId === user.auth_user_id) {
+      throw new ServiceError('VALIDATION', 'You cannot remove your own owner account.');
+    }
+
+    const sb = this.client();
+    const { error } = await sb
+      .from('user_profiles')
+      .delete()
+      .eq('auth_user_id', authUserId)
+      .eq('gym_id', gym.id);
+
+    if (error) {
+      if (error.code === '42501') {
+        throw new ServiceError(
+          'SCHEMA_MISSING',
+          'Removing staff requires running supabase/migrations/009_staff_management.sql in your Supabase SQL Editor.',
+        );
+      }
+      throw mapPgError(error, 'Unable to remove staff account.');
+    }
+
+    this.commitCacheMutation(gym.id, (prev) => ({
+      ...prev,
+      staff: prev.staff.filter((s) => s.auth_user_id !== authUserId),
+    }));
+  }
+
+  async sendStaffPasswordReset(email: string): Promise<void> {
+    const { user } = await this.requireContext();
+    this.requireCapability(
+      getRoleCapabilities(user.role).manageStaff,
+      'Only a Gym Owner can send staff password reset emails.',
+    );
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      throw new ServiceError('VALIDATION', 'Enter a valid staff email address.');
+    }
+
+    const sb = this.client();
+    const { error } = await sb.auth.resetPasswordForEmail(cleanEmail, {
+      redirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
+    });
+    if (error) {
+      throw new ServiceError('VALIDATION', error.message);
+    }
+  }
 }

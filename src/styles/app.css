@@ -3208,6 +3208,75 @@ progress.import-progress::-moz-progress-bar {
   }
 }
 
+.staff-table th,
+.staff-table td {
+  vertical-align: middle;
+}
+
+.staff-member-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-inline-size: 0;
+}
+
+.staff-member-meta {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  min-inline-size: 0;
+}
+
+.staff-member-name {
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.staff-email-cell {
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.staff-actions-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.staff-admin-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.35rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .staff-member-name {
+    white-space: normal;
+  }
+
+  .staff-email-cell {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .staff-actions-row {
+    justify-content: flex-end;
+  }
+
+  .staff-table .compact-select {
+    min-inline-size: 145px;
+  }
+}
+
 @media print {
   body * {
     visibility: hidden;
