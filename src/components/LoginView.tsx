@@ -1,18 +1,37 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import type { SchemaHealth, WorkspaceSetupPrompt } from '../services/gymService';
 import { gymService, ServiceError } from '../services/serviceManager';
+import { superAdminService } from '../services/superAdminService';
 import type { SessionContext } from '../types/domain';
+import type { PlatformAdminProfile } from '../types/platform';
 import { IconCheck, IconDumbbell, IconShield } from './Icons';
 import { PasswordInput } from './PasswordInput';
 import { ThemeToggle } from './ThemeToggle';
 
 interface LoginViewProps {
+  initialTab?: 'signin' | 'signup';
+  selectedPlanSlug?: string;
+  onBackHome?: () => void;
+  onForgotPassword?: () => void;
   onSignedIn: (session: SessionContext) => void;
+  onSuperAdminSignedIn?: (admin: PlatformAdminProfile) => void;
   onNeedsWorkspaceSetup: (prompt: WorkspaceSetupPrompt) => void;
 }
 
-export function LoginView({ onSignedIn, onNeedsWorkspaceSetup }: LoginViewProps) {
-  const [authTab, setAuthTab] = useState<'signin' | 'signup'>('signin');
+export function LoginView({
+  initialTab = 'signin',
+  selectedPlanSlug,
+  onBackHome,
+  onForgotPassword,
+  onSignedIn,
+  onSuperAdminSignedIn,
+  onNeedsWorkspaceSetup,
+}: LoginViewProps) {
+  const [authTab, setAuthTab] = useState<'signin' | 'signup'>(initialTab);
+
+  useEffect(() => {
+    setAuthTab(initialTab);
+  }, [initialTab]);
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -120,6 +139,19 @@ export function LoginView({ onSignedIn, onNeedsWorkspaceSetup }: LoginViewProps)
           onSignedIn(session);
         } catch (err) {
           if (err instanceof ServiceError && err.code === 'NOT_FOUND') {
+            const adminRes = await superAdminService.getSuperAdminSession();
+            if (adminRes.admin && onSuperAdminSignedIn) {
+              onSuperAdminSignedIn(adminRes.admin);
+              return;
+            }
+            const gymStatus = await superAdminService.getMyGymAccessStatus();
+            if (gymStatus === 'suspended') {
+              await gymService.signOut();
+              setErrorMessage(
+                'This gym workspace is currently suspended. Contact GYM OS support to restore access.',
+              );
+              return;
+            }
             const pending = await gymService.getPendingWorkspaceSetup?.();
             if (pending) {
               onNeedsWorkspaceSetup(pending);
@@ -209,17 +241,32 @@ export function LoginView({ onSignedIn, onNeedsWorkspaceSetup }: LoginViewProps)
           </aside>
 
           <section className="auth-card" aria-labelledby="auth-heading">
-            <div className="brand-mark" style={{ marginBlockEnd: '1rem' }}>
-              <span className="brand-badge" aria-hidden="true">
-                <IconDumbbell />
-              </span>
-              <div>
-                <div style={{ fontSize: '1.125rem' }}>Gym OS</div>
-                <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                  Run Your Gym Better
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', marginBlockEnd: '1rem', flexWrap: 'wrap' }}>
+              <div className="brand-mark">
+                <span className="brand-badge brand-badge-lime" aria-hidden="true">
+                  <IconDumbbell />
+                </span>
+                <div>
+                  <div style={{ fontSize: '1.125rem' }}>GYM OS</div>
+                  <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
+                    Run Your Gym Better
+                  </div>
                 </div>
               </div>
+              {onBackHome ? (
+                <button type="button" className="btn btn-ghost btn-sm" onClick={onBackHome}>
+                  ← Back to Home
+                </button>
+              ) : null}
             </div>
+
+            {selectedPlanSlug && authTab === 'signup' ? (
+              <div className="alert alert-info" style={{ marginBlockEnd: '0.85rem' }}>
+                <span>
+                  Registering with selected plan tier: <strong style={{ textTransform: 'capitalize' }}>{selectedPlanSlug}</strong>
+                </span>
+              </div>
+            ) : null}
 
             {!schemaHealth.ready ? (
               <div className="alert alert-error" role="alert" style={{ marginBlockEnd: '1rem' }}>
@@ -405,6 +452,18 @@ export function LoginView({ onSignedIn, onNeedsWorkspaceSetup }: LoginViewProps)
                         : 'Error: Confirm your password.'}
                     </div>
                   ) : null}
+                </div>
+              ) : null}
+
+              {authTab === 'signin' && onForgotPassword ? (
+                <div style={{ display: 'flex', justifyContent: 'flex-end', marginBlockStart: '-0.25rem' }}>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={onForgotPassword}
+                  >
+                    Forgot password?
+                  </button>
                 </div>
               ) : null}
 

@@ -57,10 +57,21 @@ textarea {
   z-index: 1000;
   padding: 0.625rem 1rem;
   border-radius: var(--radius-sm);
-  background: var(--accent);
-  color: #fff;
-  font-weight: 600;
+  background: var(--lime);
+  color: var(--lime-ink);
+  font-weight: 700;
   text-decoration: none;
+}
+
+.skip-link:not(:focus-visible, :focus) {
+  clip-path: inset(50%);
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  white-space: nowrap;
 }
 
 .tabular-nums {

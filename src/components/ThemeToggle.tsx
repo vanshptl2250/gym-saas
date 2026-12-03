@@ -3,22 +3,17 @@ import { IconMoon, IconSun } from './Icons';
 
 const STORAGE_KEY = 'color-scheme';
 
-function getSystemTheme(): 'light' | 'dark' {
-  if (typeof window === 'undefined' || !window.matchMedia) return 'light';
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-}
-
 function getRenderedTheme(): 'light' | 'dark' {
   if (typeof document === 'undefined') return 'light';
   const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
   const content = meta?.content;
-  if (content === 'light' || content === 'dark') {
-    return content;
+  if (content === 'dark') {
+    return 'dark';
   }
-  return getSystemTheme();
+  return 'light';
 }
 
-function syncMetaTheme(value: 'light' | 'dark' | 'light dark'): void {
+function syncMetaTheme(value: 'light' | 'dark'): void {
   if (typeof document === 'undefined') return;
   let meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
   if (!meta) {
@@ -37,55 +32,34 @@ export function ThemeToggle({ compact = false }: ThemeToggleProps) {
   useEffect(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved === 'light' || saved === 'dark') {
-        syncMetaTheme(saved);
-      } else {
-        syncMetaTheme('light dark');
-      }
+      syncMetaTheme(saved === 'dark' ? 'dark' : 'light');
     } catch {
-      // Ignore storage access restrictions.
+      syncMetaTheme('light');
     }
 
     const onStorage = (e: StorageEvent) => {
       if (e.key !== STORAGE_KEY && e.key !== null) return;
-      const val = e.newValue;
-      syncMetaTheme(val === 'light' || val === 'dark' ? val : 'light dark');
-    };
-
-    const media = window.matchMedia?.('(prefers-color-scheme: dark)');
-    const onMediaChange = () => {
-      try {
-        const stored = localStorage.getItem(STORAGE_KEY);
-        if (stored !== 'light' && stored !== 'dark') {
-          syncMetaTheme('light dark');
-        }
-      } catch {
-        // Ignore storage read failure.
-      }
+      syncMetaTheme(e.newValue === 'dark' ? 'dark' : 'light');
     };
 
     window.addEventListener('storage', onStorage);
-    media?.addEventListener('change', onMediaChange);
     return () => {
       window.removeEventListener('storage', onStorage);
-      media?.removeEventListener('change', onMediaChange);
     };
   }, []);
 
   function handleToggle() {
     const next = getRenderedTheme() === 'dark' ? 'light' : 'dark';
-    const sys = getSystemTheme();
     try {
-      if (next === sys) {
+      if (next === 'light') {
         localStorage.removeItem(STORAGE_KEY);
-        syncMetaTheme('light dark');
       } else {
-        localStorage.setItem(STORAGE_KEY, next);
-        syncMetaTheme(next);
+        localStorage.setItem(STORAGE_KEY, 'dark');
       }
     } catch {
-      syncMetaTheme(next);
+      // Ignore storage failures.
     }
+    syncMetaTheme(next);
   }
 
   return (

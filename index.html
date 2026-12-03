@@ -3,16 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="light" />
     <script>
       try {
         var savedScheme = localStorage.getItem('color-scheme');
-        if (savedScheme === 'light' || savedScheme === 'dark') {
+        if (savedScheme === 'dark' || savedScheme === 'light') {
           document.querySelector('meta[name="color-scheme"]').content = savedScheme;
         }
       } catch (e) {}
     </script>
-    <title>Sign in | Gym OS</title>
+    <title>GYM OS — Your Gym. Your Business. Under Control.</title>
   </head>
   <body>
     <div id="root"></div>

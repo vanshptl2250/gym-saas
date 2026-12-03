@@ -1,14 +1,27 @@
 :root {
   color-scheme: light dark;
 
+  /* Brand Fresh Lime Green + Charcoal SaaS Palette */
+  --lime: #84cc16;
+  --lime-bright: #a3e635;
+  --lime-hover: #65a30d;
+  --lime-ink: #0f172a;
+  --lime-soft-light: #f7fee7;
+  --lime-soft-dark: rgba(132, 204, 22, 0.16);
+  --lime-border-light: #bef264;
+  --lime-border-dark: rgba(163, 230, 53, 0.35);
+  --lime-text-light: #3f6212;
+  --lime-text-dark: #bef264;
+  --charcoal: #111827;
+
   /* Raw Palette Pairs — Light vs Dark */
-  --bg-canvas-light: #f4f7fb;
+  --bg-canvas-light: #f8fafc;
   --bg-canvas-dark: #0b1120;
 
   --bg-surface-light: #ffffff;
   --bg-surface-dark: #111a2e;
 
-  --bg-subtle-light: #eff4fc;
+  --bg-subtle-light: #f1f5f9;
   --bg-subtle-dark: #17233b;
 
   --bg-elevated-light: #ffffff;
@@ -180,6 +193,9 @@
   --accent-soft: var(--accent-soft-light);
   --accent-border: var(--accent-border-light);
   --accent-text: var(--accent-text-light);
+  --lime-soft: var(--lime-soft-light);
+  --lime-border: var(--lime-border-light);
+  --lime-text: var(--lime-text-light);
   --success: var(--success-light);
   --success-soft: var(--success-soft-light);
   --success-border: var(--success-border-light);
@@ -243,9 +259,9 @@
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 
-/* Fallback for browsers without light-dark() or :has() when OS prefers dark */
+/* Respect dark OS only when meta[name="color-scheme"] is not explicitly light */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not(:has(> head > meta[name='color-scheme'][content='light'])) {
     --bg-canvas: var(--bg-canvas-dark);
     --bg-surface: var(--bg-surface-dark);
     --bg-subtle: var(--bg-subtle-dark);
@@ -332,6 +348,9 @@
   --accent-soft: var(--accent-soft-dark);
   --accent-border: var(--accent-border-dark);
   --accent-text: var(--accent-text-dark);
+  --lime-soft: var(--lime-soft-dark);
+  --lime-border: var(--lime-border-dark);
+  --lime-text: var(--lime-text-dark);
   --success: var(--success-dark);
   --success-soft: var(--success-soft-dark);
   --success-border: var(--success-border-dark);
@@ -399,6 +418,9 @@
   --accent-soft: var(--accent-soft-light);
   --accent-border: var(--accent-border-light);
   --accent-text: var(--accent-text-light);
+  --lime-soft: var(--lime-soft-light);
+  --lime-border: var(--lime-border-light);
+  --lime-text: var(--lime-text-light);
   --success: var(--success-light);
   --success-soft: var(--success-soft-light);
   --success-border: var(--success-border-light);
@@ -467,6 +489,9 @@
     --accent-soft: light-dark(var(--accent-soft-light), var(--accent-soft-dark));
     --accent-border: light-dark(var(--accent-border-light), var(--accent-border-dark));
     --accent-text: light-dark(var(--accent-text-light), var(--accent-text-dark));
+    --lime-soft: light-dark(var(--lime-soft-light), var(--lime-soft-dark));
+    --lime-border: light-dark(var(--lime-border-light), var(--lime-border-dark));
+    --lime-text: light-dark(var(--lime-text-light), var(--lime-text-dark));
     --success: light-dark(var(--success-light), var(--success-dark));
     --success-soft: light-dark(var(--success-soft-light), var(--success-soft-dark));
     --success-border: light-dark(var(--success-border-light), var(--success-border-dark));

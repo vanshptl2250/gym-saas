@@ -20,6 +20,13 @@ import { matchesMemberAttendanceId, resolveEffectiveMemberStatus } from '../src/
 import { canAccessRoute, getRoleCapabilities } from '../src/lib/permissions.ts';
 import { formatPhoneDisplay, normalizePhoneInput } from '../src/lib/phone.ts';
 import {
+  buildMonthlyTrendSeries,
+  buildPlanDistribution,
+  computeSaasOverviewKpis,
+  serializeTransactionsCsv,
+} from '../src/lib/platformAnalytics.ts';
+import { buildSuperAdminPath, parseAppLocation } from '../src/lib/router.ts';
+import {
   DEFAULT_COUNTRY_NAME,
   formatGymLocation,
   getCitiesForState,
@@ -400,4 +407,202 @@ test('Excel & CSV member import parses dates, auto-maps columns, detects duplica
   assert.equal(csvPreview[0].date_of_birth, '1995-05-14');
   assert.equal(csvPreview[0].matchedPlan, null);
   assert.equal(csvPreview[1].status, 'duplicate_file');
+});
+
+test('SaaS router parses public, auth, desk, and super-admin routes accurately', () => {
+  assert.deepEqual(parseAppLocation('/'), { area: 'public', section: 'home' });
+  assert.deepEqual(parseAppLocation('/features'), { area: 'public', section: 'features' });
+  assert.deepEqual(parseAppLocation('/pricing'), { area: 'public', section: 'pricing' });
+  assert.deepEqual(parseAppLocation('/about'), { area: 'public', section: 'about' });
+  assert.deepEqual(parseAppLocation('/contact'), { area: 'public', section: 'contact' });
+  assert.deepEqual(parseAppLocation('/login'), { area: 'login' });
+  assert.deepEqual(parseAppLocation('/register'), { area: 'register' });
+  assert.deepEqual(parseAppLocation('/forgot-password'), { area: 'forgot-password' });
+  assert.deepEqual(parseAppLocation('/desk'), { area: 'desk' });
+  assert.deepEqual(parseAppLocation('/super-admin'), { area: 'super-admin', section: 'overview' });
+  assert.deepEqual(parseAppLocation('/super-admin/gyms/gym-abc-123'), {
+    area: 'super-admin',
+    section: 'gym-detail',
+    gymId: 'gym-abc-123',
+  });
+  assert.equal(buildSuperAdminPath('gym-detail', 'gym-abc-123'), '/super-admin/gyms/gym-abc-123');
+  assert.equal(buildSuperAdminPath('audit-logs'), '/super-admin/audit-logs');
+});
+
+test('SaaS platform KPIs, MRR/ARR, plan distribution, and billing CSV serialization compute cleanly', () => {
+  const plans = [
+    {
+      id: 'p-free',
+      slug: 'free',
+      name: 'Free',
+      tagline: '',
+      monthly_price_paise: 0,
+      yearly_price_paise: 0,
+      trial_days: 0,
+      max_members: 50,
+      max_trainers: 1,
+      max_branches: 1,
+      features: [],
+      highlighted: false,
+      sort_order: 1,
+      active: true,
+      created_at: '',
+      updated_at: '',
+    },
+    {
+      id: 'p-pro',
+      slug: 'pro',
+      name: 'Pro',
+      tagline: '',
+      monthly_price_paise: 300000,
+      yearly_price_paise: 3000000,
+      trial_days: 14,
+      max_members: null,
+      max_trainers: 20,
+      max_branches: 3,
+      features: [],
+      highlighted: true,
+      sort_order: 2,
+      active: true,
+      created_at: '',
+      updated_at: '',
+    },
+  ];
+  const gyms = [
+    {
+      id: 'g1',
+      name: 'Iron Club',
+      city: 'Surat',
+      phone: '9822011223',
+      phone_country_code: '+91',
+      account_status: 'active' as const,
+      subscription_plan_id: 'p-pro',
+      plan_name: 'Pro',
+      plan_slug: 'pro',
+      plan_monthly_paise: 300000,
+      plan_yearly_paise: 3000000,
+      subscription_status: 'active' as const,
+      billing_cycle: 'monthly' as const,
+      trial_ends_at: null,
+      subscription_renews_at: null,
+      created_at: '2026-12-01T00:00:00Z',
+      owner_user_id: 'u1',
+      owner_name: 'Deep',
+      owner_email: 'deep@iron.in',
+      member_count: 120,
+      active_member_count: 100,
+      staff_count: 3,
+    },
+    {
+      id: 'g2',
+      name: 'Paused Studio',
+      city: 'Pune',
+      phone: '9811122233',
+      phone_country_code: '+91',
+      account_status: 'suspended' as const,
+      subscription_plan_id: 'p-free',
+      plan_name: 'Free',
+      plan_slug: 'free',
+      plan_monthly_paise: 0,
+      plan_yearly_paise: 0,
+      subscription_status: 'cancelled' as const,
+      billing_cycle: 'monthly' as const,
+      trial_ends_at: null,
+      subscription_renews_at: null,
+      created_at: '2026-12-02T00:00:00Z',
+      owner_user_id: 'u2',
+      owner_name: 'Raj',
+      owner_email: 'raj@paused.in',
+      member_count: 25,
+      active_member_count: 0,
+      staff_count: 1,
+    },
+  ];
+  const transactions = [
+    {
+      id: 'tx1',
+      gym_id: 'g1',
+      gym_name: 'Iron Club',
+      plan_id: 'p-pro',
+      plan_name: 'Pro',
+      transaction_ref: 'TXN-001',
+      invoice_number: 'INV-001',
+      amount_paise: 300000,
+      billing_cycle: 'monthly' as const,
+      payment_method: 'manual_upi',
+      status: 'succeeded' as const,
+      is_gateway_verified: false,
+      notes: 'UPI UTR 1234',
+      paid_at: '2026-12-02T10:00:00Z',
+      created_at: '2026-12-02T10:00:00Z',
+    },
+    {
+      id: 'tx2',
+      gym_id: 'g2',
+      gym_name: 'Paused Studio',
+      plan_id: 'p-pro',
+      plan_name: 'Pro',
+      transaction_ref: 'TXN-002',
+      invoice_number: 'INV-002',
+      amount_paise: 300000,
+      billing_cycle: 'monthly' as const,
+      payment_method: 'manual_upi',
+      status: 'pending' as const,
+      is_gateway_verified: false,
+      notes: '',
+      paid_at: '2026-12-03T10:00:00Z',
+      created_at: '2026-12-03T10:00:00Z',
+    },
+  ];
+
+  const snap = {
+    gyms,
+    plans,
+    transactions,
+    gym_users: [],
+    platform_admins: [],
+    tickets: [],
+    notifications: [],
+    audit_logs: [],
+    settings: {
+      id: 1,
+      platform_name: 'GYM OS',
+      support_email: 'support@gymos.in',
+      currency: 'INR',
+      timezone: 'Asia/Kolkata',
+      default_trial_days: 14,
+      grace_period_days: 7,
+      auto_renew_enabled: true,
+      enforce_strong_passwords: true,
+      session_timeout_minutes: 480,
+      require_admin_2fa: false,
+      maintenance_mode: false,
+      platform_status: 'operational' as const,
+      app_version: '1.0.0',
+      updated_at: '',
+    },
+  };
+
+  const kpis = computeSaasOverviewKpis(snap);
+  assert.equal(kpis.totalGyms, 2);
+  assert.equal(kpis.activeGyms, 1);
+  assert.equal(kpis.suspendedGyms, 1);
+  assert.equal(kpis.totalMembers, 145);
+  assert.equal(kpis.mrrPaise, 300000);
+  assert.equal(kpis.arrPaise, 3600000);
+  assert.equal(kpis.totalRevenuePaise, 300000);
+  assert.equal(kpis.pendingPaymentsPaise, 300000);
+
+  const dist = buildPlanDistribution(gyms, plans);
+  assert.equal(dist[0].count, 1);
+  assert.equal(dist[1].count, 1);
+
+  const series = buildMonthlyTrendSeries(gyms, transactions, 2, new Date('2026-12-15T00:00:00Z'));
+  assert.equal(series.length, 2);
+  assert.equal(series[1].newGyms, 2);
+  assert.equal(series[1].revenuePaise, 300000);
+
+  const csv = serializeTransactionsCsv(transactions);
+  assert.ok(csv.includes('TXN-001'));
+  assert.ok(csv.includes('Manual / Offline'));
 });

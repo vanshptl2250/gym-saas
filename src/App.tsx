@@ -1,14 +1,27 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { AppShell } from './components/AppShell';
 import { DashboardView } from './components/DashboardView';
+import { IconDumbbell, IconShield } from './components/Icons';
 import { LoginView } from './components/LoginView';
 import { ToastRegion, type ToastMessage } from './components/ToastRegion';
 import { canAccessRoute, getRoleCapabilities } from './lib/permissions';
+import { navigateToPath, parseAppLocation, type ParsedLocation } from './lib/router';
 import { subscribeGymMutation } from './lib/sync';
 import type { WorkspaceSetupPrompt } from './services/gymService';
 import { gymService } from './services/serviceManager';
+import { superAdminService } from './services/superAdminService';
 import type { AppRoute, Member, MemberSummary, PaymentView, SessionContext } from './types/domain';
+import type { PlatformAdminProfile } from './types/platform';
 
+const LandingPage = lazy(() =>
+  import('./components/LandingPage').then((m) => ({ default: m.LandingPage })),
+);
+const ForgotPasswordView = lazy(() =>
+  import('./components/ForgotPasswordView').then((m) => ({ default: m.ForgotPasswordView })),
+);
+const SuperAdminApp = lazy(() =>
+  import('./components/superadmin/SuperAdminApp').then((m) => ({ default: m.SuperAdminApp })),
+);
 const WorkspaceSetupView = lazy(() =>
   import('./components/WorkspaceSetupView').then((m) => ({ default: m.WorkspaceSetupView })),
 );
@@ -60,21 +73,38 @@ function readQrGymIdFromUrl(): string | null {
   return val && val.trim() ? val.trim() : null;
 }
 
+function readPlanFromSearch(): string | undefined {
+  if (typeof window === 'undefined') return undefined;
+  const val = new URL(window.location.href).searchParams.get('plan');
+  return val && val.trim() ? val.trim().toLowerCase() : undefined;
+}
+
 const ROUTE_TITLES: Record<AppRoute, string> = {
-  dashboard: 'Dashboard | Gym OS',
-  members: 'Members | Gym OS',
-  'member-detail': 'Member Profile | Gym OS',
-  plans: 'Membership Plans | Gym OS',
-  payments: 'Payments & Receipts | Gym OS',
-  attendance: 'Attendance | Gym OS',
-  reports: 'Reports | Gym OS',
-  staff: 'Staff Management | Gym OS',
-  settings: 'Gym Settings | Gym OS',
+  dashboard: 'Dashboard | GYM OS',
+  members: 'Members | GYM OS',
+  'member-detail': 'Member Profile | GYM OS',
+  plans: 'Membership Plans | GYM OS',
+  payments: 'Payments & Receipts | GYM OS',
+  attendance: 'Attendance | GYM OS',
+  reports: 'Reports | GYM OS',
+  staff: 'Staff Management | GYM OS',
+  settings: 'Gym Settings | GYM OS',
 };
 
 export function App() {
   const [qrGymId, setQrGymId] = useState<string | null>(() => readQrGymIdFromUrl());
+  const [locationState, setLocationState] = useState<ParsedLocation>(() =>
+    typeof window !== 'undefined'
+      ? parseAppLocation(window.location.pathname)
+      : { area: 'public', section: 'home' },
+  );
+  const [selectedPlanSlug, setSelectedPlanSlug] = useState<string | undefined>(() =>
+    readPlanFromSearch(),
+  );
+
   const [session, setSession] = useState<SessionContext | null>(null);
+  const [superAdmin, setSuperAdmin] = useState<PlatformAdminProfile | null>(null);
+  const [gymSuspended, setGymSuspended] = useState(false);
   const [workspacePrompt, setWorkspacePrompt] = useState<WorkspaceSetupPrompt | null>(null);
   const [booting, setBooting] = useState(true);
   const [route, setRoute] = useState<AppRoute>('dashboard');
@@ -96,9 +126,13 @@ export function App() {
   const lastExternalSyncRef = useRef(0);
 
   useEffect(() => {
-    const onPopState = () => setQrGymId(readQrGymIdFromUrl());
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
+    const syncUrl = () => {
+      setQrGymId(readQrGymIdFromUrl());
+      setLocationState(parseAppLocation(window.location.pathname));
+      setSelectedPlanSlug(readPlanFromSearch());
+    };
+    window.addEventListener('popstate', syncUrl);
+    return () => window.removeEventListener('popstate', syncUrl);
   }, []);
 
   const pushToast = useCallback((tone: ToastMessage['tone'], text: string) => {
@@ -113,13 +147,29 @@ export function App() {
   useEffect(() => {
     async function bootstrap() {
       try {
-        const sess = await gymService.getSession();
+        const [sess, adminRes] = await Promise.all([
+          gymService.getSession().catch(() => null),
+          superAdminService.getSuperAdminSession().catch(() => ({
+            admin: null,
+            schemaMissing: false,
+            signedInEmail: null,
+          })),
+        ]);
+        if (adminRes.admin) {
+          setSuperAdmin(adminRes.admin);
+        }
         if (sess) {
           setSession(sess);
+          setGymSuspended(false);
+          return;
+        }
+        const accessStatus = await superAdminService.getMyGymAccessStatus().catch(() => 'none');
+        if (accessStatus === 'suspended') {
+          setGymSuspended(true);
           return;
         }
         const pending = await gymService.getPendingWorkspaceSetup?.();
-        if (pending) {
+        if (pending && !adminRes.admin) {
           setWorkspacePrompt(pending);
         }
       } catch {
@@ -155,7 +205,6 @@ export function App() {
     };
   }, [sessionKey, refreshKey]);
 
-  // Keep open Desk / Attendance views live across QR scanner tabs, phone scans, and Realtime events.
   useEffect(() => {
     const gymId = session?.gym.id;
     if (!gymId) return;
@@ -189,7 +238,6 @@ export function App() {
     };
   }, [session?.gym.id]);
 
-  // Warm-import secondary routes/dialogs quietly during idle time so route navigation is instant.
   useEffect(() => {
     if (!sessionKey) return;
     const warm = () => {
@@ -220,12 +268,27 @@ export function App() {
 
   useEffect(() => {
     if (qrGymId) return;
-    if (workspacePrompt) {
-      document.title = 'Set Up Gym Workspace | Gym OS';
+    if (locationState.area === 'public') {
+      document.title =
+        locationState.section === 'home'
+          ? 'GYM OS — Your Gym. Your Business. Under Control.'
+          : `${locationState.section[0].toUpperCase()}${locationState.section.slice(1)} | GYM OS`;
       return;
     }
-    document.title = session ? ROUTE_TITLES[effectiveRoute] : 'Sign in | Gym OS';
-  }, [qrGymId, session, workspacePrompt, effectiveRoute]);
+    if (locationState.area === 'super-admin') {
+      document.title = 'Super Admin Control Center | GYM OS';
+      return;
+    }
+    if (locationState.area === 'forgot-password') {
+      document.title = 'Reset Password | GYM OS';
+      return;
+    }
+    if (workspacePrompt && (locationState.area === 'setup' || locationState.area === 'desk')) {
+      document.title = 'Set Up Gym Workspace | GYM OS';
+      return;
+    }
+    document.title = session ? ROUTE_TITLES[effectiveRoute] : 'Sign in | GYM OS';
+  }, [qrGymId, locationState, session, workspacePrompt, effectiveRoute]);
 
   function bumpRefresh() {
     setRefreshKey((k) => k + 1);
@@ -296,9 +359,12 @@ export function App() {
   async function handleSignOut() {
     await gymService.signOut();
     setSession(null);
+    setSuperAdmin(null);
     setWorkspacePrompt(null);
+    setGymSuspended(false);
     setRoute('dashboard');
     setSelectedMemberId(null);
+    navigateToPath('/login');
   }
 
   const anyModalOpen =
@@ -324,9 +390,115 @@ export function App() {
     return (
       <main className="auth-main">
         <div className="loading-state" role="status">
-          <p>Starting Gym OS…</p>
+          <p>Starting GYM OS…</p>
         </div>
       </main>
+    );
+  }
+
+  if (locationState.area === 'public') {
+    return (
+      <Suspense
+        fallback={
+          <main className="auth-main">
+            <div className="loading-state" role="status">
+              <p>Loading GYM OS…</p>
+            </div>
+          </main>
+        }
+      >
+        <LandingPage
+          activeSection={locationState.section}
+          hasGymSession={Boolean(session)}
+          hasPendingSetup={Boolean(workspacePrompt && !session)}
+          hasSuperAdminSession={Boolean(superAdmin)}
+          onNavigate={(path) => navigateToPath(path)}
+        />
+      </Suspense>
+    );
+  }
+
+  if (locationState.area === 'super-admin') {
+    return (
+      <Suspense
+        fallback={
+          <main className="auth-main">
+            <div className="loading-state" role="status">
+              <p>Loading Super Admin Control Center…</p>
+            </div>
+          </main>
+        }
+      >
+        <SuperAdminApp
+          section={locationState.section}
+          selectedGymId={locationState.gymId}
+          hasGymSession={Boolean(session)}
+          onNavigatePath={(path) => navigateToPath(path)}
+          onGymSignedIn={(nextSess) => {
+            setSession(nextSess);
+            navigateToPath('/desk');
+          }}
+          onNeedsWorkspaceSetup={() => navigateToPath('/setup')}
+        />
+      </Suspense>
+    );
+  }
+
+  if (locationState.area === 'forgot-password') {
+    return (
+      <Suspense
+        fallback={
+          <main className="auth-main">
+            <div className="loading-state" role="status">
+              <p>Loading password recovery…</p>
+            </div>
+          </main>
+        }
+      >
+        <ForgotPasswordView
+          onBackToLogin={() => navigateToPath('/login')}
+          onBackHome={() => navigateToPath('/')}
+        />
+      </Suspense>
+    );
+  }
+
+  if (gymSuspended) {
+    return (
+      <div className="auth-page">
+        <main className="auth-main">
+          <section className="card" style={{ maxInlineSize: '540px', width: '100%' }}>
+            <div className="brand-mark" style={{ marginBlockEnd: '1rem' }}>
+              <span className="brand-badge brand-badge-lime" aria-hidden="true">
+                <IconDumbbell />
+              </span>
+              <span style={{ fontWeight: 800 }}>GYM OS</span>
+            </div>
+            <div className="alert alert-error" role="alert" style={{ marginBlockEnd: '1rem' }}>
+              <IconShield />
+              <div>
+                <strong>Workspace Suspended</strong>
+                <div style={{ marginBlockStart: '0.25rem' }}>
+                  Your gym workspace has been suspended by the platform administrator. Contact
+                  support to review your subscription or account status.
+                </div>
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => navigateToPath('/contact')}
+              >
+                Contact Support
+              </button>
+              <button type="button" className="btn btn-secondary" onClick={handleSignOut}>
+                Sign out
+              </button>
+            </div>
+          </section>
+        </main>
+      </div>
     );
   }
 
@@ -347,6 +519,7 @@ export function App() {
             setWorkspacePrompt(null);
             setSession(nextSession);
             setRoute('dashboard');
+            navigateToPath('/desk', true);
             bumpRefresh();
           }}
           onSignOut={handleSignOut}
@@ -358,14 +531,24 @@ export function App() {
   if (!session) {
     return (
       <LoginView
+        initialTab={locationState.area === 'register' ? 'signup' : 'signin'}
+        selectedPlanSlug={selectedPlanSlug}
+        onBackHome={() => navigateToPath('/')}
+        onForgotPassword={() => navigateToPath('/forgot-password')}
         onSignedIn={(nextSession) => {
           setWorkspacePrompt(null);
           setSession(nextSession);
           setRoute('dashboard');
+          navigateToPath('/desk', true);
           bumpRefresh();
+        }}
+        onSuperAdminSignedIn={(adminProf) => {
+          setSuperAdmin(adminProf);
+          navigateToPath('/super-admin', true);
         }}
         onNeedsWorkspaceSetup={(prompt) => {
           setWorkspacePrompt(prompt);
+          navigateToPath('/setup', true);
         }}
       />
     );
