@@ -1877,23 +1877,35 @@ export class SupabaseGymService implements GymDataService {
     }));
   }
 
-  async sendStaffPasswordReset(email: string): Promise<void> {
+  async resetStaffPassword(authUserId: string, newPassword: string): Promise<void> {
     const { user } = await this.requireContext();
     this.requireCapability(
       getRoleCapabilities(user.role).manageStaff,
-      'Only a Gym Owner can send staff password reset emails.',
+      'Only a Gym Owner can reset staff passwords.',
     );
-    const cleanEmail = email.trim().toLowerCase();
-    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      throw new ServiceError('VALIDATION', 'Enter a valid staff email address.');
+    if (authUserId === user.auth_user_id) {
+      throw new ServiceError(
+        'VALIDATION',
+        'Use your account settings to change your own owner password.',
+      );
+    }
+    if (!newPassword || newPassword.trim().length < 6) {
+      throw new ServiceError('VALIDATION', 'Password must be at least 6 characters.');
     }
 
     const sb = this.client();
-    const { error } = await sb.auth.resetPasswordForEmail(cleanEmail, {
-      redirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
+    const { error } = await sb.rpc('reset_staff_password', {
+      p_staff_user_id: authUserId,
+      p_new_password: newPassword,
     });
     if (error) {
-      throw new ServiceError('VALIDATION', error.message);
+      if (error.code === 'PGRST202') {
+        throw new ServiceError(
+          'SCHEMA_MISSING',
+          'Direct staff password reset requires running supabase/migrations/011_staff_direct_password_reset.sql in your Supabase SQL Editor.',
+        );
+      }
+      throw mapPgError(error, 'Unable to reset staff password.');
     }
   }
 }

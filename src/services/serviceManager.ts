@@ -128,11 +128,11 @@ export const gymService: GymDataService = {
     }
     return svc.removeStaffAccount(authUserId);
   },
-  sendStaffPasswordReset: (email) => {
+  resetStaffPassword: (authUserId, newPassword) => {
     const svc = getActiveService();
-    if (!svc.sendStaffPasswordReset) {
-      throw new ServiceError('VALIDATION', 'Password reset email is unavailable.');
+    if (!svc.resetStaffPassword) {
+      throw new ServiceError('VALIDATION', 'Staff password reset is unavailable.');
     }
-    return svc.sendStaffPasswordReset(email);
+    return svc.resetStaffPassword(authUserId, newPassword);
   },
 };

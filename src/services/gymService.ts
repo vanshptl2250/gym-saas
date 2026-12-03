@@ -163,5 +163,5 @@ export interface GymDataService {
   ): Promise<UserProfile>;
   toggleStaffActive?(authUserId: string, active: boolean): Promise<UserProfile>;
   removeStaffAccount?(authUserId: string): Promise<void>;
-  sendStaffPasswordReset?(email: string): Promise<void>;
+  resetStaffPassword?(authUserId: string, newPassword: string): Promise<void>;
 }

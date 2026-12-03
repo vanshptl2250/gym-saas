@@ -70,13 +70,23 @@ export function StaffView({
   const [confirmRemove, setConfirmRemove] = useState<UserProfile | null>(null);
   const [removing, setRemoving] = useState(false);
 
+  const [resetTarget, setResetTarget] = useState<UserProfile | null>(null);
+  const [resetPassword, setResetPassword] = useState('');
+  const [resetConfirmPassword, setResetConfirmPassword] = useState('');
+  const [resetDirty, setResetDirty] = useState<Record<string, boolean>>({});
+  const [resetTouched, setResetTouched] = useState<Record<string, boolean>>({});
+  const [resettingPass, setResettingPass] = useState(false);
+  const [resetError, setResetError] = useState<string | null>(null);
+
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [resettingId, setResettingId] = useState<string | null>(null);
 
   const createFormId = useId();
   const editFormId = useId();
   const editNameErrorId = useId();
   const editEmailErrorId = useId();
+  const resetFormId = useId();
+  const resetPassErrorId = useId();
+  const resetConfirmErrorId = useId();
   const tableCaptionId = useId();
 
   useEffect(() => {
@@ -152,6 +162,15 @@ export function StaffView({
     setEditError(null);
   }
 
+  function openResetPasswordDialog(member: UserProfile) {
+    setResetTarget(member);
+    setResetPassword('');
+    setResetConfirmPassword('');
+    setResetDirty({});
+    setResetTouched({});
+    setResetError(null);
+  }
+
   const nameError =
     touched.fullName && fullName.trim().length < 2
       ? 'Error: Enter staff full name (minimum 2 characters).'
@@ -178,6 +197,15 @@ export function StaffView({
   const editEmailError =
     editTouched.email && !isValidEmail(editEmailTrimmed)
       ? 'Error: Enter a valid login email address in the format name@example.com.'
+      : null;
+
+  const resetPasswordError =
+    resetTouched.password && resetPassword.trim().length < 6
+      ? 'Error: Password must be at least 6 characters.'
+      : null;
+  const resetConfirmError =
+    resetTouched.confirmPassword && resetConfirmPassword !== resetPassword
+      ? 'Error: Passwords do not match.'
       : null;
 
   async function handleCreateSubmit(e: FormEvent<HTMLFormElement>) {
@@ -312,18 +340,40 @@ export function StaffView({
     }
   }
 
-  async function handleSendPasswordReset(member: UserProfile) {
-    setResettingId(member.auth_user_id);
+  async function handleResetPasswordSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!resetTarget) return;
+    setResetDirty({ password: true, confirmPassword: true });
+    setResetTouched({ password: true, confirmPassword: true });
+    setResetError(null);
+
+    if (resetPassword.trim().length < 6) {
+      document.getElementById('reset-new-pass')?.focus();
+      return;
+    }
+    if (resetConfirmPassword !== resetPassword) {
+      document.getElementById('reset-confirm-pass')?.focus();
+      return;
+    }
+
+    setResettingPass(true);
     try {
-      await gymService.sendStaffPasswordReset?.(member.email);
-      onNotify('success', `Password reset email sent to ${member.email}.`);
-    } catch (err) {
+      await gymService.resetStaffPassword?.(resetTarget.auth_user_id, resetPassword);
+      const staffName = resetTarget.full_name;
+      const staffEmail = resetTarget.email;
+      setResetTarget(null);
+      setResetPassword('');
+      setResetConfirmPassword('');
       onNotify(
-        'error',
-        err instanceof ServiceError ? err.message : 'Could not send password reset email.',
+        'success',
+        `Password updated for ${staffName} (${staffEmail}). They can sign in now with the new password.`,
+      );
+    } catch (err) {
+      setResetError(
+        err instanceof ServiceError ? err.message : 'Unable to reset staff password.',
       );
     } finally {
-      setResettingId(null);
+      setResettingPass(false);
     }
   }
 
@@ -528,7 +578,6 @@ export function StaffView({
                 const isSelf = member.auth_user_id === currentUserId;
                 const isOwnerRow = member.role === 'owner';
                 const rowBusy = busyId === member.auth_user_id;
-                const rowResetting = resettingId === member.auth_user_id;
 
                 return (
                   <tr key={member.auth_user_id}>
@@ -599,10 +648,10 @@ export function StaffView({
                           <button
                             type="button"
                             className="btn btn-secondary btn-sm"
-                            disabled={rowResetting || !member.active}
-                            onClick={() => void handleSendPasswordReset(member)}
+                            disabled={rowBusy}
+                            onClick={() => openResetPasswordDialog(member)}
                           >
-                            {rowResetting ? 'Sending…' : 'Reset Pass'}
+                            Reset Pass
                           </button>
                           <button
                             type="button"
@@ -903,6 +952,119 @@ export function StaffView({
                 {editEmailError}
               </div>
             ) : null}
+          </div>
+        </form>
+      </ModalDialog>
+
+      {/* Reset Staff Password Modal */}
+      <ModalDialog
+        open={Boolean(resetTarget)}
+        title={resetTarget ? `Reset Password — ${resetTarget.full_name}` : 'Reset Staff Password'}
+        wide
+        onClose={() => {
+          if (!resettingPass) setResetTarget(null);
+        }}
+        allowLightDismiss={!resettingPass}
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={resettingPass}
+              onClick={() => setResetTarget(null)}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form={resetFormId}
+              className="btn btn-primary"
+              disabled={resettingPass}
+            >
+              {resettingPass ? 'Updating…' : 'Update Password'}
+            </button>
+          </>
+        }
+      >
+        <form id={resetFormId} className="form-stack" onSubmit={handleResetPasswordSubmit} noValidate>
+          {resetError ? (
+            <div className="alert alert-error" role="alert">
+              <span>{resetError}</span>
+            </div>
+          ) : null}
+
+          {resetTarget ? (
+            <div
+              className="member-id-pill"
+              style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}
+            >
+              <span className="member-id-pill-label">Login email</span>
+              <span className="member-id-pill-code">{resetTarget.email}</span>
+              <span className="badge badge-info">{getRoleCapabilities(resetTarget.role).label}</span>
+            </div>
+          ) : null}
+
+          <div className="form-row">
+            <div className="field">
+              <label htmlFor="reset-new-pass" className="field-label">
+                New password <span aria-hidden="true">*</span>
+              </label>
+              <PasswordInput
+                id="reset-new-pass"
+                name="new_password"
+                autoFocus
+                autoComplete="new-password"
+                placeholder="Min 6 characters"
+                minLength={6}
+                required
+                value={resetPassword}
+                onChange={(e) => {
+                  setResetPassword(e.target.value);
+                  setResetDirty((d) => ({ ...d, password: true }));
+                }}
+                onBlur={() => {
+                  if (resetDirty.password) setResetTouched((t) => ({ ...t, password: true }));
+                }}
+                aria-invalid={resetPasswordError ? 'true' : 'false'}
+                aria-describedby={resetPasswordError ? resetPassErrorId : undefined}
+              />
+              {resetPasswordError ? (
+                <div id={resetPassErrorId} className="field-error">
+                  {resetPasswordError}
+                </div>
+              ) : null}
+            </div>
+
+            <div className="field">
+              <label htmlFor="reset-confirm-pass" className="field-label">
+                Confirm new password <span aria-hidden="true">*</span>
+              </label>
+              <PasswordInput
+                id="reset-confirm-pass"
+                name="confirm_password"
+                autoComplete="new-password"
+                placeholder="Re-enter new password"
+                minLength={6}
+                required
+                value={resetConfirmPassword}
+                onChange={(e) => {
+                  setResetConfirmPassword(e.target.value);
+                  setResetDirty((d) => ({ ...d, confirmPassword: true }));
+                }}
+                onBlur={() => {
+                  if (resetDirty.confirmPassword) {
+                    setResetTouched((t) => ({ ...t, confirmPassword: true }));
+                  }
+                }}
+                aria-invalid={resetConfirmError ? 'true' : 'false'}
+                aria-describedby={resetConfirmError ? resetConfirmErrorId : undefined}
+              />
+              {resetConfirmError ? (
+                <div id={resetConfirmErrorId} className="field-error">
+                  {resetConfirmError}
+                </div>
+              ) : null}
+            </div>
           </div>
         </form>
       </ModalDialog>

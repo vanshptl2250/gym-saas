@@ -236,7 +236,7 @@ export function SettingsView({
             </span>
           </div>
           <p style={{ margin: '0 0 1rem', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
-            Create staff logins with permanent passwords, edit names or roles, send password resets,
+            Create staff logins with permanent passwords, edit details, reset passwords directly,
             disable access, or remove team members in the dedicated Staff workspace.
           </p>
 
