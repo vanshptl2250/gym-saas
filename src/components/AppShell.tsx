@@ -245,10 +245,6 @@ export function AppShell({
             Sign out
           </button>
         </div>
-
-        <div className="sidebar-theme-row">
-          <ThemeToggle compact />
-        </div>
       </div>
     );
   }
@@ -628,6 +624,10 @@ export function AppShell({
           </div>
         </div>
       </ModalDialog>
+
+      <div className="theme-floating-bottom-right theme-floating-app-shell no-print">
+        <ThemeToggle compact />
+      </div>
     </div>
   );
 }

@@ -216,7 +216,7 @@ export function WorkspaceSetupView({
           </section>
         </div>
       </main>
-      <div className="theme-floating-bottom-left">
+      <div className="theme-floating-bottom-right">
         <ThemeToggle compact />
       </div>
     </div>

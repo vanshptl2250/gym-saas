@@ -270,16 +270,6 @@ export function App() {
     setQrGymId(gymId);
   }
 
-  function exitQrScanner() {
-    const url = new URL(window.location.href);
-    url.searchParams.delete('checkin');
-    window.history.pushState({}, '', url.toString());
-    setQrGymId(null);
-    if (session) {
-      bumpRefresh();
-    }
-  }
-
   function openNewMemberDialog() {
     if (!caps?.manageMembers) return;
     setEditingMember(null);
@@ -320,7 +310,7 @@ export function App() {
           </main>
         }
       >
-        <QrCheckinView gymId={qrGymId} onExitToDesk={exitQrScanner} />
+        <QrCheckinView gymId={qrGymId} />
       </Suspense>
     );
   }

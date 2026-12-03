@@ -4,6 +4,10 @@
   box-sizing: border-box;
 }
 
+html {
+  scroll-padding-bottom: calc(3.75rem + env(safe-area-inset-bottom, 0px));
+}
+
 html,
 body {
   margin: 0;
@@ -339,18 +343,25 @@ textarea {
   padding: 0;
 }
 
-.theme-floating-bottom-left {
+@media (pointer: coarse) {
+  .theme-switch-compact {
+    inline-size: 44px;
+    block-size: 44px;
+    min-block-size: 44px;
+  }
+}
+
+.theme-floating-bottom-right {
   position: fixed;
-  inset-block-end: 1rem;
-  inset-inline-start: 1rem;
+  inset-block-end: max(1rem, env(safe-area-inset-bottom, 0px));
+  inset-inline-end: max(1rem, env(safe-area-inset-right, 0px));
   z-index: 30;
 }
 
-.sidebar-theme-row {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  padding-block-start: 0.25rem;
+@media (max-width: 819px) {
+  .theme-floating-app-shell {
+    inset-block-end: calc(4.4rem + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 .theme-when-dark {
@@ -1735,7 +1746,7 @@ dialog.modal-dialog[open] {
 /* Toast Notifications Region (persistent-toast-notifications pattern) */
 .toast-region {
   position: fixed;
-  inset-block-end: 4.5rem;
+  inset-block-end: calc(7.6rem + env(safe-area-inset-bottom, 0px));
   inset-inline-end: 1rem;
   z-index: 50;
   display: flex;
@@ -1747,7 +1758,7 @@ dialog.modal-dialog[open] {
 
 @media (min-width: 820px) {
   .toast-region {
-    inset-block-end: 1.5rem;
+    inset-block-end: 4.35rem;
     inset-inline-end: 1.5rem;
   }
 }
@@ -3027,30 +3038,6 @@ dialog.modal-dialog[open] {
 .qr-minimal-time {
   font-size: 0.82rem;
   color: var(--text-secondary);
-}
-
-.qr-minimal-footer {
-  display: flex;
-  justify-content: center;
-  padding-block-start: 0.35rem;
-  border-block-start: 1px solid var(--border-subtle);
-}
-
-.qr-minimal-desk-link {
-  border: 0;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 0.82rem;
-  font-weight: 600;
-  cursor: pointer;
-  padding: 0.35rem 0.65rem;
-  border-radius: var(--radius-sm);
-  transition: color 140ms ease, background-color 140ms ease;
-}
-
-.qr-minimal-desk-link:hover {
-  color: var(--accent-text);
-  background: var(--bg-subtle);
 }
 
 /* Excel Member Import */

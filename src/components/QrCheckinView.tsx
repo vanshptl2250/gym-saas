@@ -7,10 +7,9 @@ import { ThemeToggle } from './ThemeToggle';
 
 interface QrCheckinViewProps {
   gymId: string;
-  onExitToDesk: () => void;
 }
 
-export function QrCheckinView({ gymId, onExitToDesk }: QrCheckinViewProps) {
+export function QrCheckinView({ gymId }: QrCheckinViewProps) {
   const [gymInfo, setGymInfo] = useState<QrGymInfo | null>(null);
   const [loadingGym, setLoadingGym] = useState(true);
   const [memberCode, setMemberCode] = useState('');
@@ -150,14 +149,9 @@ export function QrCheckinView({ gymId, onExitToDesk }: QrCheckinViewProps) {
             </form>
           )}
 
-          <div className="qr-minimal-footer">
-            <button type="button" className="qr-minimal-desk-link" onClick={onExitToDesk}>
-              Staff Desk →
-            </button>
-          </div>
         </section>
       </main>
-      <div className="theme-floating-bottom-left">
+      <div className="theme-floating-bottom-right">
         <ThemeToggle compact />
       </div>
     </div>
