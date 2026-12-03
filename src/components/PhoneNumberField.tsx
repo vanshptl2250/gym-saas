@@ -22,7 +22,7 @@ export function PhoneNumberField({
   phone,
   disabled = false,
   error = null,
-  hint = '10-digit number',
+  hint,
   onCountryCodeChange,
   onPhoneChange,
   onPhoneBlur,
@@ -33,25 +33,21 @@ export function PhoneNumberField({
   const errorId = `${idPrefix}-phone-error`;
 
   const hasCurrentCode = COUNTRY_PHONE_OPTIONS.some((c) => c.dial === countryCode);
+  const describedBy = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(' ');
 
   return (
     <div className="field">
       <label htmlFor={phoneId} className="field-label">
         {label} {required ? <span aria-hidden="true">*</span> : null}
       </label>
-      {hint ? (
-        <span id={hintId} className="field-hint">
-          {hint}
-        </span>
-      ) : null}
-      <div className="phone-input-group">
+      <div className={`phone-control${error ? ' is-invalid' : ''}${disabled ? ' is-disabled' : ''}`}>
         <label htmlFor={countryId} className="visually-hidden">
           Country code for {label}
         </label>
         <select
           id={countryId}
           name="phone_country_code"
-          className="field-select phone-country-select"
+          className="phone-country-select"
           disabled={disabled}
           value={countryCode}
           onChange={(e) => onCountryCodeChange(e.target.value)}
@@ -61,7 +57,7 @@ export function PhoneNumberField({
           ) : null}
           {COUNTRY_PHONE_OPTIONS.map((c) => (
             <option key={c.code} value={c.dial}>
-              {c.label}
+              {c.code} ({c.dial})
             </option>
           ))}
         </select>
@@ -69,21 +65,25 @@ export function PhoneNumberField({
           id={phoneId}
           name="phone"
           type="tel"
+          autoComplete="tel-national"
           inputMode="numeric"
           maxLength={14}
           placeholder="10-digit number"
-          className="field-input"
+          className="phone-number-input"
           required={required}
           disabled={disabled}
           value={phone}
           onChange={(e) => onPhoneChange(e.target.value)}
           onBlur={onPhoneBlur}
           aria-invalid={error ? 'true' : 'false'}
-          aria-describedby={
-            error ? `${hint ? `${hintId} ` : ''}${errorId}` : hint ? hintId : undefined
-          }
+          aria-describedby={describedBy || undefined}
         />
       </div>
+      {hint && !error ? (
+        <span id={hintId} className="field-hint">
+          {hint}
+        </span>
+      ) : null}
       {error ? (
         <div id={errorId} className="field-error">
           {error}

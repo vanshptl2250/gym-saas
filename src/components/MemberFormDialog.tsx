@@ -34,10 +34,12 @@ export function MemberFormDialog({
   const [notes, setNotes] = useState('');
   const [createdMember, setCreatedMember] = useState<Member | null>(null);
 
+  const [dirty, setDirty] = useState<Record<string, boolean>>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
+  const formId = useId();
   const nameErrorId = useId();
   const emailErrorId = useId();
   const joinedErrorId = useId();
@@ -66,6 +68,7 @@ export function MemberFormDialog({
       setStatus('inactive');
       setNotes('');
     }
+    setDirty({});
     setTouched({});
     setSubmitError(null);
   }, [open, editingMember]);
@@ -89,6 +92,7 @@ export function MemberFormDialog({
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    setDirty({ fullName: true, phone: true, email: true, joinedAt: true });
     setTouched({ fullName: true, phone: true, email: true, joinedAt: true });
     setSubmitError(null);
 
@@ -142,8 +146,46 @@ export function MemberFormDialog({
       ? `Edit ${editingMember.full_name}`
       : 'Add New Member';
 
+  const modalFooter = createdMember ? (
+    <>
+      <button
+        type="button"
+        className={onAssignPlanNow ? 'btn btn-secondary' : 'btn btn-primary'}
+        autoFocus={!onAssignPlanNow}
+        onClick={() => {
+          if (onViewProfile) {
+            onViewProfile(createdMember);
+          } else {
+            onClose();
+          }
+        }}
+      >
+        {onAssignPlanNow ? 'Skip & View Profile' : 'View Profile →'}
+      </button>
+      {onAssignPlanNow ? (
+        <button
+          type="button"
+          className="btn btn-primary"
+          autoFocus
+          onClick={() => onAssignPlanNow(createdMember)}
+        >
+          Assign Plan Now →
+        </button>
+      ) : null}
+    </>
+  ) : (
+    <>
+      <button type="button" className="btn btn-secondary" disabled={saving} onClick={onClose}>
+        Cancel
+      </button>
+      <button type="submit" form={formId} className="btn btn-primary" disabled={saving}>
+        {saving ? 'Saving…' : editingMember ? 'Save Changes' : 'Create Member'}
+      </button>
+    </>
+  );
+
   return (
-    <ModalDialog open={open} title={dialogTitle} onClose={onClose} wide>
+    <ModalDialog open={open} title={dialogTitle} onClose={onClose} wide footer={modalFooter}>
       {createdMember ? (
         <div className="form-stack">
           <div className="alert alert-success" role="status">
@@ -179,42 +221,13 @@ export function MemberFormDialog({
               </span>
             </div>
           ) : null}
-
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.625rem', flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className={onAssignPlanNow ? 'btn btn-secondary' : 'btn btn-primary'}
-              autoFocus={!onAssignPlanNow}
-              onClick={() => {
-                if (onViewProfile) {
-                  onViewProfile(createdMember);
-                } else {
-                  onClose();
-                }
-              }}
-            >
-              {onAssignPlanNow ? 'Skip & View Profile' : 'View Profile →'}
-            </button>
-            {onAssignPlanNow ? (
-              <button
-                type="button"
-                className="btn btn-primary"
-                autoFocus
-                onClick={() => onAssignPlanNow(createdMember)}
-              >
-                Assign Plan Now →
-              </button>
-            ) : null}
-          </div>
         </div>
       ) : (
-        <form className="form-stack" onSubmit={handleSubmit} noValidate>
+        <form id={formId} className="form-stack member-modal-form" onSubmit={handleSubmit} noValidate>
           {editingMember ? (
-            <div className="alert alert-info">
-              <span>
-                <strong>Member Attendance ID:</strong>{' '}
-                <span className="mono">{editingMember.member_code}</span>
-              </span>
+            <div className="member-id-pill">
+              <span className="member-id-pill-label">Attendance ID</span>
+              <span className="mono member-id-pill-code">{editingMember.member_code}</span>
             </div>
           ) : null}
 
@@ -233,12 +246,21 @@ export function MemberFormDialog({
                 id="mf-name"
                 name="full_name"
                 type="text"
+                autoComplete="name"
+                enterKeyHint="next"
+                placeholder="e.g. Aarav Sharma"
                 className="field-input"
                 required
-                autoFocus
                 value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                onBlur={() => setTouched((t) => ({ ...t, fullName: true }))}
+                onChange={(e) => {
+                  setFullName(e.target.value);
+                  setDirty((d) => ({ ...d, fullName: true }));
+                }}
+                onBlur={() => {
+                  if (dirty.fullName) {
+                    setTouched((t) => ({ ...t, fullName: true }));
+                  }
+                }}
                 aria-invalid={nameError ? 'true' : 'false'}
                 aria-describedby={nameError ? nameErrorId : undefined}
               />
@@ -256,37 +278,20 @@ export function MemberFormDialog({
               countryCode={countryCode}
               phone={phone}
               error={phoneError}
-              hint="Select country & enter 10 digits"
               onCountryCodeChange={setCountryCode}
-              onPhoneChange={setPhone}
-              onPhoneBlur={() => setTouched((t) => ({ ...t, phone: true }))}
+              onPhoneChange={(next) => {
+                setPhone(next);
+                setDirty((d) => ({ ...d, phone: true }));
+              }}
+              onPhoneBlur={() => {
+                if (dirty.phone) {
+                  setTouched((t) => ({ ...t, phone: true }));
+                }
+              }}
             />
           </div>
 
           <div className="form-row">
-            <div className="field">
-              <label htmlFor="mf-email" className="field-label">
-                Email (optional)
-              </label>
-              <input
-                id="mf-email"
-                name="email"
-                type="email"
-                className="field-input"
-                spellCheck={false}
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                onBlur={() => setTouched((t) => ({ ...t, email: true }))}
-                aria-invalid={emailError ? 'true' : 'false'}
-                aria-describedby={emailError ? emailErrorId : undefined}
-              />
-              {emailError ? (
-                <div id={emailErrorId} className="field-error">
-                  {emailError}
-                </div>
-              ) : null}
-            </div>
-
             <div className="field">
               <label htmlFor="mf-joined" className="field-label">
                 Joined date <span aria-hidden="true">*</span>
@@ -298,8 +303,15 @@ export function MemberFormDialog({
                 className="field-input"
                 required
                 value={joinedAt}
-                onChange={(e) => setJoinedAt(e.target.value)}
-                onBlur={() => setTouched((t) => ({ ...t, joinedAt: true }))}
+                onChange={(e) => {
+                  setJoinedAt(e.target.value);
+                  setDirty((d) => ({ ...d, joinedAt: true }));
+                }}
+                onBlur={() => {
+                  if (dirty.joinedAt) {
+                    setTouched((t) => ({ ...t, joinedAt: true }));
+                  }
+                }}
                 aria-invalid={joinedError ? 'true' : 'false'}
                 aria-describedby={joinedError ? joinedErrorId : undefined}
               />
@@ -309,84 +321,136 @@ export function MemberFormDialog({
                 </div>
               ) : null}
             </div>
-          </div>
 
-          {editingMember ? (
-            <div className="form-row">
-              <div className="field">
-                <label htmlFor="mf-dob" className="field-label">
-                  Date of birth (optional)
-                </label>
-                <input
-                  id="mf-dob"
-                  name="date_of_birth"
-                  type="date"
-                  className="field-input"
-                  value={dob}
-                  onChange={(e) => setDob(e.target.value)}
-                />
-              </div>
-
-              <fieldset className="radio-group">
-                <legend>Account status</legend>
-                <label className="radio-option">
-                  <input
-                    type="radio"
-                    name="member_status"
-                    value="active"
-                    checked={status === 'active'}
-                    onChange={() => setStatus('active')}
-                  />
-                  <span>Active</span>
-                </label>
-                <label className="radio-option">
-                  <input
-                    type="radio"
-                    name="member_status"
-                    value="inactive"
-                    checked={status === 'inactive'}
-                    onChange={() => setStatus('inactive')}
-                  />
-                  <span>Inactive</span>
-                </label>
-              </fieldset>
-            </div>
-          ) : (
             <div className="field">
               <label htmlFor="mf-dob" className="field-label">
-                Date of birth (optional)
+                Date of birth <span className="field-optional">Optional</span>
               </label>
               <input
                 id="mf-dob"
                 name="date_of_birth"
                 type="date"
+                autoComplete="bday"
                 className="field-input"
                 value={dob}
                 onChange={(e) => setDob(e.target.value)}
               />
             </div>
+          </div>
+
+          {editingMember ? (
+            <div className="form-row">
+              <div className="field">
+                <label htmlFor="mf-email" className="field-label">
+                  Email <span className="field-optional">Optional</span>
+                </label>
+                <input
+                  id="mf-email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  enterKeyHint="next"
+                  placeholder="member@example.com"
+                  className="field-input"
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    setDirty((d) => ({ ...d, email: true }));
+                  }}
+                  onBlur={() => {
+                    if (dirty.email) {
+                      setTouched((t) => ({ ...t, email: true }));
+                    }
+                  }}
+                  aria-invalid={emailError ? 'true' : 'false'}
+                  aria-describedby={emailError ? emailErrorId : undefined}
+                />
+                {emailError ? (
+                  <div id={emailErrorId} className="field-error">
+                    {emailError}
+                  </div>
+                ) : null}
+              </div>
+
+              <fieldset className="member-status-fieldset">
+                <legend className="field-label">Account status</legend>
+                <div className="radio-group member-status-group">
+                  <label className="radio-option">
+                    <input
+                      type="radio"
+                      name="member_status"
+                      value="active"
+                      checked={status === 'active'}
+                      onChange={() => setStatus('active')}
+                    />
+                    <span>Active</span>
+                  </label>
+                  <label className="radio-option">
+                    <input
+                      type="radio"
+                      name="member_status"
+                      value="inactive"
+                      checked={status === 'inactive'}
+                      onChange={() => setStatus('inactive')}
+                    />
+                    <span>Inactive</span>
+                  </label>
+                </div>
+              </fieldset>
+            </div>
+          ) : (
+            <div className="field">
+              <label htmlFor="mf-email" className="field-label">
+                Email <span className="field-optional">Optional</span>
+              </label>
+              <input
+                id="mf-email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="next"
+                placeholder="member@example.com"
+                className="field-input"
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setDirty((d) => ({ ...d, email: true }));
+                }}
+                onBlur={() => {
+                  if (dirty.email) {
+                    setTouched((t) => ({ ...t, email: true }));
+                  }
+                }}
+                aria-invalid={emailError ? 'true' : 'false'}
+                aria-describedby={emailError ? emailErrorId : undefined}
+              />
+              {emailError ? (
+                <div id={emailErrorId} className="field-error">
+                  {emailError}
+                </div>
+              ) : null}
+            </div>
           )}
 
           <div className="field">
             <label htmlFor="mf-notes" className="field-label">
-              Notes (optional)
+              Notes <span className="field-optional">Optional</span>
             </label>
             <textarea
               id="mf-notes"
               name="notes"
-              className="field-textarea"
+              rows={2}
+              placeholder="Batch timing, fitness goal, or health notes"
+              className="field-textarea member-notes-textarea"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
             />
-          </div>
-
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.625rem' }}>
-            <button type="button" className="btn btn-secondary" onClick={onClose}>
-              Cancel
-            </button>
-            <button type="submit" className="btn btn-primary" disabled={saving}>
-              {saving ? 'Saving…' : editingMember ? 'Save Changes' : 'Create Member'}
-            </button>
           </div>
         </form>
       )}

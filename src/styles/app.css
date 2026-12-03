@@ -1206,9 +1206,19 @@ dialog.modal-dialog[open] {
 }
 
 .field-label {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.35rem;
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--text-primary);
+}
+
+.field-optional {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-muted);
 }
 
 .field-hint {
@@ -1252,7 +1262,7 @@ dialog.modal-dialog[open] {
 .field-select:is(:user-invalid, [aria-invalid='true']),
 .field-textarea:is(:user-invalid, [aria-invalid='true']) {
   border-color: var(--danger);
-  background: var(--danger-soft);
+  box-shadow: 0 0 0 3px var(--danger-soft);
 }
 
 .field-error {
@@ -2779,23 +2789,122 @@ dialog.modal-dialog[open] {
   }
 }
 
-/* Country Dial + 10-Digit Phone Field */
-.phone-input-group {
-  display: grid;
-  grid-template-columns: minmax(122px, 148px) minmax(0, 1fr);
-  gap: 0.45rem;
+/* Unified Country Dial + 10-Digit Phone Control */
+.phone-control {
+  display: flex;
   align-items: stretch;
+  inline-size: 100%;
+  min-block-size: 46px;
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  overflow: hidden;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.phone-control:focus-within {
+  border-color: var(--accent);
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.phone-control.is-invalid {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 3px var(--danger-soft);
+}
+
+.phone-control.is-disabled {
+  background: var(--bg-subtle);
+  opacity: 0.72;
+}
+
+.phone-control :is(select, input):focus-visible {
+  outline: none;
 }
 
 .phone-country-select {
-  min-inline-size: 0;
+  flex: 0 0 auto;
+  inline-size: auto;
+  min-inline-size: 88px;
+  max-inline-size: 122px;
+  padding: 0.5rem 0.55rem;
+  border: 0;
+  border-inline-end: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
+  cursor: pointer;
 }
 
-@media (max-width: 420px) {
-  .phone-input-group {
-    grid-template-columns: 1fr;
+.phone-number-input {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  padding: 0.55rem 0.75rem;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: max(1rem, 1em);
+}
+
+@media (pointer: coarse) {
+  .phone-control {
+    min-block-size: 50px;
   }
+}
+
+/* Clean Member Modal Framing */
+.member-modal-form {
+  gap: 0.95rem;
+}
+
+.member-id-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  align-self: flex-start;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.82rem;
+}
+
+.member-id-pill-label {
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.member-id-pill-code {
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
+.member-notes-textarea {
+  min-block-size: 74px;
+}
+
+.member-status-fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.member-status-fieldset > legend {
+  padding: 0;
+}
+
+.member-status-group {
+  min-block-size: 46px;
+  padding: 0.25rem 0.85rem;
+  align-items: center;
+  border-color: var(--border-input);
+  background: var(--bg-surface);
 }
 
 /* Ultra-Minimal Member QR Check-In Screen */
