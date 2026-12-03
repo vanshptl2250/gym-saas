@@ -545,7 +545,7 @@ export function DashboardView({
                         validity={m.validity}
                         daysRemaining={m.days_remaining}
                       />
-                      {caps.managePlans ? (
+                      {caps.assignPlans ? (
                         <button
                           type="button"
                           className="btn btn-secondary btn-sm"

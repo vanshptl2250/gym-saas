@@ -1,14 +1,14 @@
 import type { MemberAccountStatus, ValidityBadge } from '../types/domain';
 
 /**
- * Returns a member's effective account status: an expired membership
- * automatically makes the account inactive until a new plan is assigned/renewed.
+ * Returns a member's effective account status: accounts without a current or upcoming plan
+ * ('none' or 'expired') remain inactive until an active/upcoming plan is assigned or renewed.
  */
 export function resolveEffectiveMemberStatus(
   rawStatus: MemberAccountStatus,
   validity: ValidityBadge,
 ): MemberAccountStatus {
-  if (validity === 'expired') {
+  if (validity === 'expired' || validity === 'none') {
     return 'inactive';
   }
   return rawStatus;

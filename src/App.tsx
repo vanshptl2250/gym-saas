@@ -252,7 +252,7 @@ export function App() {
   function openMemberProfile(memberId: string, knownMember?: MemberSummary) {
     const candidate = knownMember ?? quickMembers.find((m) => m.id === memberId);
     if (
-      caps?.managePlans &&
+      caps?.assignPlans &&
       candidate &&
       (candidate.status === 'inactive' || candidate.validity === 'expired')
     ) {
@@ -396,7 +396,7 @@ export function App() {
             onOpenMember={openMemberProfile}
             onNewMember={openNewMemberDialog}
             onRenewMember={(m) => {
-              if (caps?.managePlans) setAssignMember(m);
+              if (caps?.assignPlans) setAssignMember(m);
             }}
             onRecordPayment={openRecordPaymentDialog}
             onGoToSection={(r) => {
@@ -429,7 +429,7 @@ export function App() {
               onBack={() => setRoute('members')}
               onEditMember={openEditMemberDialog}
               onAssignOrRenew={(m) => {
-                if (!caps?.managePlans) return;
+                if (!caps?.assignPlans) return;
                 setAssignFallbackProfileId(null);
                 setAssignMember(m);
               }}
@@ -508,7 +508,7 @@ export function App() {
               }
             }}
             onAssignPlanNow={
-              caps.managePlans
+              caps.assignPlans
                 ? (savedMember) => {
                     const inactiveSummary: MemberSummary = {
                       ...savedMember,
@@ -536,9 +536,10 @@ export function App() {
           />
         ) : null}
 
-        {assignMember && caps?.managePlans ? (
+        {assignMember && caps?.assignPlans ? (
           <AssignMembershipDialog
             open={Boolean(assignMember)}
+            userRole={session.user.role}
             member={assignMember}
             onOpenProfileInstead={
               assignFallbackProfileId

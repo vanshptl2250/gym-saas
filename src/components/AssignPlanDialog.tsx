@@ -7,12 +7,14 @@ import {
   suggestRenewalStartDate,
 } from '../lib/date';
 import { formatInrFromPaise, paiseToInputString, parseInrToPaise } from '../lib/money';
+import { getRoleCapabilities } from '../lib/permissions';
 import { gymService, ServiceError } from '../services/serviceManager';
-import type { MemberSummary, MembershipPlan, PaymentMethod } from '../types/domain';
+import type { MemberSummary, MembershipPlan, PaymentMethod, UserRole } from '../types/domain';
 import { ModalDialog } from './ModalDialog';
 
 interface AssignMembershipDialogProps {
   open: boolean;
+  userRole: UserRole;
   member: MemberSummary | null;
   onOpenProfileInstead?: (() => void) | null;
   onClose: () => void;
@@ -21,17 +23,22 @@ interface AssignMembershipDialogProps {
 
 export function AssignMembershipDialog({
   open,
+  userRole,
   member,
   onOpenProfileInstead,
   onClose,
   onAssigned,
 }: AssignMembershipDialogProps) {
+  const caps = getRoleCapabilities(userRole);
+  const canRecordPayment = caps.recordPayments;
+  const canViewFinancials = caps.viewFinancials;
+
   const [plans, setPlans] = useState<MembershipPlan[]>([]);
   const [loadingPlans, setLoadingPlans] = useState(true);
   const [planId, setPlanId] = useState('');
   const [startDate, setStartDate] = useState(getTodayIstIso());
 
-  const [collectNow, setCollectNow] = useState(true);
+  const [collectNow, setCollectNow] = useState(canRecordPayment);
   const [amountInput, setAmountInput] = useState('');
   const [method, setMethod] = useState<PaymentMethod>('upi');
   const [reference, setReference] = useState('');
@@ -74,14 +81,14 @@ export function AssignMembershipDialog({
         if (!cancelled) setLoadingPlans(false);
       });
 
-    setCollectNow(true);
+    setCollectNow(canRecordPayment);
     setMethod('upi');
     setReference('');
     setNotes('');
     return () => {
       cancelled = true;
     };
-  }, [open, member]);
+  }, [open, member, canRecordPayment]);
 
   const selectedPlan = plans.find((p) => p.id === planId) ?? null;
   const computedEndDate =
@@ -120,7 +127,7 @@ export function AssignMembershipDialog({
         }
       | undefined;
 
-    if (collectNow) {
+    if (canRecordPayment && collectNow) {
       if (!parsedAmount.ok) {
         setError(parsedAmount.error);
         return;
@@ -184,7 +191,11 @@ export function AssignMembershipDialog({
           ) : plans.length === 0 ? (
             <div className="empty-state">
               <h3>No active membership plans</h3>
-              <p>Create or activate a plan under Membership Plans first.</p>
+              <p>
+                {caps.managePlans
+                  ? 'Create or activate a plan under Membership Plans first.'
+                  : 'Ask a Gym Owner or Branch Manager to add active plans under Membership Plans first.'}
+              </p>
             </div>
           ) : (
             <>
@@ -201,7 +212,8 @@ export function AssignMembershipDialog({
                   >
                     {plans.map((p) => (
                       <option key={p.id} value={p.id}>
-                        {p.name} — {p.duration_days} days ({formatInrFromPaise(p.price_paise)})
+                        {p.name} — {p.duration_days} days
+                        {canViewFinancials ? ` (${formatInrFromPaise(p.price_paise)})` : ''}
                       </option>
                     ))}
                   </select>
@@ -233,104 +245,115 @@ export function AssignMembershipDialog({
                         {formatIndiaDate(startDate)} → {formatIndiaDate(computedEndDate)}
                       </div>
                     </div>
-                    <div style={{ textAlign: 'end' }}>
-                      <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
-                        Plan fee
+                    {canViewFinancials ? (
+                      <div style={{ textAlign: 'end' }}>
+                        <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
+                          Plan fee
+                        </div>
+                        <div style={{ fontWeight: 700 }} className="tabular-nums">
+                          {formatInrFromPaise(selectedPlan.price_paise, { showDecimals: 'always' })}
+                        </div>
                       </div>
-                      <div style={{ fontWeight: 700 }} className="tabular-nums">
-                        {formatInrFromPaise(selectedPlan.price_paise, { showDecimals: 'always' })}
-                      </div>
-                    </div>
+                    ) : null}
                   </div>
                 </div>
               ) : null}
 
-              <fieldset className="radio-group" style={{ flexDirection: 'column', gap: '0.75rem' }}>
-                <legend>Manual Payment Entry (optional at assignment)</legend>
-                <label className="radio-option">
-                  <input
-                    type="checkbox"
-                    checked={collectNow}
-                    onChange={(e) => setCollectNow(e.target.checked)}
-                  />
+              {canRecordPayment ? (
+                <fieldset className="radio-group" style={{ flexDirection: 'column', gap: '0.75rem' }}>
+                  <legend>Manual Payment Entry (optional at assignment)</legend>
+                  <label className="radio-option">
+                    <input
+                      type="checkbox"
+                      checked={collectNow}
+                      onChange={(e) => setCollectNow(e.target.checked)}
+                    />
+                    <span>
+                      Record manual INR payment now (uncheck to activate membership with ₹0 paid /
+                      full dues)
+                    </span>
+                  </label>
+
+                  {collectNow ? (
+                    <div className="form-stack">
+                      <div className="form-row">
+                        <div className="field">
+                          <label htmlFor="am-amount" className="field-label">
+                            Amount received (₹ INR)
+                          </label>
+                          <input
+                            id="am-amount"
+                            type="text"
+                            inputMode="decimal"
+                            className="field-input tabular-nums"
+                            value={amountInput}
+                            onChange={(e) => setAmountInput(e.target.value)}
+                            aria-invalid={amountInvalid ? 'true' : 'false'}
+                            aria-describedby={amountInvalid ? amountErrorId : undefined}
+                          />
+                          {amountInvalid && !parsedAmount.ok ? (
+                            <div id={amountErrorId} className="field-error">
+                              Error: {parsedAmount.error}
+                            </div>
+                          ) : null}
+                        </div>
+
+                        <div className="field">
+                          <label htmlFor="am-method" className="field-label">
+                            Payment mode
+                          </label>
+                          <select
+                            id="am-method"
+                            className="field-select"
+                            value={method}
+                            onChange={(e) => setMethod(e.target.value as PaymentMethod)}
+                          >
+                            <option value="upi">UPI</option>
+                            <option value="cash">Cash</option>
+                            <option value="card">Card (POS)</option>
+                            <option value="bank_transfer">Bank Transfer (NEFT / IMPS)</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="form-row">
+                        <div className="field">
+                          <label htmlFor="am-ref" className="field-label">
+                            Reference / UTR (optional)
+                          </label>
+                          <input
+                            id="am-ref"
+                            type="text"
+                            className="field-input"
+                            placeholder="e.g. UPI-123456"
+                            value={reference}
+                            onChange={(e) => setReference(e.target.value)}
+                          />
+                        </div>
+                        <div className="field">
+                          <label htmlFor="am-notes" className="field-label">
+                            Notes (optional)
+                          </label>
+                          <input
+                            id="am-notes"
+                            type="text"
+                            className="field-input"
+                            value={notes}
+                            onChange={(e) => setNotes(e.target.value)}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ) : null}
+                </fieldset>
+              ) : (
+                <div className="alert alert-info" role="status">
                   <span>
-                    Record manual INR payment now (uncheck to activate membership with ₹0 paid / full
-                    dues)
+                    Confirming activates this member&apos;s account for the selected plan period.
+                    Payments are recorded separately by the Gym Owner or Manager.
                   </span>
-                </label>
-
-                {collectNow ? (
-                  <div className="form-stack">
-                    <div className="form-row">
-                      <div className="field">
-                        <label htmlFor="am-amount" className="field-label">
-                          Amount received (₹ INR)
-                        </label>
-                        <input
-                          id="am-amount"
-                          type="text"
-                          inputMode="decimal"
-                          className="field-input tabular-nums"
-                          value={amountInput}
-                          onChange={(e) => setAmountInput(e.target.value)}
-                          aria-invalid={amountInvalid ? 'true' : 'false'}
-                          aria-describedby={amountInvalid ? amountErrorId : undefined}
-                        />
-                        {amountInvalid && !parsedAmount.ok ? (
-                          <div id={amountErrorId} className="field-error">
-                            Error: {parsedAmount.error}
-                          </div>
-                        ) : null}
-                      </div>
-
-                      <div className="field">
-                        <label htmlFor="am-method" className="field-label">
-                          Payment mode
-                        </label>
-                        <select
-                          id="am-method"
-                          className="field-select"
-                          value={method}
-                          onChange={(e) => setMethod(e.target.value as PaymentMethod)}
-                        >
-                          <option value="upi">UPI</option>
-                          <option value="cash">Cash</option>
-                          <option value="card">Card (POS)</option>
-                          <option value="bank_transfer">Bank Transfer (NEFT / IMPS)</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    <div className="form-row">
-                      <div className="field">
-                        <label htmlFor="am-ref" className="field-label">
-                          Reference / UTR (optional)
-                        </label>
-                        <input
-                          id="am-ref"
-                          type="text"
-                          className="field-input"
-                          placeholder="e.g. UPI-123456"
-                          value={reference}
-                          onChange={(e) => setReference(e.target.value)}
-                        />
-                      </div>
-                      <div className="field">
-                        <label htmlFor="am-notes" className="field-label">
-                          Notes (optional)
-                        </label>
-                        <input
-                          id="am-notes"
-                          type="text"
-                          className="field-input"
-                          value={notes}
-                          onChange={(e) => setNotes(e.target.value)}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                ) : null}
-              </fieldset>
+                </div>
+              )}
             </>
           )}
 

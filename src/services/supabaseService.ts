@@ -819,7 +819,7 @@ export class SupabaseGymService implements GymDataService {
       date_of_birth: input.date_of_birth || null,
       joined_at: input.joined_at,
       notes: input.notes.trim(),
-      status: input.status,
+      status: 'inactive' as const,
     };
 
     let { data, error } = await sb
@@ -875,7 +875,6 @@ export class SupabaseGymService implements GymDataService {
       date_of_birth: input.date_of_birth || null,
       joined_at: input.joined_at,
       notes: input.notes.trim(),
-      status: input.status,
     };
 
     let { data, error } = await sb
@@ -1024,10 +1023,17 @@ export class SupabaseGymService implements GymDataService {
 
   async assignOrRenewMembership(input: AssignMembershipInput): Promise<MemberMembership> {
     const { gym, user } = await this.requireContext();
+    const caps = getRoleCapabilities(user.role);
     this.requireCapability(
-      getRoleCapabilities(user.role).managePlans,
-      'Only a Gym Owner or Manager can assign or renew membership plans.',
+      caps.assignPlans,
+      'Your role does not have permission to assign membership plans to members.',
     );
+    if (input.initial_payment && input.initial_payment.amount_paise > 0) {
+      this.requireCapability(
+        caps.recordPayments,
+        'Only a Gym Owner or Manager can record initial payments.',
+      );
+    }
     const sb = this.client();
     if (!isValidIsoDate(input.start_date)) {
       throw new ServiceError('VALIDATION', 'Enter a valid start date.');

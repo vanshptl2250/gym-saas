@@ -10,6 +10,7 @@ export interface RoleCapabilities {
   recordPayments: boolean;
   reversePayments: boolean;
   managePlans: boolean;
+  assignPlans: boolean;
   manageMembers: boolean;
   markTodayAttendance: boolean;
   backfillAttendance: boolean;
@@ -59,6 +60,7 @@ export const ROLE_CAPABILITIES: Record<UserRole, RoleCapabilities> = {
     recordPayments: true,
     reversePayments: true,
     managePlans: true,
+    assignPlans: true,
     manageMembers: true,
     markTodayAttendance: true,
     backfillAttendance: true,
@@ -78,6 +80,7 @@ export const ROLE_CAPABILITIES: Record<UserRole, RoleCapabilities> = {
     recordPayments: true,
     reversePayments: false,
     managePlans: true,
+    assignPlans: true,
     manageMembers: true,
     markTodayAttendance: true,
     backfillAttendance: false,
@@ -91,12 +94,13 @@ export const ROLE_CAPABILITIES: Record<UserRole, RoleCapabilities> = {
     shortLabel: 'Reception',
     deskSubtitle: 'Reception desk',
     summary:
-      'Can register/edit members, verify plan validity, mark today attendance, and display QR poster. Financial & admin screens hidden.',
+      'Can register/edit members, assign existing plans to members, verify plan validity, mark today attendance, and display QR poster. Cannot create plans or view financials.',
     allowedRoutes: DESK_ROUTES,
     viewFinancials: false,
     recordPayments: false,
     reversePayments: false,
     managePlans: false,
+    assignPlans: true,
     manageMembers: true,
     markTodayAttendance: true,
     backfillAttendance: false,
@@ -116,6 +120,7 @@ export const ROLE_CAPABILITIES: Record<UserRole, RoleCapabilities> = {
     recordPayments: false,
     reversePayments: false,
     managePlans: false,
+    assignPlans: false,
     manageMembers: false,
     markTodayAttendance: true,
     backfillAttendance: false,

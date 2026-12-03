@@ -64,7 +64,7 @@ export function ExcelImportDialog({
   onImported,
 }: ExcelImportDialogProps) {
   const caps = getRoleCapabilities(userRole);
-  const allowPlanAssignment = caps.managePlans;
+  const allowPlanAssignment = caps.assignPlans;
   const allowPaymentRecording = caps.recordPayments;
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);

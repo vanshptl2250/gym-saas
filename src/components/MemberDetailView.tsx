@@ -315,7 +315,7 @@ export function MemberDetailView({
                 Record Payment
               </button>
             ) : null}
-            {caps.managePlans ? (
+            {caps.assignPlans ? (
               <button
                 type="button"
                 className="btn btn-primary"
@@ -333,11 +333,11 @@ export function MemberDetailView({
               <strong>Inactive Account:</strong>{' '}
               {member.validity === 'expired'
                 ? 'Membership has expired, so this account is inactive and blocked from QR check-in until renewed.'
-                : caps.managePlans
+                : caps.assignPlans
                   ? 'Account is currently inactive. Assign or renew a membership plan to reactivate.'
-                  : 'Account is currently inactive. Ask an Owner or Manager to assign a membership plan.'}
+                  : 'Account is currently inactive. Ask reception or a manager to assign a membership plan.'}
             </span>
-            {caps.managePlans ? (
+            {caps.assignPlans ? (
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
@@ -447,11 +447,11 @@ export function MemberDetailView({
               </div>
               <h3>No memberships assigned</h3>
               <p>
-                {caps.managePlans
-                  ? 'Assign a plan to start tracking membership validity and billing.'
+                {caps.assignPlans
+                  ? 'Assign a plan to start tracking membership validity.'
                   : 'No plan has been assigned yet.'}
               </p>
-              {caps.managePlans ? (
+              {caps.assignPlans ? (
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"

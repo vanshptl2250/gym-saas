@@ -2896,28 +2896,6 @@ dialog.modal-dialog[open] {
   min-block-size: 74px;
 }
 
-.member-status-fieldset {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  min-inline-size: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.member-status-fieldset > legend {
-  padding: 0;
-}
-
-.member-status-group {
-  min-block-size: 46px;
-  padding: 0.25rem 0.85rem;
-  align-items: center;
-  border-color: var(--border-input);
-  background: var(--bg-surface);
-}
-
 /* Ultra-Minimal Member QR Check-In Screen */
 .qr-minimal-shell {
   min-block-size: 100dvh;

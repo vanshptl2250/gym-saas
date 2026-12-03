@@ -30,7 +30,6 @@ export function MemberFormDialog({
   const [email, setEmail] = useState('');
   const [dob, setDob] = useState('');
   const [joinedAt, setJoinedAt] = useState(getTodayIstIso());
-  const [status, setStatus] = useState<'active' | 'inactive'>('inactive');
   const [notes, setNotes] = useState('');
   const [createdMember, setCreatedMember] = useState<Member | null>(null);
 
@@ -55,7 +54,6 @@ export function MemberFormDialog({
       setEmail(editingMember.email ?? '');
       setDob(editingMember.date_of_birth ?? '');
       setJoinedAt(editingMember.joined_at);
-      setStatus(editingMember.status);
       setNotes(editingMember.notes);
     } else {
       setFullName('');
@@ -64,8 +62,6 @@ export function MemberFormDialog({
       setEmail('');
       setDob('');
       setJoinedAt(getTodayIstIso());
-      // Newly registered accounts always start inactive until a membership plan is assigned
-      setStatus('inactive');
       setNotes('');
     }
     setDirty({});
@@ -123,7 +119,7 @@ export function MemberFormDialog({
         date_of_birth: dob || undefined,
         joined_at: joinedAt,
         notes,
-        status: editingMember ? status : ('inactive' as const),
+        status: editingMember ? editingMember.status : ('inactive' as const),
       };
       const wasEdit = Boolean(editingMember);
       const result = editingMember
@@ -338,105 +334,40 @@ export function MemberFormDialog({
             </div>
           </div>
 
-          {editingMember ? (
-            <div className="form-row">
-              <div className="field">
-                <label htmlFor="mf-email" className="field-label">
-                  Email <span className="field-optional">Optional</span>
-                </label>
-                <input
-                  id="mf-email"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  enterKeyHint="next"
-                  placeholder="member@example.com"
-                  className="field-input"
-                  value={email}
-                  onChange={(e) => {
-                    setEmail(e.target.value);
-                    setDirty((d) => ({ ...d, email: true }));
-                  }}
-                  onBlur={() => {
-                    if (dirty.email) {
-                      setTouched((t) => ({ ...t, email: true }));
-                    }
-                  }}
-                  aria-invalid={emailError ? 'true' : 'false'}
-                  aria-describedby={emailError ? emailErrorId : undefined}
-                />
-                {emailError ? (
-                  <div id={emailErrorId} className="field-error">
-                    {emailError}
-                  </div>
-                ) : null}
+          <div className="field">
+            <label htmlFor="mf-email" className="field-label">
+              Email <span className="field-optional">Optional</span>
+            </label>
+            <input
+              id="mf-email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="next"
+              placeholder="member@example.com"
+              className="field-input"
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setDirty((d) => ({ ...d, email: true }));
+              }}
+              onBlur={() => {
+                if (dirty.email) {
+                  setTouched((t) => ({ ...t, email: true }));
+                }
+              }}
+              aria-invalid={emailError ? 'true' : 'false'}
+              aria-describedby={emailError ? emailErrorId : undefined}
+            />
+            {emailError ? (
+              <div id={emailErrorId} className="field-error">
+                {emailError}
               </div>
-
-              <fieldset className="member-status-fieldset">
-                <legend className="field-label">Account status</legend>
-                <div className="radio-group member-status-group">
-                  <label className="radio-option">
-                    <input
-                      type="radio"
-                      name="member_status"
-                      value="active"
-                      checked={status === 'active'}
-                      onChange={() => setStatus('active')}
-                    />
-                    <span>Active</span>
-                  </label>
-                  <label className="radio-option">
-                    <input
-                      type="radio"
-                      name="member_status"
-                      value="inactive"
-                      checked={status === 'inactive'}
-                      onChange={() => setStatus('inactive')}
-                    />
-                    <span>Inactive</span>
-                  </label>
-                </div>
-              </fieldset>
-            </div>
-          ) : (
-            <div className="field">
-              <label htmlFor="mf-email" className="field-label">
-                Email <span className="field-optional">Optional</span>
-              </label>
-              <input
-                id="mf-email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                enterKeyHint="next"
-                placeholder="member@example.com"
-                className="field-input"
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  setDirty((d) => ({ ...d, email: true }));
-                }}
-                onBlur={() => {
-                  if (dirty.email) {
-                    setTouched((t) => ({ ...t, email: true }));
-                  }
-                }}
-                aria-invalid={emailError ? 'true' : 'false'}
-                aria-describedby={emailError ? emailErrorId : undefined}
-              />
-              {emailError ? (
-                <div id={emailErrorId} className="field-error">
-                  {emailError}
-                </div>
-              ) : null}
-            </div>
-          )}
+            ) : null}
+          </div>
 
           <div className="field">
             <label htmlFor="mf-notes" className="field-label">

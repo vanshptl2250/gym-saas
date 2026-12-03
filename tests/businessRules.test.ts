@@ -132,9 +132,11 @@ test('previous-day attendance date validation and IST timestamp generation', () 
 });
 
 test('expired membership deactivates account and QR Member ID matching works flexibly', () => {
-  // Any expired plan makes account inactive regardless of stored raw status
+  // Any expired or missing plan makes account inactive regardless of stored raw status
   assert.equal(resolveEffectiveMemberStatus('active', 'expired'), 'inactive');
   assert.equal(resolveEffectiveMemberStatus('inactive', 'expired'), 'inactive');
+  assert.equal(resolveEffectiveMemberStatus('active', 'none'), 'inactive');
+  assert.equal(resolveEffectiveMemberStatus('inactive', 'none'), 'inactive');
 
   // Active / expiring_soon / upcoming plans keep account active when stored active
   assert.equal(resolveEffectiveMemberStatus('active', 'active'), 'active');
@@ -220,6 +222,8 @@ test('role-based capabilities restrict routes, financials, and actions per staff
   const owner = getRoleCapabilities('owner');
   assert.equal(owner.viewFinancials, true);
   assert.equal(owner.manageStaff, true);
+  assert.equal(owner.managePlans, true);
+  assert.equal(owner.assignPlans, true);
   assert.equal(owner.backfillAttendance, true);
   assert.equal(canAccessRoute('owner', 'settings'), true);
   assert.equal(canAccessRoute('owner', 'payments'), true);
@@ -228,6 +232,7 @@ test('role-based capabilities restrict routes, financials, and actions per staff
   assert.equal(manager.viewFinancials, true);
   assert.equal(manager.recordPayments, true);
   assert.equal(manager.managePlans, true);
+  assert.equal(manager.assignPlans, true);
   assert.equal(manager.viewReports, true);
   assert.equal(manager.manageStaff, false);
   assert.equal(manager.reversePayments, false);
@@ -237,6 +242,7 @@ test('role-based capabilities restrict routes, financials, and actions per staff
 
   const receptionist = getRoleCapabilities('receptionist');
   assert.equal(receptionist.manageMembers, true);
+  assert.equal(receptionist.assignPlans, true);
   assert.equal(receptionist.markTodayAttendance, true);
   assert.equal(receptionist.viewQrPoster, true);
   assert.equal(receptionist.viewFinancials, false);
@@ -255,6 +261,8 @@ test('role-based capabilities restrict routes, financials, and actions per staff
   const trainer = getRoleCapabilities('trainer');
   assert.equal(trainer.markTodayAttendance, true);
   assert.equal(trainer.manageMembers, false);
+  assert.equal(trainer.assignPlans, false);
+  assert.equal(trainer.managePlans, false);
   assert.equal(trainer.viewFinancials, false);
   assert.equal(trainer.viewQrPoster, false);
   assert.equal(canAccessRoute('trainer', 'attendance'), true);
