@@ -251,6 +251,10 @@ export function AppShell({
             Sign out
           </button>
         </div>
+
+        <div className="sidebar-theme-row">
+          <ThemeToggle compact />
+        </div>
       </div>
     );
   }
@@ -287,7 +291,6 @@ export function AppShell({
           </button>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-          <ThemeToggle compact />
           <button
             type="button"
             className="icon-bell-btn"
@@ -348,7 +351,6 @@ export function AppShell({
             />
 
             <div className="header-right-cluster">
-              <ThemeToggle />
               <button
                 type="button"
                 className="icon-bell-btn bell-anchor"

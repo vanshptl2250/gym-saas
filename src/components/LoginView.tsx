@@ -192,19 +192,16 @@ export function LoginView({ onSignedIn, onNeedsWorkspaceSetup }: LoginViewProps)
           </aside>
 
           <section className="auth-card" aria-labelledby="auth-heading">
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', marginBlockEnd: '1rem' }}>
-              <div className="brand-mark">
-                <span className="brand-badge" aria-hidden="true">
-                  <IconDumbbell />
-                </span>
-                <div>
-                  <div style={{ fontSize: '1.125rem' }}>Gym OS</div>
-                  <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                    Run Your Gym Better
-                  </div>
+            <div className="brand-mark" style={{ marginBlockEnd: '1rem' }}>
+              <span className="brand-badge" aria-hidden="true">
+                <IconDumbbell />
+              </span>
+              <div>
+                <div style={{ fontSize: '1.125rem' }}>Gym OS</div>
+                <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
+                  Run Your Gym Better
                 </div>
               </div>
-              <ThemeToggle compact />
             </div>
 
             {!schemaHealth.ready ? (
@@ -385,6 +382,9 @@ export function LoginView({ onSignedIn, onNeedsWorkspaceSetup }: LoginViewProps)
           </section>
         </div>
       </main>
+      <div className="theme-floating-bottom-left">
+        <ThemeToggle compact />
+      </div>
     </div>
   );
 }

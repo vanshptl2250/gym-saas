@@ -54,8 +54,6 @@ export function ThemeToggle({ compact = false }: ThemeToggleProps) {
 
     const media = window.matchMedia?.('(prefers-color-scheme: dark)');
     const onMediaChange = () => {
-      // Never delete an explicit stored override when system theme rotates;
-      // simply leave 'light dark' meta untouched when no override is stored.
       try {
         const stored = localStorage.getItem(STORAGE_KEY);
         if (stored !== 'light' && stored !== 'dark') {
@@ -86,7 +84,6 @@ export function ThemeToggle({ compact = false }: ThemeToggleProps) {
         syncMetaTheme(next);
       }
     } catch {
-      // Still switch active theme even if localStorage is blocked.
       syncMetaTheme(next);
     }
   }
@@ -96,21 +93,15 @@ export function ThemeToggle({ compact = false }: ThemeToggleProps) {
       type="button"
       className={compact ? 'theme-switch-btn theme-switch-compact' : 'theme-switch-btn'}
       onClick={handleToggle}
-      title="Switch between Light and Dark mode"
+      title="Toggle light or dark theme"
     >
-      <span className="theme-switch-track" aria-hidden="true">
-        <span className="theme-seg theme-seg-light">
-          <IconSun width="14" height="14" />
-        </span>
-        <span className="theme-seg theme-seg-dark">
-          <IconMoon width="14" height="14" />
-        </span>
-      </span>
       <span className="theme-when-light">
+        <IconSun width="18" height="18" />
         {!compact ? <span className="theme-mode-name">Light</span> : null}
         <span className="visually-hidden">Switch to dark theme</span>
       </span>
       <span className="theme-when-dark">
+        <IconMoon width="18" height="18" />
         {!compact ? <span className="theme-mode-name">Dark</span> : null}
         <span className="visually-hidden">Switch to light theme</span>
       </span>

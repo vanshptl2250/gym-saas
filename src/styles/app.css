@@ -307,12 +307,14 @@ textarea {
 }
 
 /* Header Light / Dark Mode Switch */
+/* Minimal Single-Icon Theme Toggle (Sun in Light, Moon in Dark) */
 .theme-switch-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.45rem;
   min-block-size: 40px;
-  padding: 0.25rem 0.65rem 0.25rem 0.25rem;
+  padding: 0.35rem 0.85rem;
   border-radius: 999px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-surface);
@@ -320,98 +322,70 @@ textarea {
   font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 120ms ease, border-color 120ms ease;
+  box-shadow: var(--shadow-sm);
+  transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
 }
 
 .theme-switch-btn:hover {
   background: var(--bg-subtle);
   border-color: var(--border-strong);
+  transform: translateY(-1px);
 }
 
 .theme-switch-compact {
-  min-block-size: 36px;
-  padding: 0.22rem;
+  inline-size: 40px;
+  block-size: 40px;
+  min-block-size: 40px;
+  padding: 0;
 }
 
-.theme-switch-track {
+.theme-floating-bottom-left {
+  position: fixed;
+  inset-block-end: 1rem;
+  inset-inline-start: 1rem;
+  z-index: 30;
+}
+
+.sidebar-theme-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding-block-start: 0.25rem;
+}
+
+.theme-when-dark {
+  display: none;
+  align-items: center;
+  gap: 0.4rem;
+  color: #93c5fd;
+}
+
+.theme-when-light {
   display: inline-flex;
   align-items: center;
-  gap: 0.15rem;
-  padding: 0.18rem;
-  border-radius: 999px;
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-subtle);
-}
-
-.theme-seg {
-  inline-size: 24px;
-  block-size: 24px;
-  border-radius: 999px;
-  display: grid;
-  place-items: center;
-  transition: background-color 140ms ease, color 140ms ease;
+  gap: 0.4rem;
+  color: #d97706;
 }
 
 .theme-mode-name {
-  min-inline-size: 2.2rem;
-  text-align: start;
-}
-
-/* Switch options toggled cleanly via CSS selectors */
-.theme-switch-btn .theme-when-dark {
-  display: none;
-}
-
-.theme-switch-btn .theme-when-light {
-  display: inline-flex;
-  align-items: center;
-}
-
-.theme-switch-btn .theme-seg-light {
-  background: var(--accent);
-  color: #ffffff;
-}
-
-.theme-switch-btn .theme-seg-dark {
-  background: transparent;
-  color: var(--text-muted);
+  color: var(--text-primary);
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not(:has(> head > meta[name='color-scheme'][content='light'])) .theme-switch-btn .theme-when-dark {
+  :root:not(:has(> head > meta[name='color-scheme'][content='light'])) .theme-when-dark {
     display: inline-flex;
-    align-items: center;
   }
-  :root:not(:has(> head > meta[name='color-scheme'][content='light'])) .theme-switch-btn .theme-when-light {
+  :root:not(:has(> head > meta[name='color-scheme'][content='light'])) .theme-when-light {
     display: none;
   }
-  :root:not(:has(> head > meta[name='color-scheme'][content='light'])) .theme-switch-btn .theme-seg-light {
-    background: transparent;
-    color: var(--text-muted);
-  }
-  :root:not(:has(> head > meta[name='color-scheme'][content='light'])) .theme-switch-btn .theme-seg-dark {
-    background: var(--accent);
-    color: #ffffff;
-  }
 }
 
-:root:has(> head > meta[name='color-scheme'][content='dark']) .theme-switch-btn .theme-when-dark {
+:root:has(> head > meta[name='color-scheme'][content='dark']) .theme-when-dark {
   display: inline-flex;
-  align-items: center;
 }
 
-:root:has(> head > meta[name='color-scheme'][content='dark']) .theme-switch-btn .theme-when-light {
+:root:has(> head > meta[name='color-scheme'][content='dark']) .theme-when-light {
   display: none;
-}
-
-:root:has(> head > meta[name='color-scheme'][content='dark']) .theme-switch-btn .theme-seg-light {
-  background: transparent;
-  color: var(--text-muted);
-}
-
-:root:has(> head > meta[name='color-scheme'][content='dark']) .theme-switch-btn .theme-seg-dark {
-  background: var(--accent);
-  color: #ffffff;
 }
 
 .user-pill-btn {
@@ -1719,7 +1693,7 @@ dialog.modal-dialog[open] {
   flex: 1;
   display: grid;
   place-items: center;
-  padding: 1.25rem 1rem;
+  padding: 1.25rem 1rem 4.5rem;
 }
 
 .auth-shell {
@@ -2701,19 +2675,11 @@ dialog.modal-dialog[open] {
   background: var(--bg-canvas);
 }
 
-.qr-minimal-topbar {
-  display: flex;
-  justify-content: flex-end;
-  inline-size: 100%;
-  max-inline-size: 440px;
-  margin-inline: auto;
-}
-
 .qr-minimal-main {
   flex: 1;
   display: grid;
   place-items: center;
-  padding-block: 1rem 2rem;
+  padding-block: 1rem 4.5rem;
 }
 
 .qr-minimal-card {

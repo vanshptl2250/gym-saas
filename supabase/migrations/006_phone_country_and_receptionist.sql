@@ -190,3 +190,18 @@ $$;
 
 revoke all on function public.create_receptionist_profile(uuid, text, text) from public, anon;
 grant execute on function public.create_receptionist_profile(uuid, text, text) to authenticated;
+
+-- ============================================================================
+-- 4. Enable Realtime Publication for Attendance Table (Live Desk Sync)
+-- ============================================================================
+
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    begin
+      alter publication supabase_realtime add table public.attendance;
+    exception when duplicate_object then
+      null;
+    end;
+  end if;
+end $$;

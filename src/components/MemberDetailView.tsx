@@ -110,6 +110,16 @@ export function MemberDetailView({
       if (targetDate) {
         setAttNote('');
       }
+      setDetail((prev) =>
+        prev
+          ? {
+              ...prev,
+              attendance: [att, ...prev.attendance.filter((a) => a.id !== att.id)].sort(
+                (a, b) => Date.parse(b.checked_in_at) - Date.parse(a.checked_in_at),
+              ),
+            }
+          : prev,
+      );
       onNotify(
         'success',
         `Marked ${detail.member.full_name} present on ${formatIndiaDate(att.checkin_date_ist)} at ${formatIndiaTime(att.checked_in_at)}.`,
@@ -131,6 +141,9 @@ export function MemberDetailView({
     setUnmarkingId(att.id);
     try {
       await gymService.unmarkAttendance(att.id);
+      setDetail((prev) =>
+        prev ? { ...prev, attendance: prev.attendance.filter((a) => a.id !== att.id) } : prev,
+      );
       onNotify(
         'info',
         `Unmarked ${detail?.member.full_name ?? 'member'}'s attendance for ${formatIndiaDate(att.checkin_date_ist)}.`,
@@ -149,12 +162,27 @@ export function MemberDetailView({
     try {
       if (existingRecord) {
         await gymService.unmarkAttendance(existingRecord.id);
+        setDetail((prev) =>
+          prev
+            ? { ...prev, attendance: prev.attendance.filter((a) => a.id !== existingRecord.id) }
+            : prev,
+        );
         onNotify(
           'info',
           `Unmarked ${detail.member.full_name} on ${formatIndiaDate(dateIso)}.`,
         );
       } else {
         const att = await gymService.checkInMember(detail.member.id, 'Owner attendance entry', dateIso);
+        setDetail((prev) =>
+          prev
+            ? {
+                ...prev,
+                attendance: [att, ...prev.attendance.filter((a) => a.id !== att.id)].sort(
+                  (a, b) => Date.parse(b.checked_in_at) - Date.parse(a.checked_in_at),
+                ),
+              }
+            : prev,
+        );
         onNotify(
           'success',
           `Marked ${detail.member.full_name} present on ${formatIndiaDate(att.checkin_date_ist)}.`,

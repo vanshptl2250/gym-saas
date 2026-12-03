@@ -10,6 +10,7 @@ import {
 import { assertIntegerPaise } from '../lib/money';
 import { matchesMemberAttendanceId } from '../lib/memberLifecycle';
 import { normalizePhoneInput, sanitizeCountryCode } from '../lib/phone';
+import { notifyGymMutation } from '../lib/sync';
 import type {
   Attendance,
   AttendanceView,
@@ -240,12 +241,63 @@ export class SupabaseGymService implements GymDataService {
   private datasetPromise: Promise<GymDataset> | null = null;
   private cachedPlans: { gymId: string; fetchedAt: number; data: MembershipPlan[] } | null = null;
   private plansPromise: Promise<MembershipPlan[]> | null = null;
+  private dataGeneration = 0;
 
   private invalidateDataCaches(): void {
+    this.dataGeneration += 1;
     this.cachedDataset = null;
     this.datasetPromise = null;
     this.cachedPlans = null;
     this.plansPromise = null;
+  }
+
+  public invalidateCaches(): void {
+    this.invalidateDataCaches();
+  }
+
+  private commitCacheMutation(
+    gymId: string,
+    updater?: (current: GymDataset) => GymDataset,
+  ): GymDataset | null {
+    this.dataGeneration += 1;
+    this.datasetPromise = null;
+    let nextData: GymDataset | null = null;
+    if (updater && this.cachedDataset && this.cachedDataset.gymId === gymId) {
+      nextData = updater(this.cachedDataset.data);
+      this.cachedDataset = {
+        gymId,
+        fetchedAt: Date.now(),
+        data: nextData,
+      };
+    } else {
+      this.cachedDataset = null;
+    }
+    notifyGymMutation(gymId);
+    return nextData;
+  }
+
+  public subscribeRealtime(gymId: string, onRemoteChange: () => void): () => void {
+    const sb = getSupabaseClient();
+    if (!sb || !gymId) return () => {};
+    const channel = sb
+      .channel(`gym-attendance-${gymId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'attendance',
+          filter: `gym_id=eq.${gymId}`,
+        },
+        () => {
+          onRemoteChange();
+        },
+      )
+      .subscribe();
+
+    return () => {
+      void sb.removeChannel(channel);
+    };
   }
 
   private invalidateAll(): void {
@@ -594,6 +646,7 @@ export class SupabaseGymService implements GymDataService {
     }
 
     const sb = this.client();
+    const capturedGen = this.dataGeneration;
     this.datasetPromise = (async () => {
       try {
         const [membersRes, membershipsRes, paymentsRes, attendanceRes, staffRes] = await Promise.all([
@@ -648,11 +701,13 @@ export class SupabaseGymService implements GymDataService {
           attendance: attendanceList,
           staff: (staffRes.data ?? []) as UserProfile[],
         };
-        this.cachedDataset = {
-          gymId: session.gym.id,
-          fetchedAt: Date.now(),
-          data: dataset,
-        };
+        if (this.dataGeneration === capturedGen) {
+          this.cachedDataset = {
+            gymId: session.gym.id,
+            fetchedAt: Date.now(),
+            data: dataset,
+          };
+        }
         return dataset;
       } finally {
         this.datasetPromise = null;
@@ -775,16 +830,10 @@ export class SupabaseGymService implements GymDataService {
       throw mapPgError(error, 'Unable to create member.');
     }
     const created = normalizeMemberRow(data);
-    if (this.cachedDataset && this.cachedDataset.gymId === gym.id) {
-      this.cachedDataset = {
-        gymId: gym.id,
-        fetchedAt: Date.now(),
-        data: {
-          ...this.cachedDataset.data,
-          members: [created, ...this.cachedDataset.data.members],
-        },
-      };
-    }
+    this.commitCacheMutation(gym.id, (prev) => ({
+      ...prev,
+      members: [created, ...prev.members],
+    }));
     return created;
   }
 
@@ -839,16 +888,10 @@ export class SupabaseGymService implements GymDataService {
       throw mapPgError(error, 'Unable to update member.');
     }
     const updated = normalizeMemberRow(data);
-    if (this.cachedDataset && this.cachedDataset.gymId === gym.id) {
-      this.cachedDataset = {
-        gymId: gym.id,
-        fetchedAt: Date.now(),
-        data: {
-          ...this.cachedDataset.data,
-          members: this.cachedDataset.data.members.map((m) => (m.id === memberId ? updated : m)),
-        },
-      };
-    }
+    this.commitCacheMutation(gym.id, (prev) => ({
+      ...prev,
+      members: prev.members.map((m) => (m.id === memberId ? updated : m)),
+    }));
     return updated;
   }
 
@@ -1032,29 +1075,16 @@ export class SupabaseGymService implements GymDataService {
       }
     }
 
-    if (this.cachedDataset && this.cachedDataset.gymId === gym.id) {
-      const nextMemberships = [createdMembership, ...this.cachedDataset.data.memberships].sort((a, b) =>
+    this.commitCacheMutation(gym.id, (prev) => ({
+      ...prev,
+      members: shouldActivate
+        ? prev.members.map((m) => (m.id === input.member_id ? { ...m, status: 'active' as const } : m))
+        : prev.members,
+      memberships: [createdMembership, ...prev.memberships].sort((a, b) =>
         b.start_date.localeCompare(a.start_date),
-      );
-      const nextPayments = initialPaymentRow
-        ? [initialPaymentRow, ...this.cachedDataset.data.payments]
-        : this.cachedDataset.data.payments;
-      const nextMembers = shouldActivate
-        ? this.cachedDataset.data.members.map((m) =>
-            m.id === input.member_id ? { ...m, status: 'active' as const } : m,
-          )
-        : this.cachedDataset.data.members;
-      this.cachedDataset = {
-        gymId: gym.id,
-        fetchedAt: Date.now(),
-        data: {
-          ...this.cachedDataset.data,
-          members: nextMembers,
-          memberships: nextMemberships,
-          payments: nextPayments,
-        },
-      };
-    }
+      ),
+      payments: initialPaymentRow ? [initialPaymentRow, ...prev.payments] : prev.payments,
+    }));
 
     return createdMembership;
   }
@@ -1110,16 +1140,11 @@ export class SupabaseGymService implements GymDataService {
     if (error || !data) throw mapPgError(error, 'Unable to record payment.');
     const recorded = normalizePaymentRow(data);
 
-    let dataset: GymDataset;
-    if (this.cachedDataset && this.cachedDataset.gymId === gym.id) {
-      dataset = {
-        ...this.cachedDataset.data,
-        payments: [recorded, ...this.cachedDataset.data.payments],
-      };
-      this.cachedDataset = { gymId: gym.id, fetchedAt: Date.now(), data: dataset };
-    } else {
-      dataset = await this.fetchGymDataset(true);
-    }
+    const updatedDataset = this.commitCacheMutation(gym.id, (prev) => ({
+      ...prev,
+      payments: [recorded, ...prev.payments],
+    }));
+    const dataset = updatedDataset ?? (await this.fetchGymDataset(true));
     return buildPaymentView(recorded, dataset.members, dataset.memberships, dataset.payments, dataset.staff);
   }
 
@@ -1175,16 +1200,11 @@ export class SupabaseGymService implements GymDataService {
     if (error || !data) throw mapPgError(error, 'Unable to post reversal.');
     const reversal = normalizePaymentRow(data);
 
-    let dataset: GymDataset;
-    if (this.cachedDataset && this.cachedDataset.gymId === gym.id) {
-      dataset = {
-        ...this.cachedDataset.data,
-        payments: [reversal, ...this.cachedDataset.data.payments],
-      };
-      this.cachedDataset = { gymId: gym.id, fetchedAt: Date.now(), data: dataset };
-    } else {
-      dataset = await this.fetchGymDataset(true);
-    }
+    const updatedDataset = this.commitCacheMutation(gym.id, (prev) => ({
+      ...prev,
+      payments: [reversal, ...prev.payments],
+    }));
+    const dataset = updatedDataset ?? (await this.fetchGymDataset(true));
     return buildPaymentView(reversal, dataset.members, dataset.memberships, dataset.payments, dataset.staff);
   }
 
@@ -1260,19 +1280,13 @@ export class SupabaseGymService implements GymDataService {
     if (error || !data) throw mapPgError(error, 'Unable to mark attendance.');
     const inserted = normalizeAttendanceRow(data);
 
-    let dataset: GymDataset;
-    if (this.cachedDataset && this.cachedDataset.gymId === gym.id) {
-      const nextAttendance = [inserted, ...this.cachedDataset.data.attendance].sort(
+    const updatedDataset = this.commitCacheMutation(gym.id, (prev) => ({
+      ...prev,
+      attendance: [inserted, ...prev.attendance.filter((a) => a.id !== inserted.id)].sort(
         (a, b) => Date.parse(b.checked_in_at) - Date.parse(a.checked_in_at),
-      );
-      dataset = {
-        ...this.cachedDataset.data,
-        attendance: nextAttendance,
-      };
-      this.cachedDataset = { gymId: gym.id, fetchedAt: Date.now(), data: dataset };
-    } else {
-      dataset = await this.fetchGymDataset(true);
-    }
+      ),
+    }));
+    const dataset = updatedDataset ?? (await this.fetchGymDataset(true));
 
     const member = dataset.members.find((m) => m.id === memberId);
     const summary = member
@@ -1308,16 +1322,10 @@ export class SupabaseGymService implements GymDataService {
       throw mapPgError(error, 'Unable to remove attendance record.');
     }
 
-    if (this.cachedDataset && this.cachedDataset.gymId === gym.id) {
-      this.cachedDataset = {
-        gymId: gym.id,
-        fetchedAt: Date.now(),
-        data: {
-          ...this.cachedDataset.data,
-          attendance: this.cachedDataset.data.attendance.filter((a) => a.id !== attendanceId),
-        },
-      };
-    }
+    this.commitCacheMutation(gym.id, (prev) => ({
+      ...prev,
+      attendance: prev.attendance.filter((a) => a.id !== attendanceId),
+    }));
   }
 
   async getQrGymInfo(gymId: string): Promise<QrGymInfo | null> {
@@ -1361,9 +1369,8 @@ export class SupabaseGymService implements GymDataService {
 
     if (!error && Array.isArray(data) && data.length > 0) {
       const row = data[0] as Record<string, unknown>;
-      if (this.cachedDataset && this.cachedDataset.gymId === cleanGymId) {
-        this.invalidateDataCaches();
-      }
+      this.invalidateDataCaches();
+      notifyGymMutation(cleanGymId);
       return {
         attendance_id: String(row.attendance_id),
         gym_name: String(row.gym_name),

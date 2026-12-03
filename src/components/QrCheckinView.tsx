@@ -71,10 +71,6 @@ export function QrCheckinView({ gymId, onExitToDesk }: QrCheckinViewProps) {
 
   return (
     <div className="qr-minimal-shell">
-      <div className="qr-minimal-topbar">
-        <ThemeToggle compact />
-      </div>
-
       <main className="qr-minimal-main">
         <section className="qr-minimal-card" aria-labelledby="qr-minimal-heading">
           <div className="qr-minimal-brand">
@@ -161,6 +157,9 @@ export function QrCheckinView({ gymId, onExitToDesk }: QrCheckinViewProps) {
           </div>
         </section>
       </main>
+      <div className="theme-floating-bottom-left">
+        <ThemeToggle compact />
+      </div>
     </div>
   );
 }

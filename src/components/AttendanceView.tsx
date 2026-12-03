@@ -118,6 +118,7 @@ export function AttendanceView({
       const targetDate = markDate || getTodayIstIso();
       const rec = await gymService.checkInMember(member.id, note, targetDate);
       setNote('');
+      setAllRecords((prev) => [rec, ...prev.filter((r) => r.id !== rec.id)]);
       handleSelectDateSync(rec.checkin_date_ist);
       onNotify(
         'success',
@@ -135,6 +136,7 @@ export function AttendanceView({
     setUnmarkingId(att.id);
     try {
       await gymService.unmarkAttendance(att.id);
+      setAllRecords((prev) => prev.filter((r) => r.id !== att.id));
       onNotify(
         'info',
         `Unmarked ${att.member_name}'s attendance for ${formatIndiaDate(att.checkin_date_ist)}.`,

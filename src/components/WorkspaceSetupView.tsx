@@ -121,12 +121,9 @@ export function WorkspaceSetupView({
                   </div>
                 </div>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                <ThemeToggle compact />
-                <button type="button" className="btn btn-secondary btn-sm" onClick={onSignOut}>
-                  Sign out
-                </button>
-              </div>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={onSignOut}>
+                Sign out
+              </button>
             </div>
             <h1 id="ws-heading" className="page-title" style={{ marginBlockEnd: '0.25rem' }}>
               Set Up Your Gym Workspace
@@ -206,6 +203,9 @@ export function WorkspaceSetupView({
           </section>
         </div>
       </main>
+      <div className="theme-floating-bottom-left">
+        <ThemeToggle compact />
+      </div>
     </div>
   );
 }

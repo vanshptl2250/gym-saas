@@ -95,6 +95,8 @@ export interface SchemaHealth {
 
 export interface GymDataService {
   readonly mode: 'supabase';
+  invalidateCaches?(): void;
+  subscribeRealtime?(gymId: string, onRemoteChange: () => void): () => void;
   getSchemaStatus?(): Promise<SchemaHealth>;
   getSession(): Promise<SessionContext | null>;
   getPendingWorkspaceSetup?(): Promise<WorkspaceSetupPrompt | null>;
