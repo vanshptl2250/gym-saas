@@ -56,6 +56,7 @@ interface AppShellProps {
   session: SessionContext;
   activeRoute: AppRoute;
   quickMembers: MemberSummary[];
+  onPrefetchRoute?: (route: AppRoute) => void;
   onNavigate: (route: AppRoute) => void;
   onOpenMember: (memberId: string) => void;
   onSignOut: () => Promise<void>;
@@ -66,6 +67,7 @@ export function AppShell({
   session,
   activeRoute,
   quickMembers,
+  onPrefetchRoute,
   onNavigate,
   onOpenMember,
   onSignOut,
@@ -198,6 +200,8 @@ export function AppShell({
                 type="button"
                 className="nav-link"
                 aria-current={isCurrent ? 'page' : undefined}
+                onMouseEnter={() => onPrefetchRoute?.(item.id)}
+                onFocus={() => onPrefetchRoute?.(item.id)}
                 onClick={() => handleNavClick(item.id)}
               >
                 {item.icon}
@@ -507,6 +511,8 @@ export function AppShell({
               type="button"
               className="mobile-bottom-btn"
               aria-current={isCurrent ? 'page' : undefined}
+              onMouseEnter={() => onPrefetchRoute?.(item.id)}
+              onFocus={() => onPrefetchRoute?.(item.id)}
               onClick={() => onNavigate(item.id)}
             >
               {item.icon}

@@ -3,6 +3,7 @@ import { formatIndiaDate, formatIndiaTime } from '../lib/date';
 import { formatInrFromPaise } from '../lib/money';
 import { getRoleCapabilities } from '../lib/permissions';
 import { formatPhoneDisplay } from '../lib/phone';
+import { patchMemberSummariesWithAttendance } from '../services/projections';
 import { gymService, ServiceError } from '../services/serviceManager';
 import type { MemberSummary, UserRole } from '../types/domain';
 import { PaymentStatusPill, ValidityStatusBadge } from './Badges';
@@ -86,6 +87,9 @@ export function MembersView({
     setCheckingInId(member.id);
     try {
       const rec = await gymService.checkInMember(member.id);
+      setAllMembers((prev) =>
+        patchMemberSummariesWithAttendance(prev, member.id, rec.checked_in_at),
+      );
       onNotify(
         'success',
         `Checked in ${rec.member_name} (${rec.member_code}) at ${formatIndiaTime(rec.checked_in_at)}.`,

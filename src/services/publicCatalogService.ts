@@ -127,8 +127,23 @@ function normalizePublicPlan(row: SaasPlan): SaasPlan {
   };
 }
 
+const PUBLIC_CATALOG_TTL_MS = 300_000;
+let cachedPublicCatalog: {
+  fetchedAt: number;
+  value: { catalog: PublicSaasCatalog; fromDatabase: boolean };
+} | null = null;
+let publicCatalogPromise: Promise<{ catalog: PublicSaasCatalog; fromDatabase: boolean }> | null = null;
+
 export const publicCatalogService = {
   async getPublicCatalog(): Promise<{ catalog: PublicSaasCatalog; fromDatabase: boolean }> {
+    const now = Date.now();
+    if (cachedPublicCatalog && now - cachedPublicCatalog.fetchedAt < PUBLIC_CATALOG_TTL_MS) {
+      return cachedPublicCatalog.value;
+    }
+    if (publicCatalogPromise) {
+      return publicCatalogPromise;
+    }
+
     const sb = getSupabaseClient();
     if (!sb) {
       return {
@@ -140,26 +155,36 @@ export const publicCatalogService = {
       };
     }
 
-    const { data, error } = await sb.rpc('get_public_saas_catalog');
-    if (error || !data) {
-      return {
-        catalog: {
-          plans: DEFAULT_PUBLIC_PLANS,
-          branding: null,
-        },
-        fromDatabase: false,
-      };
-    }
+    publicCatalogPromise = (async () => {
+      try {
+        const { data, error } = await sb.rpc('get_public_saas_catalog');
+        if (error || !data) {
+          return {
+            catalog: {
+              plans: DEFAULT_PUBLIC_PLANS,
+              branding: null,
+            },
+            fromDatabase: false,
+          };
+        }
 
-    const parsed = data as PublicSaasCatalog;
-    const plans = Array.isArray(parsed.plans) ? parsed.plans.map(normalizePublicPlan) : [];
-    return {
-      catalog: {
-        plans: plans.length > 0 ? plans : DEFAULT_PUBLIC_PLANS,
-        branding: parsed.branding ?? null,
-      },
-      fromDatabase: true,
-    };
+        const parsed = data as PublicSaasCatalog;
+        const plans = Array.isArray(parsed.plans) ? parsed.plans.map(normalizePublicPlan) : [];
+        const result = {
+          catalog: {
+            plans: plans.length > 0 ? plans : DEFAULT_PUBLIC_PLANS,
+            branding: parsed.branding ?? null,
+          },
+          fromDatabase: true,
+        };
+        cachedPublicCatalog = { fetchedAt: Date.now(), value: result };
+        return result;
+      } finally {
+        publicCatalogPromise = null;
+      }
+    })();
+
+    return publicCatalogPromise;
   },
 
   async submitContactInquiry(input: {

@@ -3,6 +3,7 @@ import { formatIndiaDate, formatIndiaTime, getIstGreeting, getTodayIstIso } from
 import { formatInrFromPaise } from '../lib/money';
 import { getRoleCapabilities } from '../lib/permissions';
 import { formatPhoneDisplay } from '../lib/phone';
+import { patchDashboardSummaryWithAttendance } from '../services/projections';
 import { gymService, ServiceError } from '../services/serviceManager';
 import type { DashboardSummary, MemberSummary, UserRole } from '../types/domain';
 import { PaymentStatusPill, ValidityStatusBadge } from './Badges';
@@ -124,6 +125,7 @@ export function DashboardView({
     try {
       const targetDate = checkinDate || getTodayIstIso();
       const record = await gymService.checkInMember(member.id, checkinNote, targetDate);
+      setSummary((prev) => (prev ? patchDashboardSummaryWithAttendance(prev, record) : prev));
       setCheckinNote('');
       setCheckinError(null);
       setCheckinModalOpen(false);

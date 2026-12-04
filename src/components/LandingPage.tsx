@@ -447,7 +447,10 @@ export function LandingPage({
                 <img
                   src="/images/hero-gym-banner.jpg"
                   alt="Modern fitness club training floor managed with GYM OS"
+                  width={76}
+                  height={54}
                   loading="eager"
+                  decoding="async"
                 />
                 <div className="lp-hero-photo-caption">
                   <strong>Built for real reception desks</strong>

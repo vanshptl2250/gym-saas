@@ -38,6 +38,12 @@ export const gymService: GymDataService = {
   get mode() {
     return getActiveService().mode;
   },
+  invalidateCaches: (scope) => getActiveService().invalidateCaches?.(scope),
+  getDatasetAgeMs: () => getActiveService().getDatasetAgeMs?.() ?? null,
+  applyRemoteAttendancePatch: (gymId, patch) =>
+    getActiveService().applyRemoteAttendancePatch?.(gymId, patch) ?? false,
+  subscribeRealtime: (gymId, onRemoteChange) =>
+    getActiveService().subscribeRealtime?.(gymId, onRemoteChange) ?? (() => {}),
   getSchemaStatus: () => getActiveService().getSchemaStatus?.() ?? Promise.resolve({ ready: true }),
   getSession: () => getActiveService().getSession(),
   getMyGymAccessStatus: () =>

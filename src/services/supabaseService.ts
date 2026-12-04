@@ -11,7 +11,7 @@ import { assertIntegerPaise } from '../lib/money';
 import { matchesMemberAttendanceId } from '../lib/memberLifecycle';
 import { getRoleCapabilities } from '../lib/permissions';
 import { normalizePhoneInput, sanitizeCountryCode } from '../lib/phone';
-import { notifyGymMutation } from '../lib/sync';
+import { notifyGymMutation, type SyncMutationDetail } from '../lib/sync';
 import type {
   Attendance,
   AttendanceView,
@@ -38,13 +38,16 @@ import type {
   MemberInput,
   PlanInput,
   RecordPaymentInput,
+  RemoteAttendancePatch,
   ReportsSnapshot,
   SchemaHealth,
   SignUpResult,
   WorkspaceSetupPrompt,
 } from './gymService';
 import {
-  buildAttendanceView,
+  buildAllMemberSummaries,
+  buildAllPaymentViews,
+  buildAttendanceViewFromMaps,
   buildDashboardSummaryFromData,
   buildMembershipsWithFinancials,
   buildMemberSummary,
@@ -212,7 +215,9 @@ function normalizeAttendanceRow(row: Record<string, unknown>): Attendance {
   };
 }
 
-const DATASET_TTL_MS = 30_000;
+const DATASET_TTL_MS = 120_000;
+const PLANS_TTL_MS = 300_000;
+const LOCAL_ECHO_TTL_MS = 10_000;
 
 interface GymDataset {
   session: SessionContext;
@@ -245,24 +250,145 @@ export class SupabaseGymService implements GymDataService {
   private plansPromise: Promise<MembershipPlan[]> | null = null;
   private dataGeneration = 0;
 
-  private invalidateDataCaches(): void {
+  private cachedDerivedSummaries: {
+    datasetRef: GymDataset;
+    todayIst: string;
+    list: MemberSummary[];
+    byMemberId: Map<string, MemberSummary>;
+    staffById: Map<string, UserProfile>;
+  } | null = null;
+  private recentLocalAttendanceOps = new Map<
+    string,
+    { action: 'upsert' | 'delete'; expiresAt: number }
+  >();
+  private syncedExpiredMemberIds = new Set<string>();
+
+  private invalidateDataCaches(scope: 'dataset' | 'all' = 'dataset'): void {
     this.dataGeneration += 1;
     this.cachedDataset = null;
     this.datasetPromise = null;
-    this.cachedPlans = null;
-    this.plansPromise = null;
+    this.cachedDerivedSummaries = null;
+    if (scope === 'all') {
+      this.cachedPlans = null;
+      this.plansPromise = null;
+      this.syncedExpiredMemberIds.clear();
+    }
   }
 
-  public invalidateCaches(): void {
-    this.invalidateDataCaches();
+  public invalidateCaches(scope?: 'dataset' | 'all'): void {
+    this.invalidateDataCaches(scope ?? 'dataset');
+  }
+
+  public getDatasetAgeMs(): number | null {
+    if (!this.cachedDataset) return null;
+    return Math.max(0, Date.now() - this.cachedDataset.fetchedAt);
+  }
+
+  private getDerivedSummaries(dataset: GymDataset, todayIst: string) {
+    if (
+      this.cachedDerivedSummaries &&
+      this.cachedDerivedSummaries.datasetRef === dataset &&
+      this.cachedDerivedSummaries.todayIst === todayIst
+    ) {
+      return this.cachedDerivedSummaries;
+    }
+    const { list, byMemberId } = buildAllMemberSummaries(
+      dataset.members,
+      dataset.memberships,
+      dataset.payments,
+      dataset.attendance,
+      todayIst,
+    );
+    const staffById = new Map<string, UserProfile>();
+    for (const s of dataset.staff) {
+      staffById.set(s.auth_user_id, s);
+    }
+    this.cachedDerivedSummaries = {
+      datasetRef: dataset,
+      todayIst,
+      list,
+      byMemberId,
+      staffById,
+    };
+    return this.cachedDerivedSummaries;
+  }
+
+  private markLocalAttendanceOp(attendanceId: string, action: 'upsert' | 'delete'): void {
+    const now = Date.now();
+    for (const [id, entry] of this.recentLocalAttendanceOps.entries()) {
+      if (entry.expiresAt <= now) {
+        this.recentLocalAttendanceOps.delete(id);
+      }
+    }
+    this.recentLocalAttendanceOps.set(attendanceId, {
+      action,
+      expiresAt: now + LOCAL_ECHO_TTL_MS,
+    });
+  }
+
+  private consumeLocalAttendanceOp(attendanceId: string, action: 'upsert' | 'delete'): boolean {
+    const entry = this.recentLocalAttendanceOps.get(attendanceId);
+    if (!entry) return false;
+    if (entry.expiresAt <= Date.now()) {
+      this.recentLocalAttendanceOps.delete(attendanceId);
+      return false;
+    }
+    if (entry.action === action) {
+      this.recentLocalAttendanceOps.delete(attendanceId);
+      return true;
+    }
+    return false;
+  }
+
+  public applyRemoteAttendancePatch(gymId: string, patch: RemoteAttendancePatch): boolean {
+    if (!this.cachedDataset || this.cachedDataset.gymId !== gymId) {
+      return false;
+    }
+    const prev = this.cachedDataset.data;
+    if (patch.action === 'upsert' && patch.record) {
+      const rec = patch.record;
+      const memberKnown = prev.members.some((m) => m.id === rec.member_id);
+      if (!memberKnown) {
+        return false;
+      }
+      const nextAttendance = [rec, ...prev.attendance.filter((a) => a.id !== rec.id)].sort(
+        (a, b) => Date.parse(b.checked_in_at) - Date.parse(a.checked_in_at),
+      );
+      this.dataGeneration += 1;
+      this.cachedDerivedSummaries = null;
+      this.cachedDataset = {
+        ...this.cachedDataset,
+        data: {
+          ...prev,
+          attendance: nextAttendance,
+        },
+      };
+      return true;
+    }
+    if (patch.action === 'delete' && patch.attendanceId) {
+      const nextAttendance = prev.attendance.filter((a) => a.id !== patch.attendanceId);
+      this.dataGeneration += 1;
+      this.cachedDerivedSummaries = null;
+      this.cachedDataset = {
+        ...this.cachedDataset,
+        data: {
+          ...prev,
+          attendance: nextAttendance,
+        },
+      };
+      return true;
+    }
+    return false;
   }
 
   private commitCacheMutation(
     gymId: string,
     updater?: (current: GymDataset) => GymDataset,
+    syncDetail?: SyncMutationDetail,
   ): GymDataset | null {
     this.dataGeneration += 1;
     this.datasetPromise = null;
+    this.cachedDerivedSummaries = null;
     let nextData: GymDataset | null = null;
     if (updater && this.cachedDataset && this.cachedDataset.gymId === gymId) {
       nextData = updater(this.cachedDataset.data);
@@ -274,11 +400,14 @@ export class SupabaseGymService implements GymDataService {
     } else {
       this.cachedDataset = null;
     }
-    notifyGymMutation(gymId);
+    notifyGymMutation(gymId, syncDetail);
     return nextData;
   }
 
-  public subscribeRealtime(gymId: string, onRemoteChange: () => void): () => void {
+  public subscribeRealtime(
+    gymId: string,
+    onRemoteChange: (event?: RemoteAttendancePatch) => void,
+  ): () => void {
     const sb = getSupabaseClient();
     if (!sb || !gymId) return () => {};
     const channel = sb
@@ -291,8 +420,28 @@ export class SupabaseGymService implements GymDataService {
           table: 'attendance',
           filter: `gym_id=eq.${gymId}`,
         },
-        () => {
-          onRemoteChange();
+        (payload) => {
+          if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
+            const raw = payload.new as Record<string, unknown> | undefined;
+            if (!raw?.id) {
+              onRemoteChange();
+              return;
+            }
+            const record = normalizeAttendanceRow(raw);
+            if (this.consumeLocalAttendanceOp(record.id, 'upsert')) {
+              return;
+            }
+            onRemoteChange({ action: 'upsert', record });
+            return;
+          }
+          if (payload.eventType === 'DELETE') {
+            const rawOld = payload.old as Record<string, unknown> | undefined;
+            const attendanceId = rawOld?.id ? String(rawOld.id) : undefined;
+            if (attendanceId && this.consumeLocalAttendanceOp(attendanceId, 'delete')) {
+              return;
+            }
+            onRemoteChange({ action: 'delete', attendanceId });
+          }
         },
       )
       .subscribe();
@@ -306,7 +455,8 @@ export class SupabaseGymService implements GymDataService {
     this.cachedSession = undefined;
     this.cachedSessionUserId = null;
     this.sessionPromise = null;
-    this.invalidateDataCaches();
+    this.recentLocalAttendanceOps.clear();
+    this.invalidateDataCaches('all');
   }
 
   private attachAuthListener(sb: SupabaseClient): void {
@@ -474,6 +624,8 @@ export class SupabaseGymService implements GymDataService {
   async getMyGymAccessStatus(): Promise<'active' | 'suspended' | 'user_disabled' | 'none'> {
     const sb = getSupabaseClient();
     if (!sb) return 'none';
+    const { data: sessionData } = await sb.auth.getSession();
+    if (!sessionData.session?.user) return 'none';
     const { data, error } = await sb.rpc('get_my_gym_access_status');
     if (error || !data) return 'active';
     const val = String(data);
@@ -665,14 +817,36 @@ export class SupabaseGymService implements GymDataService {
 
     const sb = this.client();
     const capturedGen = this.dataGeneration;
+    const includePayments = getRoleCapabilities(session.user.role).viewFinancials;
+
     this.datasetPromise = (async () => {
       try {
         const [membersRes, membershipsRes, paymentsRes, attendanceRes, staffRes] = await Promise.all([
-          sb.from('members').select('*').order('created_at', { ascending: false }),
-          sb.from('member_memberships').select('*').order('start_date', { ascending: false }),
-          sb.from('payments').select('*').order('created_at', { ascending: false }),
-          sb.from('attendance').select('*').order('checked_in_at', { ascending: false }),
-          sb.from('user_profiles').select('*'),
+          sb
+            .from('members')
+            .select(
+              'id,gym_id,member_code,full_name,phone,phone_country_code,email,date_of_birth,joined_at,notes,status,created_at,updated_at',
+            )
+            .order('created_at', { ascending: false }),
+          sb
+            .from('member_memberships')
+            .select(
+              'id,gym_id,member_id,plan_id,plan_name_snapshot,plan_price_paise,start_date,end_date,status,created_at',
+            )
+            .order('start_date', { ascending: false }),
+          includePayments
+            ? sb
+                .from('payments')
+                .select(
+                  'id,gym_id,member_id,membership_id,receipt_number,entry_type,reverses_payment_id,amount_paise,payment_date,method,reference,notes,is_gateway_verified,recorded_by,created_at',
+                )
+                .order('created_at', { ascending: false })
+            : Promise.resolve({ data: [], error: null }),
+          sb
+            .from('attendance')
+            .select('id,gym_id,member_id,checked_in_at,checkin_date_ist,recorded_by,note')
+            .order('checked_in_at', { ascending: false }),
+          sb.from('user_profiles').select('auth_user_id,gym_id,full_name,email,role,active'),
         ]);
 
         if (membersRes.error) throw mapPgError(membersRes.error, 'Unable to load members.');
@@ -685,19 +859,25 @@ export class SupabaseGymService implements GymDataService {
         const membershipsList = (membershipsRes.data ?? []).map((r) => normalizeMembershipRow(r));
         const paymentsList = (paymentsRes.data ?? []).map((r) => normalizePaymentRow(r));
         const attendanceList = (attendanceRes.data ?? []).map((r) => normalizeAttendanceRow(r));
+        const staffList = (staffRes.data ?? []) as UserProfile[];
         const todayIst = getTodayIstIso();
+
+        const preSummaries = buildAllMemberSummaries(
+          rawMembers,
+          membershipsList,
+          paymentsList,
+          attendanceList,
+          todayIst,
+        );
 
         const expiredActiveIds: string[] = [];
         const syncedMembers = rawMembers.map((m) => {
-          const summary = buildMemberSummary(
-            m,
-            membershipsList,
-            paymentsList,
-            attendanceList,
-            todayIst,
-          );
-          if (m.status === 'active' && summary.validity === 'expired') {
-            expiredActiveIds.push(m.id);
+          const summary = preSummaries.byMemberId.get(m.id);
+          if (m.status === 'active' && summary?.validity === 'expired') {
+            if (!this.syncedExpiredMemberIds.has(m.id)) {
+              this.syncedExpiredMemberIds.add(m.id);
+              expiredActiveIds.push(m.id);
+            }
             return { ...m, status: 'inactive' as const };
           }
           return m;
@@ -717,13 +897,31 @@ export class SupabaseGymService implements GymDataService {
           memberships: membershipsList,
           payments: paymentsList,
           attendance: attendanceList,
-          staff: (staffRes.data ?? []) as UserProfile[],
+          staff: staffList,
         };
         if (this.dataGeneration === capturedGen) {
           this.cachedDataset = {
             gymId: session.gym.id,
             fetchedAt: Date.now(),
             data: dataset,
+          };
+          const staffById = new Map<string, UserProfile>();
+          for (const s of staffList) staffById.set(s.auth_user_id, s);
+          const nextByMemberId = new Map<string, MemberSummary>();
+          const nextList = preSummaries.list.map((s) => {
+            const finalItem =
+              s.status === 'active' && s.validity === 'expired'
+                ? { ...s, status: 'inactive' as const }
+                : s;
+            nextByMemberId.set(finalItem.id, finalItem);
+            return finalItem;
+          });
+          this.cachedDerivedSummaries = {
+            datasetRef: dataset,
+            todayIst,
+            list: nextList,
+            byMemberId: nextByMemberId,
+            staffById,
           };
         }
         return dataset;
@@ -736,14 +934,21 @@ export class SupabaseGymService implements GymDataService {
   }
 
   async getDashboardSummary(): Promise<DashboardSummary> {
-    const { members, memberships, payments, attendance, staff } = await this.fetchGymDataset();
+    const dataset = await this.fetchGymDataset();
+    const todayIst = getTodayIstIso();
+    const derived = this.getDerivedSummaries(dataset, todayIst);
     return buildDashboardSummaryFromData(
-      members,
-      memberships,
-      payments,
-      attendance,
-      staff,
-      getTodayIstIso(),
+      dataset.members,
+      dataset.memberships,
+      dataset.payments,
+      dataset.attendance,
+      dataset.staff,
+      todayIst,
+      {
+        summaries: derived.list,
+        summaryByMemberId: derived.byMemberId,
+        staffById: derived.staffById,
+      },
     );
   }
 
@@ -752,46 +957,49 @@ export class SupabaseGymService implements GymDataService {
     validity?: string;
     duesOnly?: boolean;
   }): Promise<MemberSummary[]> {
-    const { members, memberships, payments, attendance } = await this.fetchGymDataset();
-    const todayIst = getTodayIstIso();
+    const dataset = await this.fetchGymDataset();
+    const derived = this.getDerivedSummaries(dataset, getTodayIstIso());
     const query = (filters?.search ?? '').trim().toLowerCase();
     const validityFilter = filters?.validity ?? 'all';
     const duesOnly = filters?.duesOnly ?? false;
 
-    return members
-      .map((m) => buildMemberSummary(m, memberships, payments, attendance, todayIst))
-      .filter((m) => {
-        if (query) {
-          const hay = `${m.full_name} ${m.member_code} ${m.phone} ${m.email ?? ''}`.toLowerCase();
-          if (!hay.includes(query)) return false;
-        }
-        if (validityFilter !== 'all' && m.validity !== validityFilter) return false;
-        if (duesOnly && m.outstanding_dues_paise <= 0) return false;
-        return true;
-      });
+    if (!query && validityFilter === 'all' && !duesOnly) {
+      return derived.list;
+    }
+
+    return derived.list.filter((m) => {
+      if (query) {
+        const hay = `${m.full_name} ${m.member_code} ${m.phone} ${m.email ?? ''}`.toLowerCase();
+        if (!hay.includes(query)) return false;
+      }
+      if (validityFilter !== 'all' && m.validity !== validityFilter) return false;
+      if (duesOnly && m.outstanding_dues_paise <= 0) return false;
+      return true;
+    });
   }
 
   async getMemberDetail(memberId: string): Promise<MemberDetailResult> {
-    const { members, memberships, payments, attendance, staff } = await this.fetchGymDataset();
-    const member = members.find((m) => m.id === memberId);
-    if (!member) {
+    const dataset = await this.fetchGymDataset();
+    const { members, memberships, payments, attendance, staff } = dataset;
+    const todayIst = getTodayIstIso();
+    const derived = this.getDerivedSummaries(dataset, todayIst);
+    const summary = derived.byMemberId.get(memberId);
+    if (!summary) {
       throw new ServiceError('NOT_FOUND', 'Member record not found.');
     }
 
-    const todayIst = getTodayIstIso();
-    const summary = buildMemberSummary(member, memberships, payments, attendance, todayIst);
     const memberMemberships = buildMembershipsWithFinancials(
-      member.id,
+      summary.id,
       memberships,
       payments,
       todayIst,
     );
     const memberPayments = payments
-      .filter((p) => p.member_id === member.id)
+      .filter((p) => p.member_id === summary.id)
       .map((p) => buildPaymentView(p, members, memberships, payments, staff));
     const memberAttendance = attendance
-      .filter((a) => a.member_id === member.id)
-      .map((a) => buildAttendanceView(a, [summary], staff));
+      .filter((a) => a.member_id === summary.id)
+      .map((a) => buildAttendanceViewFromMaps(a, derived.byMemberId, derived.staffById));
 
     return {
       member: summary,
@@ -926,7 +1134,7 @@ export class SupabaseGymService implements GymDataService {
     if (
       this.cachedPlans &&
       this.cachedPlans.gymId === gym.id &&
-      now - this.cachedPlans.fetchedAt < DATASET_TTL_MS
+      now - this.cachedPlans.fetchedAt < PLANS_TTL_MS
     ) {
       return this.cachedPlans.data;
     }
@@ -1139,16 +1347,15 @@ export class SupabaseGymService implements GymDataService {
     const methodFilter = filters?.method ?? 'all';
     const query = (filters?.search ?? '').trim().toLowerCase();
 
-    return payments
-      .map((p) => buildPaymentView(p, members, memberships, payments, staff))
-      .filter((p) => {
-        if (methodFilter !== 'all' && p.method !== methodFilter) return false;
-        if (query) {
-          const hay = `${p.receipt_number} ${p.member_name} ${p.member_code} ${p.reference} ${p.notes}`.toLowerCase();
-          if (!hay.includes(query)) return false;
-        }
-        return true;
-      });
+    const viewList = buildAllPaymentViews(payments, members, memberships, staff);
+    return viewList.filter((p) => {
+      if (methodFilter !== 'all' && p.method !== methodFilter) return false;
+      if (query) {
+        const hay = `${p.receipt_number} ${p.member_name} ${p.member_code} ${p.reference} ${p.notes}`.toLowerCase();
+        if (!hay.includes(query)) return false;
+      }
+      return true;
+    });
   }
 
   async recordPayment(input: RecordPaymentInput): Promise<PaymentView> {
@@ -1255,17 +1462,18 @@ export class SupabaseGymService implements GymDataService {
   }
 
   async listAttendance(dateIso?: string): Promise<AttendanceView[]> {
-    const { members, memberships, payments, attendance, staff } = await this.fetchGymDataset();
+    const dataset = await this.fetchGymDataset();
     const todayIst = getTodayIstIso();
     const targetDate = dateIso ?? todayIst;
-    const summaries = members.map((m) =>
-      buildMemberSummary(m, memberships, payments, attendance, todayIst),
-    );
+    const derived = this.getDerivedSummaries(dataset, todayIst);
 
-    return attendance
-      .filter((a) => !dateIso || a.checkin_date_ist === targetDate)
+    const rows = dateIso
+      ? dataset.attendance.filter((a) => a.checkin_date_ist === targetDate)
+      : dataset.attendance;
+
+    return [...rows]
       .sort((a, b) => Date.parse(b.checked_in_at) - Date.parse(a.checked_in_at))
-      .map((a) => buildAttendanceView(a, summaries, staff));
+      .map((a) => buildAttendanceViewFromMaps(a, derived.byMemberId, derived.staffById));
   }
 
   async checkInMember(memberId: string, note = '', dateIso?: string): Promise<AttendanceView> {
@@ -1290,23 +1498,17 @@ export class SupabaseGymService implements GymDataService {
     }
 
     const currentDataset = await this.fetchGymDataset();
-    const targetMember = currentDataset.members.find((m) => m.id === memberId);
-    if (!targetMember) {
+    const currentDerived = this.getDerivedSummaries(currentDataset, todayIst);
+    const memberSummary = currentDerived.byMemberId.get(memberId);
+    if (!memberSummary) {
       throw new ServiceError('NOT_FOUND', 'Member record not found.');
     }
 
-    const memberSummary = buildMemberSummary(
-      targetMember,
-      currentDataset.memberships,
-      currentDataset.payments,
-      currentDataset.attendance,
-      todayIst,
-    );
     const isOwnerPastBackfill = user.role === 'owner' && targetDate < todayIst;
     if (memberSummary.status !== 'active' && !isOwnerPastBackfill) {
       throw new ServiceError(
         'VALIDATION',
-        `${targetMember.full_name} has an inactive account${memberSummary.validity === 'expired' ? ' (membership expired)' : ''}. Assign or renew a plan first.`,
+        `${memberSummary.full_name} has an inactive account${memberSummary.validity === 'expired' ? ' (membership expired)' : ''}. Assign or renew a plan first.`,
       );
     }
 
@@ -1316,7 +1518,7 @@ export class SupabaseGymService implements GymDataService {
     if (existingOnDate) {
       throw new ServiceError(
         'CONFLICT',
-        `${targetMember.full_name} already has attendance marked on ${formatIndiaDate(targetDate)}. Only one check-in per day is allowed.`,
+        `${memberSummary.full_name} already has attendance marked on ${formatIndiaDate(targetDate)}. Only one check-in per day is allowed.`,
       );
     }
 
@@ -1331,26 +1533,26 @@ export class SupabaseGymService implements GymDataService {
         checkin_date_ist: targetDate,
         note: note.trim(),
       })
-      .select('*')
+      .select('id,gym_id,member_id,checked_in_at,checkin_date_ist,recorded_by,note')
       .single();
 
     if (error || !data) throw mapPgError(error, 'Unable to mark attendance.');
     const inserted = normalizeAttendanceRow(data);
+    this.markLocalAttendanceOp(inserted.id, 'upsert');
 
-    const updatedDataset = this.commitCacheMutation(gym.id, (prev) => ({
-      ...prev,
-      attendance: [inserted, ...prev.attendance.filter((a) => a.id !== inserted.id)].sort(
-        (a, b) => Date.parse(b.checked_in_at) - Date.parse(a.checked_in_at),
-      ),
-    }));
+    const updatedDataset = this.commitCacheMutation(
+      gym.id,
+      (prev) => ({
+        ...prev,
+        attendance: [inserted, ...prev.attendance.filter((a) => a.id !== inserted.id)].sort(
+          (a, b) => Date.parse(b.checked_in_at) - Date.parse(a.checked_in_at),
+        ),
+      }),
+      { kind: 'attendance_upsert', attendance: inserted },
+    );
     const dataset = updatedDataset ?? (await this.fetchGymDataset(true));
-
-    const member = dataset.members.find((m) => m.id === memberId);
-    const summary = member
-      ? buildMemberSummary(member, dataset.memberships, dataset.payments, dataset.attendance, todayIst)
-      : null;
-
-    return buildAttendanceView(inserted, summary ? [summary] : [], dataset.staff);
+    const derived = this.getDerivedSummaries(dataset, todayIst);
+    return buildAttendanceViewFromMaps(inserted, derived.byMemberId, derived.staffById);
   }
 
   async unmarkAttendance(attendanceId: string): Promise<void> {
@@ -1379,10 +1581,15 @@ export class SupabaseGymService implements GymDataService {
       throw mapPgError(error, 'Unable to remove attendance record.');
     }
 
-    this.commitCacheMutation(gym.id, (prev) => ({
-      ...prev,
-      attendance: prev.attendance.filter((a) => a.id !== attendanceId),
-    }));
+    this.markLocalAttendanceOp(attendanceId, 'delete');
+    this.commitCacheMutation(
+      gym.id,
+      (prev) => ({
+        ...prev,
+        attendance: prev.attendance.filter((a) => a.id !== attendanceId),
+      }),
+      { kind: 'attendance_delete', deletedAttendanceId: attendanceId },
+    );
   }
 
   async getQrGymInfo(gymId: string): Promise<QrGymInfo | null> {
@@ -1426,17 +1633,36 @@ export class SupabaseGymService implements GymDataService {
 
     if (!error && Array.isArray(data) && data.length > 0) {
       const row = data[0] as Record<string, unknown>;
-      this.invalidateDataCaches();
-      notifyGymMutation(cleanGymId);
-      return {
-        attendance_id: String(row.attendance_id),
-        gym_name: String(row.gym_name),
+      const alreadyCheckedIn = Boolean(row.already_checked_in);
+      const record: Attendance = {
+        id: String(row.attendance_id),
+        gym_id: cleanGymId,
         member_id: String(row.member_id),
-        member_name: String(row.member_name),
-        member_code: String(row.member_code),
         checked_in_at: String(row.checked_in_at),
         checkin_date_ist: String(row.checkin_date_ist),
-        already_checked_in: Boolean(row.already_checked_in),
+        recorded_by: null,
+        note: 'Self check-in via Reception QR',
+      };
+      if (!alreadyCheckedIn) {
+        this.markLocalAttendanceOp(record.id, 'upsert');
+        const patched = this.applyRemoteAttendancePatch(cleanGymId, {
+          action: 'upsert',
+          record,
+        });
+        if (!patched && this.cachedDataset?.gymId === cleanGymId) {
+          this.invalidateDataCaches('dataset');
+        }
+        notifyGymMutation(cleanGymId, { kind: 'attendance_upsert', attendance: record });
+      }
+      return {
+        attendance_id: record.id,
+        gym_name: String(row.gym_name),
+        member_id: record.member_id,
+        member_name: String(row.member_name),
+        member_code: String(row.member_code),
+        checked_in_at: record.checked_in_at,
+        checkin_date_ist: record.checkin_date_ist,
+        already_checked_in: alreadyCheckedIn,
       };
     }
 
@@ -1507,7 +1733,8 @@ export class SupabaseGymService implements GymDataService {
   }
 
   async getReports(fromDate: string, toDate: string): Promise<ReportsSnapshot> {
-    const { session, members, memberships, payments, attendance } = await this.fetchGymDataset();
+    const dataset = await this.fetchGymDataset();
+    const { session, members, memberships, payments, attendance } = dataset;
     this.requireCapability(
       getRoleCapabilities(session.user.role).viewReports,
       'Reports are restricted to Gym Owner and Manager roles.',
@@ -1518,6 +1745,8 @@ export class SupabaseGymService implements GymDataService {
     if (fromDate > toDate) {
       throw new ServiceError('VALIDATION', 'From date cannot be later than To date.');
     }
+    const todayIst = getTodayIstIso();
+    const derived = this.getDerivedSummaries(dataset, todayIst);
     return buildReportsSnapshotFromData(
       fromDate,
       toDate,
@@ -1525,7 +1754,8 @@ export class SupabaseGymService implements GymDataService {
       memberships,
       payments,
       attendance,
-      getTodayIstIso(),
+      todayIst,
+      derived.list,
     );
   }
 

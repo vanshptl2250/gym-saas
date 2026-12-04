@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { getIstMonthKey } from '../lib/calendar';
 import { formatIndiaDate, formatIndiaTime, getTodayIstIso, addDaysToIsoDate } from '../lib/date';
 import { getRoleCapabilities } from '../lib/permissions';
+import { patchMemberSummariesWithAttendance } from '../services/projections';
 import { gymService, ServiceError } from '../services/serviceManager';
 import type { AttendanceView as AttendanceRecordView, GymTenant, MemberSummary, UserRole } from '../types/domain';
 import { AttendanceCalendarBoard } from './AttendanceCalendarBoard';
@@ -123,7 +124,14 @@ export function AttendanceView({
       const targetDate = markDate || getTodayIstIso();
       const rec = await gymService.checkInMember(member.id, note, targetDate);
       setNote('');
-      setAllRecords((prev) => [rec, ...prev.filter((r) => r.id !== rec.id)]);
+      setAllRecords((prev) =>
+        [rec, ...prev.filter((r) => r.id !== rec.id)].sort(
+          (a, b) => Date.parse(b.checked_in_at) - Date.parse(a.checked_in_at),
+        ),
+      );
+      setMembers((prev) =>
+        patchMemberSummariesWithAttendance(prev, member.id, rec.checked_in_at),
+      );
       handleSelectDateSync(rec.checkin_date_ist);
       onNotify(
         'success',

@@ -1,4 +1,5 @@
 import type {
+  Attendance,
   AttendanceView,
   DashboardSummary,
   DuplicateCheckinRule,
@@ -94,10 +95,18 @@ export interface SchemaHealth {
   reason?: string;
 }
 
+export interface RemoteAttendancePatch {
+  action: 'upsert' | 'delete';
+  record?: Attendance;
+  attendanceId?: string;
+}
+
 export interface GymDataService {
   readonly mode: 'supabase';
-  invalidateCaches?(): void;
-  subscribeRealtime?(gymId: string, onRemoteChange: () => void): () => void;
+  invalidateCaches?(scope?: 'dataset' | 'all'): void;
+  getDatasetAgeMs?(): number | null;
+  applyRemoteAttendancePatch?(gymId: string, patch: RemoteAttendancePatch): boolean;
+  subscribeRealtime?(gymId: string, onRemoteChange: (event?: RemoteAttendancePatch) => void): () => void;
   getSchemaStatus?(): Promise<SchemaHealth>;
   getSession(): Promise<SessionContext | null>;
   getMyGymAccessStatus?(): Promise<'active' | 'suspended' | 'user_disabled' | 'none'>;

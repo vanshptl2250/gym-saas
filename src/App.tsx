@@ -1,13 +1,10 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { AppShell } from './components/AppShell';
-import { DashboardView } from './components/DashboardView';
 import { IconDumbbell, IconShield } from './components/Icons';
-import { LoginView } from './components/LoginView';
 import { ToastRegion, type ToastMessage } from './components/ToastRegion';
 import { canAccessRoute, getRoleCapabilities } from './lib/permissions';
 import { navigateToPath, parseAppLocation, type ParsedLocation } from './lib/router';
 import { subscribeGymMutation } from './lib/sync';
-import type { WorkspaceSetupPrompt } from './services/gymService';
+import type { RemoteAttendancePatch, WorkspaceSetupPrompt } from './services/gymService';
 import { gymService } from './services/serviceManager';
 import {
   clearUserRecoveryPending,
@@ -19,36 +16,88 @@ import type { AppRoute, Member, MemberSummary, PaymentView, SessionContext } fro
 const LandingPage = lazy(() =>
   import('./components/LandingPage').then((m) => ({ default: m.LandingPage })),
 );
+const LoginView = lazy(() =>
+  import('./components/LoginView').then((m) => ({ default: m.LoginView })),
+);
+const AppShell = lazy(() =>
+  import('./components/AppShell').then((m) => ({ default: m.AppShell })),
+);
+const DashboardView = lazy(() =>
+  import('./components/DashboardView').then((m) => ({ default: m.DashboardView })),
+);
 const ForgotPasswordView = lazy(() =>
   import('./components/ForgotPasswordView').then((m) => ({ default: m.ForgotPasswordView })),
 );
 const WorkspaceSetupView = lazy(() =>
   import('./components/WorkspaceSetupView').then((m) => ({ default: m.WorkspaceSetupView })),
 );
+const loadMembersView = () => import('./components/MembersView');
+const loadMemberDetailView = () => import('./components/MemberDetailView');
+const loadPlansView = () => import('./components/PlansView');
+const loadPaymentsView = () => import('./components/PaymentsView');
+const loadAttendanceView = () => import('./components/AttendanceView');
+const loadReportsView = () => import('./components/ReportsView');
+const loadStaffView = () => import('./components/StaffView');
+const loadSettingsView = () => import('./components/SettingsView');
+
 const MembersView = lazy(() =>
-  import('./components/MembersView').then((m) => ({ default: m.MembersView })),
+  loadMembersView().then((m) => ({ default: m.MembersView })),
 );
 const MemberDetailView = lazy(() =>
-  import('./components/MemberDetailView').then((m) => ({ default: m.MemberDetailView })),
+  loadMemberDetailView().then((m) => ({ default: m.MemberDetailView })),
 );
 const PlansView = lazy(() =>
-  import('./components/PlansView').then((m) => ({ default: m.PlansView })),
+  loadPlansView().then((m) => ({ default: m.PlansView })),
 );
 const PaymentsView = lazy(() =>
-  import('./components/PaymentsView').then((m) => ({ default: m.PaymentsView })),
+  loadPaymentsView().then((m) => ({ default: m.PaymentsView })),
 );
 const AttendanceView = lazy(() =>
-  import('./components/AttendanceView').then((m) => ({ default: m.AttendanceView })),
+  loadAttendanceView().then((m) => ({ default: m.AttendanceView })),
 );
 const ReportsView = lazy(() =>
-  import('./components/ReportsView').then((m) => ({ default: m.ReportsView })),
+  loadReportsView().then((m) => ({ default: m.ReportsView })),
 );
 const StaffView = lazy(() =>
-  import('./components/StaffView').then((m) => ({ default: m.StaffView })),
+  loadStaffView().then((m) => ({ default: m.StaffView })),
 );
 const SettingsView = lazy(() =>
-  import('./components/SettingsView').then((m) => ({ default: m.SettingsView })),
+  loadSettingsView().then((m) => ({ default: m.SettingsView })),
 );
+const prefetchedRoutes = new Set<AppRoute>();
+
+function prefetchRouteModule(targetRoute: AppRoute) {
+  if (prefetchedRoutes.has(targetRoute)) return;
+  prefetchedRoutes.add(targetRoute);
+  switch (targetRoute) {
+    case 'members':
+      void loadMembersView();
+      break;
+    case 'member-detail':
+      void loadMemberDetailView();
+      break;
+    case 'plans':
+      void loadPlansView();
+      break;
+    case 'payments':
+      void loadPaymentsView();
+      break;
+    case 'attendance':
+      void loadAttendanceView();
+      break;
+    case 'reports':
+      void loadReportsView();
+      break;
+    case 'staff':
+      void loadStaffView();
+      break;
+    case 'settings':
+      void loadSettingsView();
+      break;
+    default:
+      break;
+  }
+}
 const MemberFormDialog = lazy(() =>
   import('./components/MemberFormDialog').then((m) => ({ default: m.MemberFormDialog })),
 );
@@ -201,7 +250,6 @@ export function App() {
       .catch(() => {
         if (!cancelled) setQuickMembers([]);
       });
-    void gymService.listPlans().catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -211,56 +259,67 @@ export function App() {
     const gymId = session?.gym.id;
     if (!gymId) return;
 
-    const triggerSync = (minCooldownMs = 0) => {
+    const triggerFullSync = (minCooldownMs = 0) => {
       const now = Date.now();
       if (minCooldownMs > 0 && now - lastExternalSyncRef.current < minCooldownMs) {
         return;
       }
       lastExternalSyncRef.current = now;
-      gymService.invalidateCaches?.();
+      gymService.invalidateCaches?.('dataset');
       setRefreshKey((k) => k + 1);
     };
 
-    const unsubCrossTab = subscribeGymMutation(gymId, () => triggerSync(300));
-    const unsubRealtime = gymService.subscribeRealtime?.(gymId, () => triggerSync(300)) ?? (() => {});
-    const onFocus = () => triggerSync(1500);
+    const handleAttendanceEvent = (patch?: RemoteAttendancePatch) => {
+      if (patch && gymService.applyRemoteAttendancePatch?.(gymId, patch)) {
+        setRefreshKey((k) => k + 1);
+        return;
+      }
+      triggerFullSync(400);
+    };
+
+    const unsubCrossTab = subscribeGymMutation(gymId, (payload) => {
+      if (payload.kind === 'attendance_upsert' && payload.attendance) {
+        handleAttendanceEvent({ action: 'upsert', record: payload.attendance });
+        return;
+      }
+      if (payload.kind === 'attendance_delete' && payload.deletedAttendanceId) {
+        handleAttendanceEvent({ action: 'delete', attendanceId: payload.deletedAttendanceId });
+        return;
+      }
+      triggerFullSync(300);
+    });
+
+    const unsubRealtime =
+      gymService.subscribeRealtime?.(gymId, (event) => handleAttendanceEvent(event)) ??
+      (() => {});
+
     const onVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        triggerSync(1500);
+      if (document.visibilityState !== 'visible') return;
+      const ageMs = gymService.getDatasetAgeMs?.() ?? null;
+      if (ageMs === null || ageMs >= 90_000) {
+        triggerFullSync(10_000);
       }
     };
 
-    window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       unsubCrossTab();
       unsubRealtime();
-      window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [session?.gym.id]);
 
   useEffect(() => {
     if (!sessionKey) return;
-    const warm = () => {
-      void import('./components/MembersView');
-      void import('./components/PaymentsView');
-      void import('./components/AttendanceView');
-      void import('./components/PlansView');
-      void import('./components/MemberDetailView');
-      void import('./components/ReportsView');
-      void import('./components/StaffView');
-      void import('./components/SettingsView');
-      void import('./components/MemberFormDialog');
-      void import('./components/AssignPlanDialog');
-      void import('./components/RecordPaymentDialog');
-      void import('./components/ReceiptDialog');
+    const warmCoreRoutes = () => {
+      prefetchRouteModule('attendance');
+      prefetchRouteModule('members');
     };
     if (typeof window.requestIdleCallback === 'function') {
-      const id = window.requestIdleCallback(warm, { timeout: 1500 });
+      const id = window.requestIdleCallback(warmCoreRoutes, { timeout: 2500 });
       return () => window.cancelIdleCallback(id);
     }
-    const timer = window.setTimeout(warm, 180);
+    const timer = window.setTimeout(warmCoreRoutes, 900);
     return () => window.clearTimeout(timer);
   }, [sessionKey]);
 
@@ -292,8 +351,9 @@ export function App() {
     document.title = session ? ROUTE_TITLES[effectiveRoute] : 'Sign in | GYM OS';
   }, [qrGymId, recoveryMode, locationState, session, workspacePrompt, effectiveRoute]);
 
-  function bumpRefresh() {
+  function bumpRefresh(refreshSession = false) {
     setRefreshKey((k) => k + 1);
+    if (!refreshSession) return;
     gymService.getSession().then((s) => {
       if (!s) return;
       setSession((prev) => {
@@ -387,16 +447,6 @@ export function App() {
     );
   }
 
-  if (booting) {
-    return (
-      <main className="auth-main">
-        <div className="loading-state" role="status">
-          <p>Starting GYM OS…</p>
-        </div>
-      </main>
-    );
-  }
-
   if (recoveryMode || locationState.area === 'forgot-password') {
     return (
       <Suspense
@@ -452,6 +502,16 @@ export function App() {
           onNavigate={(path) => navigateToPath(path)}
         />
       </Suspense>
+    );
+  }
+
+  if (booting) {
+    return (
+      <main className="auth-main">
+        <div className="loading-state" role="status">
+          <p>Starting GYM OS…</p>
+        </div>
+      </main>
     );
   }
 
@@ -522,23 +582,33 @@ export function App() {
 
   if (!session) {
     return (
-      <LoginView
-        initialTab={locationState.area === 'register' ? 'signup' : 'signin'}
-        selectedPlanSlug={selectedPlanSlug}
-        onBackHome={() => navigateToPath('/')}
-        onForgotPassword={() => navigateToPath('/forgot-password')}
-        onSignedIn={(nextSession) => {
-          setWorkspacePrompt(null);
-          setSession(nextSession);
-          setRoute('dashboard');
-          navigateToPath('/desk', true);
-          bumpRefresh();
-        }}
-        onNeedsWorkspaceSetup={(prompt) => {
-          setWorkspacePrompt(prompt);
-          navigateToPath('/setup', true);
-        }}
-      />
+      <Suspense
+        fallback={
+          <main className="auth-main">
+            <div className="loading-state" role="status">
+              <p>Loading sign in…</p>
+            </div>
+          </main>
+        }
+      >
+        <LoginView
+          initialTab={locationState.area === 'register' ? 'signup' : 'signin'}
+          selectedPlanSlug={selectedPlanSlug}
+          onBackHome={() => navigateToPath('/')}
+          onForgotPassword={() => navigateToPath('/forgot-password')}
+          onSignedIn={(nextSession) => {
+            setWorkspacePrompt(null);
+            setSession(nextSession);
+            setRoute('dashboard');
+            navigateToPath('/desk', true);
+            bumpRefresh();
+          }}
+          onNeedsWorkspaceSetup={(prompt) => {
+            setWorkspacePrompt(prompt);
+            navigateToPath('/setup', true);
+          }}
+        />
+      </Suspense>
     );
   }
 
@@ -550,130 +620,141 @@ export function App() {
 
   return (
     <>
-      <AppShell
-        session={session}
-        activeRoute={effectiveRoute}
-        quickMembers={quickMembers}
-        onNavigate={(nextRoute) => {
-          if (canAccessRoute(session.user.role, nextRoute)) {
-            setRoute(nextRoute);
-          } else {
-            setRoute('dashboard');
-          }
-        }}
-        onOpenMember={openMemberProfile}
-        onSignOut={handleSignOut}
+      <Suspense
+        fallback={
+          <main className="auth-main">
+            <div className="loading-state" role="status">
+              <p>Loading workspace…</p>
+            </div>
+          </main>
+        }
       >
-        {effectiveRoute === 'dashboard' ? (
-          <DashboardView
-            refreshKey={refreshKey}
-            userRole={session.user.role}
-            quickMembers={quickMembers}
-            onOpenMember={openMemberProfile}
-            onNewMember={openNewMemberDialog}
-            onRenewMember={(m) => {
-              if (caps?.assignPlans) setAssignMember(m);
-            }}
-            onRecordPayment={openRecordPaymentDialog}
-            onGoToSection={(r) => {
-              if (canAccessRoute(session.user.role, r)) {
-                setRoute(r);
-              }
-            }}
-            onNotify={pushToast}
-            onDataMutated={bumpRefresh}
-          />
-        ) : null}
-
-        <Suspense fallback={routeFallback}>
-          {effectiveRoute === 'members' ? (
-            <MembersView
+        <AppShell
+          session={session}
+          activeRoute={effectiveRoute}
+          quickMembers={quickMembers}
+          onPrefetchRoute={prefetchRouteModule}
+          onNavigate={(nextRoute) => {
+            if (canAccessRoute(session.user.role, nextRoute)) {
+              setRoute(nextRoute);
+            } else {
+              setRoute('dashboard');
+            }
+          }}
+          onOpenMember={openMemberProfile}
+          onSignOut={handleSignOut}
+        >
+          {effectiveRoute === 'dashboard' ? (
+            <DashboardView
               refreshKey={refreshKey}
               userRole={session.user.role}
+              quickMembers={quickMembers}
               onOpenMember={openMemberProfile}
               onNewMember={openNewMemberDialog}
-              onNotify={pushToast}
-              onDataMutated={bumpRefresh}
-            />
-          ) : null}
-
-          {effectiveRoute === 'member-detail' && selectedMemberId ? (
-            <MemberDetailView
-              memberId={selectedMemberId}
-              userRole={session.user.role}
-              refreshKey={refreshKey}
-              onBack={() => setRoute('members')}
-              onEditMember={openEditMemberDialog}
-              onAssignOrRenew={(m) => {
-                if (!caps?.assignPlans) return;
-                setAssignFallbackProfileId(null);
-                setAssignMember(m);
+              onRenewMember={(m) => {
+                if (caps?.assignPlans) setAssignMember(m);
               }}
               onRecordPayment={openRecordPaymentDialog}
-              onOpenReceipt={(p) => setReceiptPayment(p)}
+              onGoToSection={(r) => {
+                if (canAccessRoute(session.user.role, r)) {
+                  setRoute(r);
+                }
+              }}
               onNotify={pushToast}
-              onDataMutated={bumpRefresh}
+              onDataMutated={() => bumpRefresh()}
             />
           ) : null}
 
-          {effectiveRoute === 'plans' && caps?.managePlans ? (
-            <PlansView
-              refreshKey={refreshKey}
-              userRole={session.user.role}
-              onNotify={pushToast}
-              onDataMutated={bumpRefresh}
-            />
-          ) : null}
+          <Suspense fallback={routeFallback}>
+            {effectiveRoute === 'members' ? (
+              <MembersView
+                refreshKey={refreshKey}
+                userRole={session.user.role}
+                onOpenMember={openMemberProfile}
+                onNewMember={openNewMemberDialog}
+                onNotify={pushToast}
+                onDataMutated={() => bumpRefresh()}
+              />
+            ) : null}
 
-          {effectiveRoute === 'payments' && caps?.viewFinancials ? (
-            <PaymentsView
-              refreshKey={refreshKey}
-              userRole={session.user.role}
-              onRecordPayment={() => openRecordPaymentDialog()}
-              onOpenReceipt={(p) => setReceiptPayment(p)}
-              onOpenMember={openMemberProfile}
-              onNotify={pushToast}
-              onDataMutated={bumpRefresh}
-            />
-          ) : null}
+            {effectiveRoute === 'member-detail' && selectedMemberId ? (
+              <MemberDetailView
+                memberId={selectedMemberId}
+                userRole={session.user.role}
+                refreshKey={refreshKey}
+                onBack={() => setRoute('members')}
+                onEditMember={openEditMemberDialog}
+                onAssignOrRenew={(m) => {
+                  if (!caps?.assignPlans) return;
+                  setAssignFallbackProfileId(null);
+                  setAssignMember(m);
+                }}
+                onRecordPayment={openRecordPaymentDialog}
+                onOpenReceipt={(p) => setReceiptPayment(p)}
+                onNotify={pushToast}
+                onDataMutated={() => bumpRefresh()}
+              />
+            ) : null}
 
-          {effectiveRoute === 'attendance' ? (
-            <AttendanceView
-              refreshKey={refreshKey}
-              gym={session.gym}
-              userRole={session.user.role}
-              onOpenMember={openMemberProfile}
-              onOpenQrScanner={() => openQrScanner(session.gym.id)}
-              onNotify={pushToast}
-              onDataMutated={bumpRefresh}
-            />
-          ) : null}
+            {effectiveRoute === 'plans' && caps?.managePlans ? (
+              <PlansView
+                refreshKey={refreshKey}
+                userRole={session.user.role}
+                onNotify={pushToast}
+                onDataMutated={() => bumpRefresh()}
+              />
+            ) : null}
 
-          {effectiveRoute === 'reports' && caps?.viewReports ? (
-            <ReportsView refreshKey={refreshKey} />
-          ) : null}
+            {effectiveRoute === 'payments' && caps?.viewFinancials ? (
+              <PaymentsView
+                refreshKey={refreshKey}
+                userRole={session.user.role}
+                onRecordPayment={() => openRecordPaymentDialog()}
+                onOpenReceipt={(p) => setReceiptPayment(p)}
+                onOpenMember={openMemberProfile}
+                onNotify={pushToast}
+                onDataMutated={() => bumpRefresh()}
+              />
+            ) : null}
 
-          {effectiveRoute === 'staff' && caps?.manageStaff ? (
-            <StaffView
-              refreshKey={refreshKey}
-              currentUserId={session.user.auth_user_id}
-              userRole={session.user.role}
-              onNotify={pushToast}
-              onDataMutated={bumpRefresh}
-            />
-          ) : null}
+            {effectiveRoute === 'attendance' ? (
+              <AttendanceView
+                refreshKey={refreshKey}
+                gym={session.gym}
+                userRole={session.user.role}
+                onOpenMember={openMemberProfile}
+                onOpenQrScanner={() => openQrScanner(session.gym.id)}
+                onNotify={pushToast}
+                onDataMutated={() => bumpRefresh()}
+              />
+            ) : null}
 
-          {effectiveRoute === 'settings' && caps?.manageSettings ? (
-            <SettingsView
-              refreshKey={refreshKey}
-              userRole={session.user.role}
-              onOpenStaffManagement={caps.manageStaff ? () => setRoute('staff') : undefined}
-              onNotify={pushToast}
-              onDataMutated={bumpRefresh}
-            />
-          ) : null}
-        </Suspense>
-      </AppShell>
+            {effectiveRoute === 'reports' && caps?.viewReports ? (
+              <ReportsView refreshKey={refreshKey} />
+            ) : null}
+
+            {effectiveRoute === 'staff' && caps?.manageStaff ? (
+              <StaffView
+                refreshKey={refreshKey}
+                currentUserId={session.user.auth_user_id}
+                userRole={session.user.role}
+                onNotify={pushToast}
+                onDataMutated={() => bumpRefresh()}
+              />
+            ) : null}
+
+            {effectiveRoute === 'settings' && caps?.manageSettings ? (
+              <SettingsView
+                refreshKey={refreshKey}
+                userRole={session.user.role}
+                onOpenStaffManagement={caps.manageStaff ? () => setRoute('staff') : undefined}
+                onNotify={pushToast}
+                onDataMutated={() => bumpRefresh(true)}
+              />
+            ) : null}
+          </Suspense>
+        </AppShell>
+      </Suspense>
 
       <ToastRegion toasts={toasts} suppressed={anyModalOpen} onDismiss={dismissToast} />
 
