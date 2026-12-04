@@ -2,6 +2,7 @@
 node_modules/
 .corrupt-node-modules/
 dist/
+dist-admin/
 *.tsbuildinfo
 
 # Environment & secrets (never commit credentials)

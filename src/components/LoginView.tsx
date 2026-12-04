@@ -1,9 +1,7 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import type { SchemaHealth, WorkspaceSetupPrompt } from '../services/gymService';
 import { gymService, ServiceError } from '../services/serviceManager';
-import { superAdminService } from '../services/superAdminService';
 import type { SessionContext } from '../types/domain';
-import type { PlatformAdminProfile } from '../types/platform';
 import { IconCheck, IconDumbbell, IconShield } from './Icons';
 import { PasswordInput } from './PasswordInput';
 import { ThemeToggle } from './ThemeToggle';
@@ -14,7 +12,6 @@ interface LoginViewProps {
   onBackHome?: () => void;
   onForgotPassword?: () => void;
   onSignedIn: (session: SessionContext) => void;
-  onSuperAdminSignedIn?: (admin: PlatformAdminProfile) => void;
   onNeedsWorkspaceSetup: (prompt: WorkspaceSetupPrompt) => void;
 }
 
@@ -24,7 +21,6 @@ export function LoginView({
   onBackHome,
   onForgotPassword,
   onSignedIn,
-  onSuperAdminSignedIn,
   onNeedsWorkspaceSetup,
 }: LoginViewProps) {
   const [authTab, setAuthTab] = useState<'signin' | 'signup'>(initialTab);
@@ -139,16 +135,18 @@ export function LoginView({
           onSignedIn(session);
         } catch (err) {
           if (err instanceof ServiceError && err.code === 'NOT_FOUND') {
-            const adminRes = await superAdminService.getSuperAdminSession();
-            if (adminRes.admin && onSuperAdminSignedIn) {
-              onSuperAdminSignedIn(adminRes.admin);
-              return;
-            }
-            const gymStatus = await superAdminService.getMyGymAccessStatus();
+            const gymStatus = (await gymService.getMyGymAccessStatus?.()) ?? 'active';
             if (gymStatus === 'suspended') {
               await gymService.signOut();
               setErrorMessage(
                 'This gym workspace is currently suspended. Contact GYM OS support to restore access.',
+              );
+              return;
+            }
+            if (gymStatus === 'user_disabled') {
+              await gymService.signOut();
+              setErrorMessage(
+                'Your staff account has been disabled by your Gym Owner.',
               );
               return;
             }
@@ -243,7 +241,7 @@ export function LoginView({
           <section className="auth-card" aria-labelledby="auth-heading">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', marginBlockEnd: '1rem', flexWrap: 'wrap' }}>
               <div className="brand-mark">
-                <span className="brand-badge brand-badge-lime" aria-hidden="true">
+                <span className="brand-badge" aria-hidden="true">
                   <IconDumbbell />
                 </span>
                 <div>

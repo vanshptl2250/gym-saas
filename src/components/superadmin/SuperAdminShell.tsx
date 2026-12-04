@@ -1,10 +1,13 @@
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { SuperAdminSection } from '../../lib/router';
+import {
+  buildPlatformAdminPath,
+  type AdminBasePath,
+  type SuperAdminSection,
+} from '../../lib/adminRouter';
 import type { PlatformAdminProfile, SuperAdminSnapshot } from '../../types/platform';
 import {
   IconAttendance,
   IconBell,
-  IconCheck,
   IconClose,
   IconDashboard,
   IconDumbbell,
@@ -16,25 +19,23 @@ import {
   IconReports,
   IconSearch,
   IconSettings,
-  IconShield,
 } from '../Icons';
-import { ModalDialog } from '../ModalDialog';
 import { ThemeToggle } from '../ThemeToggle';
+
+type SuperAdminShellSection = Exclude<SuperAdminSection, 'forgot-password'>;
 
 interface SuperAdminShellProps {
   admin: PlatformAdminProfile;
-  activeSection: SuperAdminSection;
+  basePath: AdminBasePath;
+  activeSection: SuperAdminShellSection;
   selectedGymName?: string;
   snapshot: SuperAdminSnapshot | null;
-  hasGymSession: boolean;
   onNavigateSection: (section: SuperAdminSection, gymId?: string) => void;
-  onOpenPublicSite: () => void;
-  onOpenGymDesk?: () => void;
   onSignOut: () => Promise<void>;
   children: ReactNode;
 }
 
-const SECTION_META: Record<SuperAdminSection, { label: string; title: string }> = {
+const SECTION_META: Record<SuperAdminShellSection, { label: string; title: string }> = {
   overview: { label: 'Overview', title: 'Platform Overview' },
   gyms: { label: 'Gym Management', title: 'Gym Management' },
   'gym-detail': { label: 'Gym Details', title: 'Gym Workspace Details' },
@@ -63,19 +64,16 @@ const SIDEBAR_ITEMS: { id: SuperAdminSection; label: string; icon: ReactNode }[]
 
 export function SuperAdminShell({
   admin,
+  basePath,
   activeSection,
   selectedGymName,
   snapshot,
-  hasGymSession,
   onNavigateSection,
-  onOpenPublicSite,
-  onOpenGymDesk,
   onSignOut,
   children,
 }: SuperAdminShellProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [globalQuery, setGlobalQuery] = useState('');
-  const [helpOpen, setHelpOpen] = useState(false);
   const drawerRef = useRef<HTMLDialogElement>(null);
   const searchPopoverRef = useRef<HTMLDivElement>(null);
   const bellPopoverId = useId();
@@ -160,12 +158,12 @@ export function SuperAdminShell({
               }}
             >
               <span className="brand-mark">
-                <span className="brand-badge brand-badge-lime" aria-hidden="true">
+                <span className="brand-badge" aria-hidden="true">
                   <IconDumbbell />
                 </span>
                 <span>
                   <span style={{ display: 'block', fontSize: '1rem', fontWeight: 800 }}>GYM OS</span>
-                  <span style={{ display: 'block', fontSize: '0.72rem', color: 'var(--lime-text)', fontWeight: 700 }}>
+                  <span style={{ display: 'block', fontSize: '0.72rem', color: 'var(--accent-text)', fontWeight: 700 }}>
                     Super Admin
                   </span>
                 </span>
@@ -208,44 +206,6 @@ export function SuperAdminShell({
         </div>
 
         <div className="sa-sidebar-bottom">
-          <button
-            type="button"
-            className="sa-nav-btn"
-            onClick={() => {
-              setHelpOpen(true);
-              if (isDrawer) closeMobileDrawer();
-            }}
-          >
-            <IconHeadset />
-            <span>Help Center</span>
-          </button>
-
-          <button
-            type="button"
-            className="sa-nav-btn"
-            onClick={() => {
-              onOpenPublicSite();
-              if (isDrawer) closeMobileDrawer();
-            }}
-          >
-            <IconShield />
-            <span>Public Website (/)</span>
-          </button>
-
-          {hasGymSession && onOpenGymDesk ? (
-            <button
-              type="button"
-              className="sa-nav-btn"
-              onClick={() => {
-                onOpenGymDesk();
-                if (isDrawer) closeMobileDrawer();
-              }}
-            >
-              <IconCheck />
-              <span>Gym Desk Workspace</span>
-            </button>
-          ) : null}
-
           <div className="sa-profile-box">
             <div style={{ minInlineSize: 0 }}>
               <div className="truncate-line" style={{ fontWeight: 700, fontSize: '0.86rem' }}>
@@ -303,20 +263,20 @@ export function SuperAdminShell({
                 <ol>
                   <li>
                     <a
-                      href="/super-admin"
+                      href={buildPlatformAdminPath('overview', undefined, basePath)}
                       onClick={(e) => {
                         e.preventDefault();
                         onNavigateSection('overview');
                       }}
                     >
-                      Super Admin
+                      Platform Admin
                     </a>
                   </li>
                   {activeSection === 'gym-detail' ? (
                     <>
                       <li>
                         <a
-                          href="/super-admin/gyms"
+                          href={buildPlatformAdminPath('gyms', undefined, basePath)}
                           onClick={(e) => {
                             e.preventDefault();
                             onNavigateSection('gyms');
@@ -473,36 +433,6 @@ export function SuperAdminShell({
       <div className="theme-floating-bottom-right">
         <ThemeToggle compact />
       </div>
-
-      <ModalDialog
-        open={helpOpen}
-        title="Super Admin Help Center"
-        wide
-        onClose={() => setHelpOpen(false)}
-        footer={
-          <button type="button" className="btn btn-primary" onClick={() => setHelpOpen(false)}>
-            Got it
-          </button>
-        }
-      >
-        <div className="form-stack">
-          <p style={{ margin: 0 }}>
-            <strong>Role Separation:</strong> Only accounts listed in{' '}
-            <code>public.platform_admins</code> with <code>active = true</code> can access Super
-            Admin endpoints. Gym Owners and desk staff remain isolated strictly inside their own
-            tenant.
-          </p>
-          <p style={{ margin: 0 }}>
-            <strong>Audit Logging:</strong> Gym creation, suspension, plan edits, billing updates,
-            user role modifications, and platform settings updates are written automatically to the
-            append-only audit log table.
-          </p>
-          <p style={{ margin: 0 }}>
-            <strong>Payment Verification:</strong> Manual/UPI subscription records logged here are
-            flagged explicitly as unverified unless confirmed by a real payment gateway.
-          </p>
-        </div>
-      </ModalDialog>
     </div>
   );
 }

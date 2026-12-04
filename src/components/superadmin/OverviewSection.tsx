@@ -5,7 +5,7 @@ import {
   buildPlanDistribution,
   computeSaasOverviewKpis,
 } from '../../lib/platformAnalytics';
-import type { SuperAdminSection } from '../../lib/router';
+import type { SuperAdminSection } from '../../lib/adminRouter';
 import type { SuperAdminSnapshot } from '../../types/platform';
 import { IconPayments, IconPlans, IconPlus, IconShield } from '../Icons';
 
@@ -39,7 +39,7 @@ export function OverviewSection({
           </span>
         </div>
         <div className="sa-quick-actions-btns">
-          <button type="button" className="btn btn-lime btn-sm" onClick={onQuickAddGym}>
+          <button type="button" className="btn btn-primary btn-sm" onClick={onQuickAddGym}>
             <IconPlus /> <span>Add Gym</span>
           </button>
           <button type="button" className="btn btn-secondary btn-sm" onClick={onQuickCreatePlan}>
@@ -64,19 +64,19 @@ export function OverviewSection({
 
       {/* 6 Required KPI Cards */}
       <div className="sa-kpi-grid-6">
-        <div className="kpi-card">
+        <div className="kpi-card kpi-card-accent">
           <span className="kpi-label">Total Registered Gyms</span>
           <span className="kpi-value tabular-nums">{kpis.totalGyms}</span>
           <span className="kpi-meta">{kpis.suspendedGyms} suspended workspaces</span>
         </div>
-        <div className="kpi-card">
+        <div className="kpi-card kpi-card-info">
           <span className="kpi-label">Active Gyms</span>
           <span className="kpi-value tabular-nums" style={{ color: 'var(--success)' }}>
             {kpis.activeGyms}
           </span>
           <span className="kpi-meta">Operational customer tenants</span>
         </div>
-        <div className="kpi-card">
+        <div className="kpi-card kpi-card-accent">
           <span className="kpi-label">Total Members</span>
           <span className="kpi-value tabular-nums">{kpis.totalMembers}</span>
           <span className="kpi-meta">Across all registered gyms</span>
@@ -86,12 +86,12 @@ export function OverviewSection({
           <span className="kpi-value tabular-nums">{formatInrFromPaise(kpis.mrrPaise)}</span>
           <span className="kpi-meta">{kpis.paidConversionPct}% paid gym conversion</span>
         </div>
-        <div className="kpi-card">
+        <div className="kpi-card kpi-card-info">
           <span className="kpi-label">Total Revenue</span>
           <span className="kpi-value tabular-nums">{formatInrFromPaise(kpis.totalRevenuePaise)}</span>
           <span className="kpi-meta">{kpis.succeededCount} settled transactions</span>
         </div>
-        <div className="kpi-card">
+        <div className="kpi-card kpi-card-warning">
           <span className="kpi-label">Pending Payments</span>
           <span className="kpi-value tabular-nums" style={{ color: 'var(--warning)' }}>
             {formatInrFromPaise(kpis.pendingPaymentsPaise)}

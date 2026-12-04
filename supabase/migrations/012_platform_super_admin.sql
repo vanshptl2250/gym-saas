@@ -1489,12 +1489,13 @@ grant execute on function public.super_admin_update_settings(jsonb) to authentic
 
 -- ============================================================================
 -- BOOTSTRAP INSTRUCTIONS (NO INSECURE DEFAULT CREDENTIALS):
--- 1. Register your own platform owner account via /register (or Supabase Auth).
--- 2. Run this once in Supabase SQL Editor with your exact email:
+-- 1. In Supabase Dashboard -> Authentication -> Users -> Add user, create your
+--    administrator email + password and turn ON "Auto Confirm User".
+-- 2. Run this once in Supabase SQL Editor with that exact email:
 --
 --    insert into public.platform_admins (auth_user_id, full_name, email, role, active)
 --    select id, coalesce(raw_user_meta_data->>'full_name', 'Platform Owner'), email, 'super_admin', true
 --    from auth.users
---    where lower(email) = 'YOUR_REAL_ADMIN_EMAIL@example.com'
+--    where lower(email) = lower('YOUR_REAL_ADMIN_EMAIL@example.com')
 --    on conflict (auth_user_id) do update set role = 'super_admin', active = true;
 -- ============================================================================

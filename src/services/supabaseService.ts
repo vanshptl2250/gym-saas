@@ -471,6 +471,16 @@ export class SupabaseGymService implements GymDataService {
     return this.sessionPromise;
   }
 
+  async getMyGymAccessStatus(): Promise<'active' | 'suspended' | 'user_disabled' | 'none'> {
+    const sb = getSupabaseClient();
+    if (!sb) return 'none';
+    const { data, error } = await sb.rpc('get_my_gym_access_status');
+    if (error || !data) return 'active';
+    const val = String(data);
+    if (val === 'suspended' || val === 'user_disabled' || val === 'none') return val;
+    return 'active';
+  }
+
   async getPendingWorkspaceSetup(): Promise<WorkspaceSetupPrompt | null> {
     const sb = getSupabaseClient();
     if (!sb) return null;

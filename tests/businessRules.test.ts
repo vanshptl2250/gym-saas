@@ -25,7 +25,11 @@ import {
   computeSaasOverviewKpis,
   serializeTransactionsCsv,
 } from '../src/lib/platformAnalytics.ts';
-import { buildSuperAdminPath, parseAppLocation } from '../src/lib/router.ts';
+import {
+  buildPlatformAdminPath,
+  parsePlatformAdminLocation,
+} from '../src/lib/adminRouter.ts';
+import { parseAppLocation } from '../src/lib/router.ts';
 import {
   DEFAULT_COUNTRY_NAME,
   formatGymLocation,
@@ -409,7 +413,7 @@ test('Excel & CSV member import parses dates, auto-maps columns, detects duplica
   assert.equal(csvPreview[1].status, 'duplicate_file');
 });
 
-test('SaaS router parses public, auth, desk, and super-admin routes accurately', () => {
+test('User website router isolates public/auth/desk routes and omits admin paths', () => {
   assert.deepEqual(parseAppLocation('/'), { area: 'public', section: 'home' });
   assert.deepEqual(parseAppLocation('/features'), { area: 'public', section: 'features' });
   assert.deepEqual(parseAppLocation('/pricing'), { area: 'public', section: 'pricing' });
@@ -418,15 +422,58 @@ test('SaaS router parses public, auth, desk, and super-admin routes accurately',
   assert.deepEqual(parseAppLocation('/login'), { area: 'login' });
   assert.deepEqual(parseAppLocation('/register'), { area: 'register' });
   assert.deepEqual(parseAppLocation('/forgot-password'), { area: 'forgot-password' });
+  assert.deepEqual(parseAppLocation('/reset-password'), { area: 'forgot-password' });
+  assert.deepEqual(parseAppLocation('/setup'), { area: 'setup' });
   assert.deepEqual(parseAppLocation('/desk'), { area: 'desk' });
-  assert.deepEqual(parseAppLocation('/super-admin'), { area: 'super-admin', section: 'overview' });
-  assert.deepEqual(parseAppLocation('/super-admin/gyms/gym-abc-123'), {
-    area: 'super-admin',
+  // Admin routes are completely absent from the user website router.
+  assert.deepEqual(parseAppLocation('/super-admin'), { area: 'public', section: 'home' });
+});
+
+test('Standalone Platform Admin router supports both dedicated root and /platform-admin subpath', () => {
+  assert.deepEqual(parsePlatformAdminLocation('/'), { basePath: '', section: 'overview' });
+  assert.deepEqual(parsePlatformAdminLocation('/forgot-password'), {
+    basePath: '',
+    section: 'forgot-password',
+  });
+  assert.deepEqual(parsePlatformAdminLocation('/reset-password'), {
+    basePath: '',
+    section: 'forgot-password',
+  });
+  assert.deepEqual(parsePlatformAdminLocation('/gyms'), { basePath: '', section: 'gyms' });
+  assert.deepEqual(parsePlatformAdminLocation('/gyms/gym-abc-123'), {
+    basePath: '',
     section: 'gym-detail',
     gymId: 'gym-abc-123',
   });
-  assert.equal(buildSuperAdminPath('gym-detail', 'gym-abc-123'), '/super-admin/gyms/gym-abc-123');
-  assert.equal(buildSuperAdminPath('audit-logs'), '/super-admin/audit-logs');
+  assert.equal(buildPlatformAdminPath('gym-detail', 'gym-abc-123'), '/gyms/gym-abc-123');
+  assert.equal(buildPlatformAdminPath('audit-logs'), '/audit-logs');
+  assert.equal(buildPlatformAdminPath('forgot-password'), '/forgot-password');
+
+  assert.deepEqual(parsePlatformAdminLocation('/platform-admin'), {
+    basePath: '/platform-admin',
+    section: 'overview',
+  });
+  assert.deepEqual(parsePlatformAdminLocation('/platform-admin/forgot-password'), {
+    basePath: '/platform-admin',
+    section: 'forgot-password',
+  });
+  assert.deepEqual(parsePlatformAdminLocation('/platform-admin/gyms/gym-abc-123'), {
+    basePath: '/platform-admin',
+    section: 'gym-detail',
+    gymId: 'gym-abc-123',
+  });
+  assert.equal(
+    buildPlatformAdminPath('gym-detail', 'gym-abc-123', '/platform-admin'),
+    '/platform-admin/gyms/gym-abc-123',
+  );
+  assert.equal(
+    buildPlatformAdminPath('forgot-password', undefined, '/platform-admin'),
+    '/platform-admin/forgot-password',
+  );
+  assert.equal(
+    buildPlatformAdminPath('overview', undefined, '/platform-admin'),
+    '/platform-admin',
+  );
 });
 
 test('SaaS platform KPIs, MRR/ARR, plan distribution, and billing CSV serialization compute cleanly', () => {

@@ -9,18 +9,18 @@ import { navigateToPath, parseAppLocation, type ParsedLocation } from './lib/rou
 import { subscribeGymMutation } from './lib/sync';
 import type { WorkspaceSetupPrompt } from './services/gymService';
 import { gymService } from './services/serviceManager';
-import { superAdminService } from './services/superAdminService';
+import {
+  clearUserRecoveryPending,
+  isUserRecoveryPending,
+  subscribeUserRecovery,
+} from './services/supabaseClient';
 import type { AppRoute, Member, MemberSummary, PaymentView, SessionContext } from './types/domain';
-import type { PlatformAdminProfile } from './types/platform';
 
 const LandingPage = lazy(() =>
   import('./components/LandingPage').then((m) => ({ default: m.LandingPage })),
 );
 const ForgotPasswordView = lazy(() =>
   import('./components/ForgotPasswordView').then((m) => ({ default: m.ForgotPasswordView })),
-);
-const SuperAdminApp = lazy(() =>
-  import('./components/superadmin/SuperAdminApp').then((m) => ({ default: m.SuperAdminApp })),
 );
 const WorkspaceSetupView = lazy(() =>
   import('./components/WorkspaceSetupView').then((m) => ({ default: m.WorkspaceSetupView })),
@@ -103,7 +103,7 @@ export function App() {
   );
 
   const [session, setSession] = useState<SessionContext | null>(null);
-  const [superAdmin, setSuperAdmin] = useState<PlatformAdminProfile | null>(null);
+  const [recoveryMode, setRecoveryMode] = useState(() => isUserRecoveryPending());
   const [gymSuspended, setGymSuspended] = useState(false);
   const [workspacePrompt, setWorkspacePrompt] = useState<WorkspaceSetupPrompt | null>(null);
   const [booting, setBooting] = useState(true);
@@ -145,31 +145,29 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    const syncRecovery = () => {
+      setRecoveryMode(true);
+    };
+    const unsubRecovery = subscribeUserRecovery(syncRecovery);
+    if (isUserRecoveryPending()) {
+      setRecoveryMode(true);
+    }
+
     async function bootstrap() {
       try {
-        const [sess, adminRes] = await Promise.all([
-          gymService.getSession().catch(() => null),
-          superAdminService.getSuperAdminSession().catch(() => ({
-            admin: null,
-            schemaMissing: false,
-            signedInEmail: null,
-          })),
-        ]);
-        if (adminRes.admin) {
-          setSuperAdmin(adminRes.admin);
-        }
+        const sess = await gymService.getSession().catch(() => null);
         if (sess) {
           setSession(sess);
           setGymSuspended(false);
           return;
         }
-        const accessStatus = await superAdminService.getMyGymAccessStatus().catch(() => 'none');
+        const accessStatus = (await gymService.getMyGymAccessStatus?.().catch(() => 'none')) ?? 'none';
         if (accessStatus === 'suspended') {
           setGymSuspended(true);
           return;
         }
         const pending = await gymService.getPendingWorkspaceSetup?.();
-        if (pending && !adminRes.admin) {
+        if (pending) {
           setWorkspacePrompt(pending);
         }
       } catch {
@@ -179,6 +177,10 @@ export function App() {
       }
     }
     bootstrap();
+
+    return () => {
+      unsubRecovery();
+    };
   }, []);
 
   const sessionKey = session
@@ -268,6 +270,14 @@ export function App() {
 
   useEffect(() => {
     if (qrGymId) return;
+    if (recoveryMode) {
+      document.title = 'Set New Password | GYM OS';
+      return;
+    }
+    if (locationState.area === 'forgot-password') {
+      document.title = 'Reset Password | GYM OS';
+      return;
+    }
     if (locationState.area === 'public') {
       document.title =
         locationState.section === 'home'
@@ -275,20 +285,12 @@ export function App() {
           : `${locationState.section[0].toUpperCase()}${locationState.section.slice(1)} | GYM OS`;
       return;
     }
-    if (locationState.area === 'super-admin') {
-      document.title = 'Super Admin Control Center | GYM OS';
-      return;
-    }
-    if (locationState.area === 'forgot-password') {
-      document.title = 'Reset Password | GYM OS';
-      return;
-    }
     if (workspacePrompt && (locationState.area === 'setup' || locationState.area === 'desk')) {
       document.title = 'Set Up Gym Workspace | GYM OS';
       return;
     }
     document.title = session ? ROUTE_TITLES[effectiveRoute] : 'Sign in | GYM OS';
-  }, [qrGymId, locationState, session, workspacePrompt, effectiveRoute]);
+  }, [qrGymId, recoveryMode, locationState, session, workspacePrompt, effectiveRoute]);
 
   function bumpRefresh() {
     setRefreshKey((k) => k + 1);
@@ -359,7 +361,6 @@ export function App() {
   async function handleSignOut() {
     await gymService.signOut();
     setSession(null);
-    setSuperAdmin(null);
     setWorkspacePrompt(null);
     setGymSuspended(false);
     setRoute('dashboard');
@@ -396,6 +397,43 @@ export function App() {
     );
   }
 
+  if (recoveryMode || locationState.area === 'forgot-password') {
+    return (
+      <Suspense
+        fallback={
+          <main className="auth-main">
+            <div className="loading-state" role="status">
+              <p>Loading password recovery…</p>
+            </div>
+          </main>
+        }
+      >
+        <ForgotPasswordView
+          initialMode={recoveryMode ? 'recovery' : 'request'}
+          onBackToLogin={() => {
+            clearUserRecoveryPending();
+            setRecoveryMode(false);
+            navigateToPath('/login', true);
+          }}
+          onBackHome={() => {
+            clearUserRecoveryPending();
+            setRecoveryMode(false);
+            navigateToPath('/', true);
+          }}
+          onContinueAfterReset={() => {
+            clearUserRecoveryPending();
+            setRecoveryMode(false);
+            if (session) {
+              navigateToPath('/desk', true);
+            } else {
+              navigateToPath('/login', true);
+            }
+          }}
+        />
+      </Suspense>
+    );
+  }
+
   if (locationState.area === 'public') {
     return (
       <Suspense
@@ -411,53 +449,7 @@ export function App() {
           activeSection={locationState.section}
           hasGymSession={Boolean(session)}
           hasPendingSetup={Boolean(workspacePrompt && !session)}
-          hasSuperAdminSession={Boolean(superAdmin)}
           onNavigate={(path) => navigateToPath(path)}
-        />
-      </Suspense>
-    );
-  }
-
-  if (locationState.area === 'super-admin') {
-    return (
-      <Suspense
-        fallback={
-          <main className="auth-main">
-            <div className="loading-state" role="status">
-              <p>Loading Super Admin Control Center…</p>
-            </div>
-          </main>
-        }
-      >
-        <SuperAdminApp
-          section={locationState.section}
-          selectedGymId={locationState.gymId}
-          hasGymSession={Boolean(session)}
-          onNavigatePath={(path) => navigateToPath(path)}
-          onGymSignedIn={(nextSess) => {
-            setSession(nextSess);
-            navigateToPath('/desk');
-          }}
-          onNeedsWorkspaceSetup={() => navigateToPath('/setup')}
-        />
-      </Suspense>
-    );
-  }
-
-  if (locationState.area === 'forgot-password') {
-    return (
-      <Suspense
-        fallback={
-          <main className="auth-main">
-            <div className="loading-state" role="status">
-              <p>Loading password recovery…</p>
-            </div>
-          </main>
-        }
-      >
-        <ForgotPasswordView
-          onBackToLogin={() => navigateToPath('/login')}
-          onBackHome={() => navigateToPath('/')}
         />
       </Suspense>
     );
@@ -541,10 +533,6 @@ export function App() {
           setRoute('dashboard');
           navigateToPath('/desk', true);
           bumpRefresh();
-        }}
-        onSuperAdminSignedIn={(adminProf) => {
-          setSuperAdmin(adminProf);
-          navigateToPath('/super-admin', true);
         }}
         onNeedsWorkspaceSetup={(prompt) => {
           setWorkspacePrompt(prompt);

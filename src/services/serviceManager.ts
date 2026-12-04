@@ -40,6 +40,8 @@ export const gymService: GymDataService = {
   },
   getSchemaStatus: () => getActiveService().getSchemaStatus?.() ?? Promise.resolve({ ready: true }),
   getSession: () => getActiveService().getSession(),
+  getMyGymAccessStatus: () =>
+    getActiveService().getMyGymAccessStatus?.() ?? Promise.resolve('active' as const),
   getPendingWorkspaceSetup: () =>
     getActiveService().getPendingWorkspaceSetup?.() ?? Promise.resolve(null),
   signInWithCredentials: (email, password) =>

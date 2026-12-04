@@ -1,0 +1,10 @@
+{
+  "buildCommand": "npm run build:admin",
+  "outputDirectory": "dist-admin",
+  "rewrites": [
+    {
+      "source": "/((?!assets/|.*\\..*).*)",
+      "destination": "/index.html"
+    }
+  ]
+}

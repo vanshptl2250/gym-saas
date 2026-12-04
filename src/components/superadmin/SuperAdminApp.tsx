@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import { buildSuperAdminPath, type SuperAdminSection } from '../../lib/router';
-import { gymService, ServiceError } from '../../services/serviceManager';
+import {
+  buildPlatformAdminPath,
+  navigateAdminPath,
+  parsePlatformAdminLocation,
+  type ParsedAdminLocation,
+  type SuperAdminSection,
+} from '../../lib/adminRouter';
+import { ServiceError } from '../../services/projections';
 import { superAdminService } from '../../services/superAdminService';
-import type { SessionContext } from '../../types/domain';
 import type { PlatformAdminProfile, SuperAdminSnapshot } from '../../types/platform';
-import { IconDumbbell, IconShield } from '../Icons';
-import { LoginView } from '../LoginView';
+import { IconShield } from '../Icons';
 import { ToastRegion, type ToastMessage } from '../ToastRegion';
 import { AnalyticsSection } from './AnalyticsSection';
 import { AuditLogsSection } from './AuditLogsSection';
@@ -14,29 +18,36 @@ import { GymsSection } from './GymsSection';
 import { NotificationsSection } from './NotificationsSection';
 import { OverviewSection } from './OverviewSection';
 import { PlansSection } from './PlansSection';
+import { PlatformAdminLoginView } from './PlatformAdminLoginView';
 import { PlatformSettingsSection } from './PlatformSettingsSection';
 import { SuperAdminShell } from './SuperAdminShell';
 import { SupportSection } from './SupportSection';
 import { UsersSection } from './UsersSection';
 
-interface SuperAdminAppProps {
-  section: SuperAdminSection;
-  selectedGymId?: string;
-  hasGymSession: boolean;
-  onNavigatePath: (path: string) => void;
-  onGymSignedIn: (session: SessionContext) => void;
-  onNeedsWorkspaceSetup: () => void;
-}
+const SECTION_TITLES: Record<SuperAdminSection, string> = {
+  overview: 'Platform Overview | GYM OS Platform Admin',
+  gyms: 'Gym Management | GYM OS Platform Admin',
+  'gym-detail': 'Gym Details | GYM OS Platform Admin',
+  plans: 'Subscription Plans | GYM OS Platform Admin',
+  billing: 'Billing & Revenue | GYM OS Platform Admin',
+  users: 'User Management | GYM OS Platform Admin',
+  analytics: 'Platform Analytics | GYM OS Platform Admin',
+  support: 'Support & Tickets | GYM OS Platform Admin',
+  notifications: 'Notifications | GYM OS Platform Admin',
+  'audit-logs': 'Audit Logs | GYM OS Platform Admin',
+  settings: 'Platform Settings | GYM OS Platform Admin',
+  'forgot-password': 'Reset Password | GYM OS Platform Admin',
+};
 
-export function SuperAdminApp({
-  section,
-  selectedGymId,
-  hasGymSession,
-  onNavigatePath,
-  onGymSignedIn,
-  onNeedsWorkspaceSetup,
-}: SuperAdminAppProps) {
+export function SuperAdminApp() {
+  const [locationState, setLocationState] = useState<ParsedAdminLocation>(() =>
+    typeof window !== 'undefined'
+      ? parsePlatformAdminLocation(window.location.pathname)
+      : { basePath: '', section: 'overview' },
+  );
+
   const [checkingAuth, setCheckingAuth] = useState(true);
+  const [recoveryMode, setRecoveryMode] = useState(() => superAdminService.isRecoveryPending());
   const [admin, setAdmin] = useState<PlatformAdminProfile | null>(null);
   const [schemaMissing, setSchemaMissing] = useState(false);
   const [signedInEmail, setSignedInEmail] = useState<string | null>(null);
@@ -49,6 +60,14 @@ export function SuperAdminApp({
   const [quickPlanTrigger, setQuickPlanTrigger] = useState(0);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
+  useEffect(() => {
+    const syncUrl = () => {
+      setLocationState(parsePlatformAdminLocation(window.location.pathname));
+    };
+    window.addEventListener('popstate', syncUrl);
+    return () => window.removeEventListener('popstate', syncUrl);
+  }, []);
+
   const pushToast = useCallback((tone: ToastMessage['tone'], text: string) => {
     const id = `sa_toast_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     setToasts((prev) => [...prev.slice(-3), { id, tone, text }]);
@@ -56,6 +75,23 @@ export function SuperAdminApp({
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const loadAdminSnapshot = useCallback(async () => {
+    setLoadingSnapshot(true);
+    setSnapshotError(null);
+    try {
+      const snap = await superAdminService.loadSnapshot();
+      setSnapshot(snap);
+    } catch (err) {
+      setSnapshotError(
+        err instanceof ServiceError || err instanceof Error
+          ? err.message
+          : 'Unable to load platform telemetry.',
+      );
+    } finally {
+      setLoadingSnapshot(false);
+    }
   }, []);
 
   const refreshAuthAndData = useCallback(async () => {
@@ -66,77 +102,115 @@ export function SuperAdminApp({
       setSchemaMissing(status.schemaMissing);
       setSignedInEmail(status.signedInEmail);
       if (status.admin) {
-        setLoadingSnapshot(true);
-        setSnapshotError(null);
-        try {
-          const snap = await superAdminService.loadSnapshot();
-          setSnapshot(snap);
-        } catch (err) {
-          setSnapshotError(
-            err instanceof ServiceError || err instanceof Error
-              ? err.message
-              : 'Unable to load platform telemetry.',
-          );
-        } finally {
-          setLoadingSnapshot(false);
-        }
+        await loadAdminSnapshot();
       } else {
         setSnapshot(null);
       }
     } finally {
       setCheckingAuth(false);
     }
-  }, []);
+  }, [loadAdminSnapshot]);
 
   useEffect(() => {
+    const syncRecovery = () => {
+      setRecoveryMode(true);
+    };
+    const unsubRecovery = superAdminService.subscribeRecoveryPending(syncRecovery);
+    const unsubAuth = superAdminService.subscribeAuthEvent((event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setRecoveryMode(true);
+      }
+    });
+    if (superAdminService.isRecoveryPending()) {
+      setRecoveryMode(true);
+    }
     void refreshAuthAndData();
+    return () => {
+      unsubRecovery();
+      unsubAuth();
+    };
   }, [refreshAuthAndData]);
 
-  async function reloadSnapshotOnly() {
-    if (!admin) return;
-    setLoadingSnapshot(true);
-    setSnapshotError(null);
-    try {
-      const snap = await superAdminService.loadSnapshot();
-      setSnapshot(snap);
-    } catch (err) {
-      setSnapshotError(err instanceof Error ? err.message : 'Unable to refresh snapshot.');
-    } finally {
-      setLoadingSnapshot(false);
+  useEffect(() => {
+    if (recoveryMode || locationState.section === 'forgot-password') {
+      document.title = SECTION_TITLES['forgot-password'];
+      return;
     }
-  }
+    if (!admin) {
+      document.title = 'Platform Admin Sign In | GYM OS';
+      return;
+    }
+    document.title = SECTION_TITLES[locationState.section];
+  }, [admin, recoveryMode, locationState.section]);
 
   async function handleSignOut() {
-    await gymService.signOut();
+    superAdminService.clearRecoveryPending();
+    await superAdminService.signOutPlatformAdmin();
     setAdmin(null);
     setSnapshot(null);
     setSignedInEmail(null);
-    onNavigatePath('/login');
+    setRecoveryMode(false);
+    navigateAdminPath(buildPlatformAdminPath('overview', undefined, locationState.basePath), true);
+  }
+
+  function navigateSection(nextSection: SuperAdminSection, gymId?: string) {
+    navigateAdminPath(buildPlatformAdminPath(nextSection, gymId, locationState.basePath));
   }
 
   if (checkingAuth) {
     return (
       <main className="auth-main">
         <div className="loading-state" role="status">
-          <p>Verifying Super Admin session…</p>
+          <p>Verifying Platform Admin session…</p>
         </div>
       </main>
     );
   }
 
-  if (!signedInEmail && !admin) {
+  if (recoveryMode || locationState.section === 'forgot-password') {
     return (
-      <LoginView
-        initialTab="signin"
-        onBackHome={() => onNavigatePath('/')}
-        onForgotPassword={() => onNavigatePath('/forgot-password')}
-        onSignedIn={(sess) => {
-          onGymSignedIn(sess);
+      <PlatformAdminLoginView
+        basePath={locationState.basePath}
+        initialMode={recoveryMode ? 'recovery' : 'forgot'}
+        onSignedIn={(signedAdmin) => {
+          setAdmin(signedAdmin);
+          setRecoveryMode(false);
+          navigateSection('overview');
+          void loadAdminSnapshot();
         }}
-        onSuperAdminSignedIn={() => {
+        onBackToSignIn={() => {
+          superAdminService.clearRecoveryPending();
+          setRecoveryMode(false);
+          navigateAdminPath(
+            buildPlatformAdminPath('overview', undefined, locationState.basePath),
+            true,
+          );
+        }}
+        onRecoveredPassword={() => {
+          superAdminService.clearRecoveryPending();
+          setRecoveryMode(false);
+          navigateAdminPath(
+            buildPlatformAdminPath('overview', undefined, locationState.basePath),
+            true,
+          );
           void refreshAuthAndData();
         }}
-        onNeedsWorkspaceSetup={() => onNeedsWorkspaceSetup()}
+      />
+    );
+  }
+
+  if (!signedInEmail && !admin) {
+    return (
+      <PlatformAdminLoginView
+        basePath={locationState.basePath}
+        initialMode="signin"
+        onSignedIn={(signedAdmin) => {
+          setAdmin(signedAdmin);
+          setSignedInEmail(signedAdmin.email);
+          setSchemaMissing(false);
+          void loadAdminSnapshot();
+        }}
+        onOpenForgotPassword={() => navigateSection('forgot-password')}
       />
     );
   }
@@ -145,74 +219,55 @@ export function SuperAdminApp({
     return (
       <div className="auth-page">
         <main className="auth-main">
-          <section className="card" style={{ maxInlineSize: '560px', width: '100%' }}>
+          <section className="card" style={{ maxInlineSize: '540px', width: '100%' }}>
             <div className="brand-mark" style={{ marginBlockEnd: '1rem' }}>
-              <span className="brand-badge brand-badge-lime" aria-hidden="true">
-                <IconDumbbell />
+              <span className="brand-badge" aria-hidden="true">
+                <IconShield />
               </span>
-              <span style={{ fontWeight: 800 }}>GYM OS · Super Admin Security Gate</span>
+              <span style={{ fontWeight: 800 }}>GYM OS · Platform Admin Security Gate</span>
             </div>
 
             <div className="alert alert-error" role="alert" style={{ marginBlockEnd: '1rem' }}>
               <IconShield />
               <div>
-                <strong>{schemaMissing ? 'Super Admin migration required' : 'Restricted Access'}</strong>
+                <strong>{schemaMissing ? 'Platform Admin migration required' : 'Access Denied'}</strong>
                 <div style={{ marginBlockStart: '0.25rem' }}>
                   {schemaMissing
-                    ? 'Run supabase/migrations/012_platform_super_admin.sql in your Supabase SQL Editor first, then grant access to your admin email.'
-                    : `Signed in as ${signedInEmail}, which does not have active Platform Super Admin authorization in public.platform_admins.`}
+                    ? 'Run supabase/migrations/012_platform_super_admin.sql in your Supabase SQL Editor first, then grant access to your administrator email.'
+                    : `Signed in as ${signedInEmail}, which does not have active Platform Admin authorization in public.platform_admins.`}
                 </div>
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => onNavigatePath('/')}
-              >
-                Back to Public Website
-              </button>
-              {hasGymSession ? (
-                <button
-                  type="button"
-                  className="btn btn-lime"
-                  onClick={() => onNavigatePath('/desk')}
-                >
-                  Open Gym Desk →
-                </button>
-              ) : null}
-              <button type="button" className="btn btn-ghost" onClick={() => void handleSignOut()}>
-                Sign out
-              </button>
-            </div>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => void handleSignOut()}
+            >
+              Sign out &amp; Use Administrator Account
+            </button>
           </section>
         </main>
       </div>
     );
   }
 
+  const { section, gymId: selectedGymId, basePath } = locationState;
   const isSuperAdmin = admin.role === 'super_admin';
   const selectedGymName =
     section === 'gym-detail' && selectedGymId
       ? snapshot?.gyms.find((g) => g.id === selectedGymId)?.name
       : undefined;
 
-  function navigateSection(nextSection: SuperAdminSection, gymId?: string) {
-    onNavigatePath(buildSuperAdminPath(nextSection, gymId));
-  }
-
   return (
     <>
       <SuperAdminShell
         admin={admin}
+        basePath={basePath}
         activeSection={section}
         selectedGymName={selectedGymName}
         snapshot={snapshot}
-        hasGymSession={hasGymSession}
         onNavigateSection={navigateSection}
-        onOpenPublicSite={() => onNavigatePath('/')}
-        onOpenGymDesk={() => onNavigatePath('/desk')}
         onSignOut={handleSignOut}
       >
         {snapshotError ? (
@@ -254,7 +309,7 @@ export function SuperAdminApp({
                 onOpenGymDetail={(id) => navigateSection('gym-detail', id)}
                 onBackToList={() => navigateSection('gyms')}
                 onNotify={pushToast}
-                onMutated={() => void reloadSnapshotOnly()}
+                onMutated={() => void loadAdminSnapshot()}
               />
             ) : null}
 
@@ -264,7 +319,7 @@ export function SuperAdminApp({
                 isSuperAdmin={isSuperAdmin}
                 externalCreateTrigger={quickPlanTrigger}
                 onNotify={pushToast}
-                onMutated={() => void reloadSnapshotOnly()}
+                onMutated={() => void loadAdminSnapshot()}
               />
             ) : null}
 
@@ -276,7 +331,7 @@ export function SuperAdminApp({
                 transactions={snapshot.transactions}
                 isSuperAdmin={isSuperAdmin}
                 onNotify={pushToast}
-                onMutated={() => void reloadSnapshotOnly()}
+                onMutated={() => void loadAdminSnapshot()}
               />
             ) : null}
 
@@ -287,7 +342,7 @@ export function SuperAdminApp({
                 platformAdmins={snapshot.platform_admins}
                 gymUsers={snapshot.gym_users}
                 onNotify={pushToast}
-                onMutated={() => void reloadSnapshotOnly()}
+                onMutated={() => void loadAdminSnapshot()}
               />
             ) : null}
 
@@ -298,7 +353,7 @@ export function SuperAdminApp({
                 tickets={snapshot.tickets}
                 platformAdmins={snapshot.platform_admins}
                 onNotify={pushToast}
-                onMutated={() => void reloadSnapshotOnly()}
+                onMutated={() => void loadAdminSnapshot()}
               />
             ) : null}
 
@@ -308,7 +363,7 @@ export function SuperAdminApp({
                 plans={snapshot.plans}
                 notifications={snapshot.notifications}
                 onNotify={pushToast}
-                onMutated={() => void reloadSnapshotOnly()}
+                onMutated={() => void loadAdminSnapshot()}
               />
             ) : null}
 
@@ -319,7 +374,7 @@ export function SuperAdminApp({
                 settings={snapshot.settings}
                 isSuperAdmin={isSuperAdmin}
                 onNotify={pushToast}
-                onMutated={() => void reloadSnapshotOnly()}
+                onMutated={() => void loadAdminSnapshot()}
               />
             ) : null}
           </>

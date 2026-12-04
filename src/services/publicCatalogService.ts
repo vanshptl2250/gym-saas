@@ -1,0 +1,189 @@
+import type {
+  PublicBranding,
+  PublicSaasCatalog,
+  SaasPlan,
+  SupportTicket,
+  TicketPriority,
+} from '../types/platform';
+import { ServiceError } from './projections';
+import { getSupabaseClient } from './supabaseClient';
+
+export const DEFAULT_PUBLIC_PLANS: SaasPlan[] = [
+  {
+    id: 'default-free',
+    slug: 'free',
+    name: 'Free',
+    tagline: 'Get started replacing paper registers at one reception desk.',
+    monthly_price_paise: 0,
+    yearly_price_paise: 0,
+    trial_days: 0,
+    max_members: 50,
+    max_trainers: 1,
+    max_branches: 1,
+    features: [
+      'Up to 50 active members',
+      '1 trainer & 1 desk login',
+      'Daily attendance & QR poster',
+      'Basic member profiles',
+    ],
+    highlighted: false,
+    sort_order: 1,
+    active: true,
+    created_at: '',
+    updated_at: '',
+  },
+  {
+    id: 'default-basic',
+    slug: 'basic',
+    name: 'Basic',
+    tagline: 'Essential daily operations, billing ledger & expiry reminders.',
+    monthly_price_paise: 149900,
+    yearly_price_paise: 1499000,
+    trial_days: 14,
+    max_members: 300,
+    max_trainers: 5,
+    max_branches: 1,
+    features: [
+      'Up to 300 members',
+      '5 staff / trainer logins',
+      'Exact INR receipt & dues tracking',
+      'Automated expiry lifecycle & Excel import',
+    ],
+    highlighted: false,
+    sort_order: 2,
+    active: true,
+    created_at: '',
+    updated_at: '',
+  },
+  {
+    id: 'default-pro',
+    slug: 'pro',
+    name: 'Pro',
+    tagline: 'Complete command center for growing fitness clubs.',
+    monthly_price_paise: 349900,
+    yearly_price_paise: 3499000,
+    trial_days: 14,
+    max_members: null,
+    max_trainers: 20,
+    max_branches: 3,
+    features: [
+      'Unlimited members',
+      'Up to 20 trainers & role access',
+      'Multi-branch readiness (up to 3 branches)',
+      'Full revenue analytics, reports & priority support',
+    ],
+    highlighted: true,
+    sort_order: 3,
+    active: true,
+    created_at: '',
+    updated_at: '',
+  },
+  {
+    id: 'default-enterprise',
+    slug: 'enterprise',
+    name: 'Enterprise',
+    tagline: 'Custom scale, multi-branch groups & dedicated onboarding.',
+    monthly_price_paise: 799900,
+    yearly_price_paise: 7999000,
+    trial_days: 30,
+    max_members: null,
+    max_trainers: null,
+    max_branches: 25,
+    features: [
+      'Unlimited members & trainers',
+      'Up to 25 gym branches',
+      'Custom onboarding & audit trails',
+      'Dedicated SLA support & custom agreements',
+    ],
+    highlighted: false,
+    sort_order: 4,
+    active: true,
+    created_at: '',
+    updated_at: '',
+  },
+];
+
+const DEFAULT_PUBLIC_BRANDING: PublicBranding = {
+  platform_name: 'GYM OS',
+  support_email: 'support@gymos.in',
+  currency: 'INR',
+  maintenance_mode: false,
+  platform_status: 'operational',
+  app_version: '1.0.0',
+};
+
+function normalizePublicPlan(row: SaasPlan): SaasPlan {
+  return {
+    ...row,
+    monthly_price_paise: Number(row.monthly_price_paise ?? 0),
+    yearly_price_paise: Number(row.yearly_price_paise ?? 0),
+    trial_days: Number(row.trial_days ?? 14),
+    max_members:
+      row.max_members === null || row.max_members === undefined ? null : Number(row.max_members),
+    max_trainers:
+      row.max_trainers === null || row.max_trainers === undefined ? null : Number(row.max_trainers),
+    max_branches: Number(row.max_branches ?? 1),
+    features: Array.isArray(row.features) ? row.features.map((x) => String(x)).filter(Boolean) : [],
+  };
+}
+
+export const publicCatalogService = {
+  async getPublicCatalog(): Promise<{ catalog: PublicSaasCatalog; fromDatabase: boolean }> {
+    const sb = getSupabaseClient();
+    if (!sb) {
+      return {
+        catalog: {
+          plans: DEFAULT_PUBLIC_PLANS,
+          branding: DEFAULT_PUBLIC_BRANDING,
+        },
+        fromDatabase: false,
+      };
+    }
+
+    const { data, error } = await sb.rpc('get_public_saas_catalog');
+    if (error || !data) {
+      return {
+        catalog: {
+          plans: DEFAULT_PUBLIC_PLANS,
+          branding: null,
+        },
+        fromDatabase: false,
+      };
+    }
+
+    const parsed = data as PublicSaasCatalog;
+    const plans = Array.isArray(parsed.plans) ? parsed.plans.map(normalizePublicPlan) : [];
+    return {
+      catalog: {
+        plans: plans.length > 0 ? plans : DEFAULT_PUBLIC_PLANS,
+        branding: parsed.branding ?? null,
+      },
+      fromDatabase: true,
+    };
+  },
+
+  async submitContactInquiry(input: {
+    name: string;
+    email: string;
+    subject: string;
+    message: string;
+    priority?: TicketPriority;
+  }): Promise<SupportTicket> {
+    const sb = getSupabaseClient();
+    if (!sb) {
+      throw new ServiceError('VALIDATION', 'Supabase connection is not configured.');
+    }
+    const { data, error } = await sb.rpc('submit_contact_inquiry', {
+      p_name: input.name,
+      p_email: input.email,
+      p_subject: input.subject,
+      p_message: input.message,
+      p_priority: input.priority ?? 'medium',
+    });
+    if (error || !data) {
+      const msg = (error as { message?: string } | null)?.message;
+      throw new ServiceError('VALIDATION', msg || 'Unable to submit support inquiry.');
+    }
+    return data as SupportTicket;
+  },
+};

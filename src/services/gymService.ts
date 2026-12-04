@@ -100,6 +100,7 @@ export interface GymDataService {
   subscribeRealtime?(gymId: string, onRemoteChange: () => void): () => void;
   getSchemaStatus?(): Promise<SchemaHealth>;
   getSession(): Promise<SessionContext | null>;
+  getMyGymAccessStatus?(): Promise<'active' | 'suspended' | 'user_disabled' | 'none'>;
   getPendingWorkspaceSetup?(): Promise<WorkspaceSetupPrompt | null>;
   signInWithCredentials(email: string, password: string): Promise<SessionContext>;
   signUpOwner?(input: { full_name: string; email: string; password: string }): Promise<SignUpResult>;

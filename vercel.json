@@ -1,7 +1,15 @@
 {
   "rewrites": [
     {
-      "source": "/((?!assets/|images/|.*\\..*).*)",
+      "source": "/platform-admin",
+      "destination": "/platform-admin/index.html"
+    },
+    {
+      "source": "/platform-admin/((?!.*\\..*).*)",
+      "destination": "/platform-admin/index.html"
+    },
+    {
+      "source": "/((?!assets/|images/|platform-admin/|.*\\..*).*)",
       "destination": "/index.html"
     }
   ]

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { formatInrFromPaise } from '../lib/money';
 import type { PublicMarketingSection } from '../lib/router';
-import { DEFAULT_PUBLIC_PLANS, superAdminService } from '../services/superAdminService';
+import { DEFAULT_PUBLIC_PLANS, publicCatalogService } from '../services/publicCatalogService';
 import type { BillingCycle, PublicBranding, SaasPlan } from '../types/platform';
 import {
   IconAttendance,
@@ -21,7 +21,6 @@ interface LandingPageProps {
   activeSection: PublicMarketingSection;
   hasGymSession: boolean;
   hasPendingSetup: boolean;
-  hasSuperAdminSession: boolean;
   onNavigate: (path: string) => void;
 }
 
@@ -93,7 +92,6 @@ export function LandingPage({
   activeSection,
   hasGymSession,
   hasPendingSetup,
-  hasSuperAdminSession,
   onNavigate,
 }: LandingPageProps) {
   const [plans, setPlans] = useState<SaasPlan[]>(DEFAULT_PUBLIC_PLANS);
@@ -120,7 +118,7 @@ export function LandingPage({
 
   useEffect(() => {
     let cancelled = false;
-    superAdminService.getPublicCatalog().then(({ catalog, fromDatabase }) => {
+    publicCatalogService.getPublicCatalog().then(({ catalog, fromDatabase }) => {
       if (cancelled) return;
       setPlans(catalog.plans.filter((p) => p.active));
       setBranding(catalog.branding);
@@ -157,7 +155,7 @@ export function LandingPage({
       ro.disconnect();
       window.removeEventListener('resize', measure);
     };
-  }, [hasGymSession, hasPendingSetup, hasSuperAdminSession]);
+  }, [hasGymSession, hasPendingSetup]);
 
   useEffect(() => {
     const navList = navListRef.current;
@@ -218,7 +216,7 @@ export function LandingPage({
     }
     setContactSubmitting(true);
     try {
-      const created = await superAdminService.submitContactInquiry({
+      const created = await publicCatalogService.submitContactInquiry({
         name: contactName,
         email: contactEmail,
         subject: contactSubject,
@@ -259,7 +257,7 @@ export function LandingPage({
               handleNavClick('/');
             }}
           >
-            <span className="brand-badge brand-badge-lime" aria-hidden="true">
+            <span className="brand-badge" aria-hidden="true">
               <IconDumbbell />
             </span>
             <span>{brandName}</span>
@@ -349,7 +347,7 @@ export function LandingPage({
                   </button>
                   <button
                     type="button"
-                    className="btn btn-lime btn-sm"
+                    className="btn btn-primary btn-sm"
                     onClick={() => handleNavClick('/register')}
                   >
                     Get Started
@@ -360,19 +358,10 @@ export function LandingPage({
           </nav>
 
           <div className="lp-header-actions">
-            {hasSuperAdminSession ? (
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => onNavigate('/super-admin')}
-              >
-                Super Admin →
-              </button>
-            ) : null}
             {hasGymSession ? (
               <button
                 type="button"
-                className="btn btn-lime btn-sm"
+                className="btn btn-primary btn-sm"
                 onClick={() => onNavigate('/desk')}
               >
                 Open Gym Desk →
@@ -380,7 +369,7 @@ export function LandingPage({
             ) : hasPendingSetup ? (
               <button
                 type="button"
-                className="btn btn-lime btn-sm"
+                className="btn btn-primary btn-sm"
                 onClick={() => onNavigate('/setup')}
               >
                 Finish Setup →
@@ -396,7 +385,7 @@ export function LandingPage({
                 </button>
                 <button
                   type="button"
-                  className="btn btn-lime btn-sm"
+                  className="btn btn-primary btn-sm"
                   onClick={() => onNavigate('/register')}
                 >
                   Get Started
@@ -412,7 +401,7 @@ export function LandingPage({
           <div className="lp-setup-banner">
             <div className="lp-container lp-setup-banner-inner">
               <span>Your owner account is signed in and ready for workspace setup.</span>
-              <button type="button" className="btn btn-lime btn-sm" onClick={() => onNavigate('/setup')}>
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => onNavigate('/setup')}>
                 Complete Gym Setup →
               </button>
             </div>
@@ -440,7 +429,7 @@ export function LandingPage({
               <div className="lp-hero-ctas">
                 <button
                   type="button"
-                  className="btn btn-lime btn-lg"
+                  className="btn btn-primary btn-lg"
                   onClick={() => onNavigate('/register')}
                 >
                   Get Started
@@ -667,8 +656,8 @@ export function LandingPage({
                               width="34"
                               height={height * 0.85}
                               rx="6"
-                              fill={idx === 5 ? '#84cc16' : '#111827'}
-                              opacity={idx === 5 ? 1 : 0.18 + idx * 0.12}
+                              fill={idx === 5 ? '#1366f1' : '#2563eb'}
+                              opacity={idx === 5 ? 1 : 0.22 + idx * 0.12}
                             />
                           </g>
                         );
@@ -818,7 +807,7 @@ export function LandingPage({
 
                     <button
                       type="button"
-                      className={plan.highlighted ? 'btn btn-lime' : 'btn btn-secondary'}
+                      className={plan.highlighted ? 'btn btn-primary' : 'btn btn-secondary'}
                       onClick={() => onNavigate(`/register?plan=${encodeURIComponent(plan.slug)}`)}
                     >
                       {pricePaise === 0 ? `Start ${plan.name}` : `Choose ${plan.name}`}
@@ -961,7 +950,7 @@ export function LandingPage({
             </div>
             <button
               type="button"
-              className="btn btn-lime btn-lg"
+              className="btn btn-on-blue btn-lg"
               onClick={() => onNavigate('/register')}
             >
               Get Started Today
@@ -975,7 +964,7 @@ export function LandingPage({
         <div className="lp-container lp-footer-grid">
           <div>
             <div className="lp-logo" style={{ marginBlockEnd: '0.6rem' }}>
-              <span className="brand-badge brand-badge-lime" aria-hidden="true">
+              <span className="brand-badge" aria-hidden="true">
                 <IconDumbbell />
               </span>
               <span>{brandName}</span>
@@ -1005,9 +994,6 @@ export function LandingPage({
             </a>
             <a href="/contact" onClick={(e) => { e.preventDefault(); handleNavClick('/contact', 'section-contact'); }}>
               Contact
-            </a>
-            <a href="/super-admin" onClick={(e) => { e.preventDefault(); onNavigate('/super-admin'); }}>
-              Super Admin
             </a>
           </div>
 
