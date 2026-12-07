@@ -296,18 +296,89 @@ export function App() {
     const onVisibility = () => {
       if (document.visibilityState !== 'visible') return;
       const ageMs = gymService.getDatasetAgeMs?.() ?? null;
-      if (ageMs === null || ageMs >= 90_000) {
-        triggerFullSync(10_000);
+      if (ageMs === null || ageMs >= 5_000) {
+        triggerFullSync(3_000);
       }
     };
 
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        triggerFullSync(9_000);
+      }
+    }, 10_000);
+
+    window.addEventListener('focus', onVisibility);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       unsubCrossTab();
       unsubRealtime();
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', onVisibility);
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [session?.gym.id]);
+
+  useEffect(() => {
+    const gymId = session?.gym.id;
+    const authUserId = session?.user.auth_user_id;
+    if (!gymId || !authUserId) return;
+
+    let cancelled = false;
+    let checking = false;
+
+    const checkAccess = async () => {
+      if (cancelled || checking) return;
+      checking = true;
+      try {
+        const status = await gymService.getMyGymAccessStatus?.();
+        if (cancelled || !status || status === 'active') return;
+        gymService.invalidateCaches?.('all');
+        if (status === 'suspended') {
+          setSession(null);
+          setGymSuspended(true);
+          return;
+        }
+        await gymService.signOut().catch(() => {});
+        if (!cancelled) {
+          setSession(null);
+          setGymSuspended(false);
+          pushToast('error', 'Your account access has been disabled or removed.');
+        }
+      } catch {
+        // Ignore transient network errors during background access check
+      } finally {
+        checking = false;
+      }
+    };
+
+    const unsubAccessRealtime =
+      gymService.subscribeAccessRealtime?.(gymId, authUserId, () => {
+        void checkAccess();
+      }) ?? (() => {});
+
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void checkAccess();
+      }
+    };
+
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void checkAccess();
+      }
+    }, 5000);
+
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+
+    return () => {
+      cancelled = true;
+      unsubAccessRealtime();
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+    };
+  }, [session?.gym.id, session?.user.auth_user_id, pushToast]);
 
   useEffect(() => {
     if (!sessionKey) return;

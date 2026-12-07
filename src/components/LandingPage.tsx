@@ -14,6 +14,7 @@ import {
   IconReports,
   IconShield,
 } from './Icons';
+import { InteractiveDashboardPreview } from './InteractiveDashboardPreview';
 import { ModalDialog } from './ModalDialog';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -459,76 +460,8 @@ export function LandingPage({
               </div>
             </div>
 
-            {/* Live Hero Dashboard Preview Card */}
-            <div className="lp-preview-card" aria-label="Sample GYM OS dashboard preview">
-              <div className="lp-preview-header">
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <span className="lp-window-dots" aria-hidden="true">
-                    <i />
-                    <i />
-                    <i />
-                  </span>
-                  <span className="lp-preview-title">GYM OS · Studio Command Center</span>
-                </div>
-                <span className="lp-sample-tag">Sample Preview</span>
-              </div>
-
-              <div className="lp-preview-kpis">
-                <div className="lp-mini-kpi">
-                  <span>Active Members</span>
-                  <strong className="tabular-nums">248</strong>
-                  <em className="lp-delta-pos">+18 this month</em>
-                </div>
-                <div className="lp-mini-kpi lp-mini-kpi-lime">
-                  <span>Monthly Revenue</span>
-                  <strong className="tabular-nums">₹4,12,500</strong>
-                  <em>Exact INR ledger</em>
-                </div>
-                <div className="lp-mini-kpi">
-                  <span>Today&apos;s Attendance</span>
-                  <strong className="tabular-nums">94 check-ins</strong>
-                  <em>QR + desk check-in</em>
-                </div>
-              </div>
-
-              <div className="lp-preview-split">
-                <div className="lp-preview-subcard">
-                  <div className="lp-subcard-title">Upcoming Renewals (7d)</div>
-                  <ul className="lp-preview-list">
-                    <li>
-                      <span>Aarav Mehta · Pro Quarterly</span>
-                      <span className="lp-pill-warn">2 days left</span>
-                    </li>
-                    <li>
-                      <span>Neha Kapoor · Monthly Access</span>
-                      <span className="lp-pill-warn">4 days left</span>
-                    </li>
-                    <li>
-                      <span>Rohan Verma · Annual Founders</span>
-                      <span className="lp-pill-ok">Auto-reminder</span>
-                    </li>
-                  </ul>
-                </div>
-
-                <div className="lp-preview-subcard">
-                  <div className="lp-subcard-title">Recent Activity</div>
-                  <ul className="lp-preview-list">
-                    <li>
-                      <span>#104 K. Sharma checked in via QR</span>
-                      <span className="lp-time-tag">Just now</span>
-                    </li>
-                    <li>
-                      <span>Receipt REC-2412 · UPI ₹3,500</span>
-                      <span className="lp-pill-lime">Paid</span>
-                    </li>
-                    <li>
-                      <span>Priya Desk logged in (Reception)</span>
-                      <span className="lp-time-tag">08:05 AM</span>
-                    </li>
-                  </ul>
-                </div>
-              </div>
-            </div>
+            {/* Interactive Live Hero Dashboard Preview */}
+            <InteractiveDashboardPreview />
           </div>
         </section>
 

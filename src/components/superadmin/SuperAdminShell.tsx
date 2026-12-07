@@ -74,6 +74,16 @@ export function SuperAdminShell({
 }: SuperAdminShellProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [globalQuery, setGlobalQuery] = useState('');
+  const dismissedStorageKey = `gymos:sa_dismissed_alerts:${admin.auth_user_id}`;
+  const [dismissedAlertIds, setDismissedAlertIds] = useState<string[]>(() => {
+    try {
+      const raw = window.localStorage.getItem(dismissedStorageKey);
+      const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+      return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
+    } catch {
+      return [];
+    }
+  });
   const drawerRef = useRef<HTMLDialogElement>(null);
   const searchPopoverRef = useRef<HTMLDivElement>(null);
   const bellPopoverId = useId();
@@ -124,10 +134,23 @@ export function SuperAdminShell({
     return hits;
   }, [globalQuery, snapshot]);
 
-  const openTicketAlerts = useMemo(
-    () => (snapshot?.tickets ?? []).filter((t) => t.status === 'open' || t.priority === 'urgent').slice(0, 5),
-    [snapshot],
-  );
+  const openTicketAlerts = useMemo(() => {
+    const dismissedSet = new Set(dismissedAlertIds);
+    return (snapshot?.tickets ?? [])
+      .filter((t) => (t.status === 'open' || t.priority === 'urgent') && !dismissedSet.has(t.id))
+      .slice(0, 5);
+  }, [snapshot, dismissedAlertIds]);
+
+  function handleClearAllAlerts() {
+    if (openTicketAlerts.length === 0) return;
+    const next = Array.from(new Set([...dismissedAlertIds, ...openTicketAlerts.map((t) => t.id)]));
+    setDismissedAlertIds(next);
+    try {
+      window.localStorage.setItem(dismissedStorageKey, JSON.stringify(next));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
 
   function openMobileDrawer() {
     setDrawerOpen(true);
@@ -361,7 +384,19 @@ export function SuperAdminShell({
             <div id={bellPopoverId} popover="auto" className="sa-popover-card">
               <div className="sa-popover-head">
                 <strong>Platform Alerts</strong>
-                <span>{openTicketAlerts.length} open</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <span>{openTicketAlerts.length} open</span>
+                  {openTicketAlerts.length > 0 ? (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      style={{ paddingBlock: '0.15rem', paddingInline: '0.45rem', fontSize: '0.78rem' }}
+                      onClick={handleClearAllAlerts}
+                    >
+                      Clear all
+                    </button>
+                  ) : null}
+                </div>
               </div>
               {openTicketAlerts.length === 0 ? (
                 <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)' }}>

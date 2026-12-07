@@ -76,6 +76,9 @@ export function GymsSection({
   const [confirmToggle, setConfirmToggle] = useState<PlatformGymRecord | null>(null);
   const [toggling, setToggling] = useState(false);
 
+  const [confirmDelete, setConfirmDelete] = useState<PlatformGymRecord | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
   useEffect(() => {
     if (externalCreateTrigger > 0 && isSuperAdmin) {
       openCreateDialog();
@@ -204,6 +207,21 @@ export function GymsSection({
       onNotify('error', err instanceof Error ? err.message : 'Unable to update status.');
     } finally {
       setToggling(false);
+    }
+  }
+
+  async function handleDeleteConfirm() {
+    if (!confirmDelete) return;
+    setDeleting(true);
+    try {
+      await superAdminService.deleteGym(confirmDelete.id);
+      onNotify('success', `Deleted ${confirmDelete.name}.`);
+      setConfirmDelete(null);
+      onMutated();
+    } catch (err) {
+      onNotify('error', err instanceof Error ? err.message : 'Unable to delete gym.');
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -538,6 +556,14 @@ export function GymsSection({
                               >
                                 {g.account_status === 'active' ? 'Suspend' : 'Reactivate'}
                               </button>
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                style={{ color: 'var(--danger)' }}
+                                onClick={() => setConfirmDelete(g)}
+                              >
+                                Delete
+                              </button>
                             </>
                           ) : null}
                         </div>
@@ -843,6 +869,38 @@ export function GymsSection({
           {confirmToggle?.account_status === 'active'
             ? `Suspending ${confirmToggle.name} blocks all owner and staff API queries via Row Level Security until reactivated.`
             : `Reactivate ${confirmToggle?.name} so its owners and reception staff can sign back in?`}
+        </p>
+      </ModalDialog>
+
+      {/* Delete Gym Confirmation Dialog */}
+      <ModalDialog
+        open={Boolean(confirmDelete)}
+        title={confirmDelete ? `Delete ${confirmDelete.name}?` : 'Delete gym?'}
+        onClose={() => !deleting && setConfirmDelete(null)}
+        allowLightDismiss={!deleting}
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={deleting}
+              onClick={() => setConfirmDelete(null)}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger"
+              disabled={deleting}
+              onClick={() => void handleDeleteConfirm()}
+            >
+              {deleting ? 'Deleting…' : 'Confirm Delete'}
+            </button>
+          </>
+        }
+      >
+        <p style={{ margin: 0 }}>
+          This permanently deletes <strong>{confirmDelete?.name}</strong> along with its staff profiles, members, plans, attendance, and payment records. This action cannot be undone.
         </p>
       </ModalDialog>
     </div>

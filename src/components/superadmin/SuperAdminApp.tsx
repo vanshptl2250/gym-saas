@@ -77,20 +77,30 @@ export function SuperAdminApp() {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const loadAdminSnapshot = useCallback(async () => {
-    setLoadingSnapshot(true);
-    setSnapshotError(null);
+  const loadAdminSnapshot = useCallback(async (options?: { silent?: boolean }) => {
+    const silent = options?.silent ?? false;
+    if (!silent) {
+      setLoadingSnapshot(true);
+      setSnapshotError(null);
+    }
     try {
       const snap = await superAdminService.loadSnapshot();
       setSnapshot(snap);
+      if (silent) {
+        setSnapshotError(null);
+      }
     } catch (err) {
-      setSnapshotError(
-        err instanceof ServiceError || err instanceof Error
-          ? err.message
-          : 'Unable to load platform telemetry.',
-      );
+      if (!silent) {
+        setSnapshotError(
+          err instanceof ServiceError || err instanceof Error
+            ? err.message
+            : 'Unable to load platform telemetry.',
+        );
+      }
     } finally {
-      setLoadingSnapshot(false);
+      if (!silent) {
+        setLoadingSnapshot(false);
+      }
     }
   }, []);
 
@@ -130,6 +140,42 @@ export function SuperAdminApp() {
       unsubAuth();
     };
   }, [refreshAuthAndData]);
+
+  useEffect(() => {
+    if (!admin) return;
+    let timerId: number | undefined;
+    const scheduleSilentSync = () => {
+      if (timerId !== undefined) window.clearTimeout(timerId);
+      timerId = window.setTimeout(() => {
+        void loadAdminSnapshot({ silent: true });
+      }, 350);
+    };
+
+    const unsubRealtime = superAdminService.subscribePlatformRealtime(scheduleSilentSync);
+
+    const onVisibleOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        void loadAdminSnapshot({ silent: true });
+      }
+    };
+
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void loadAdminSnapshot({ silent: true });
+      }
+    }, 10_000);
+
+    window.addEventListener('focus', onVisibleOrFocus);
+    document.addEventListener('visibilitychange', onVisibleOrFocus);
+
+    return () => {
+      if (timerId !== undefined) window.clearTimeout(timerId);
+      unsubRealtime();
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', onVisibleOrFocus);
+      document.removeEventListener('visibilitychange', onVisibleOrFocus);
+    };
+  }, [admin, loadAdminSnapshot]);
 
   useEffect(() => {
     if (recoveryMode || locationState.section === 'forgot-password') {

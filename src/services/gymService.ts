@@ -107,6 +107,7 @@ export interface GymDataService {
   getDatasetAgeMs?(): number | null;
   applyRemoteAttendancePatch?(gymId: string, patch: RemoteAttendancePatch): boolean;
   subscribeRealtime?(gymId: string, onRemoteChange: (event?: RemoteAttendancePatch) => void): () => void;
+  subscribeAccessRealtime?(gymId: string, authUserId: string, onAccessChange: () => void): () => void;
   getSchemaStatus?(): Promise<SchemaHealth>;
   getSession(): Promise<SessionContext | null>;
   getMyGymAccessStatus?(): Promise<'active' | 'suspended' | 'user_disabled' | 'none'>;

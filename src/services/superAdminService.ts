@@ -252,6 +252,15 @@ export const superAdminService = {
     if (error) throw mapRpcError(error, 'Could not update gym workspace.');
   },
 
+  async deleteGym(gymId: string): Promise<void> {
+    const sb = getAdminSupabaseClient();
+    if (!sb) throw new ServiceError('VALIDATION', 'Supabase is not configured.');
+    const { error } = await sb.rpc('super_admin_delete_gym', {
+      p_gym_id: gymId,
+    });
+    if (error) throw mapRpcError(error, 'Could not delete gym workspace.');
+  },
+
   async createGym(input: {
     gymName: string;
     city: string;
@@ -502,5 +511,24 @@ export const superAdminService = {
     });
     if (error || !data) throw mapRpcError(error, 'Could not save platform settings.');
     return data as PlatformSettings;
+  },
+
+  subscribePlatformRealtime(onChange: () => void): () => void {
+    const sb = getAdminSupabaseClient();
+    if (!sb) return () => {};
+    const channel = sb
+      .channel('platform-admin-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'gyms' }, onChange)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'members' }, onChange)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'platform_transactions' }, onChange)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'support_tickets' }, onChange)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'user_profiles' }, onChange)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'saas_plans' }, onChange)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'platform_notifications' }, onChange)
+      .subscribe();
+
+    return () => {
+      void sb.removeChannel(channel);
+    };
   },
 };

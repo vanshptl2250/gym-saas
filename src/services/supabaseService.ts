@@ -444,6 +444,67 @@ export class SupabaseGymService implements GymDataService {
           }
         },
       )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'members', filter: `gym_id=eq.${gymId}` },
+        () => onRemoteChange(),
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'payments', filter: `gym_id=eq.${gymId}` },
+        () => onRemoteChange(),
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'plans', filter: `gym_id=eq.${gymId}` },
+        () => onRemoteChange(),
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'member_plans', filter: `gym_id=eq.${gymId}` },
+        () => onRemoteChange(),
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'staff_profiles', filter: `gym_id=eq.${gymId}` },
+        () => onRemoteChange(),
+      )
+      .subscribe();
+
+    return () => {
+      void sb.removeChannel(channel);
+    };
+  }
+
+  public subscribeAccessRealtime(
+    gymId: string,
+    authUserId: string,
+    onAccessChange: () => void,
+  ): () => void {
+    const sb = getSupabaseClient();
+    if (!sb || !gymId || !authUserId) return () => {};
+    const channel = sb
+      .channel(`gym-access-${gymId}-${authUserId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'gyms',
+          filter: `id=eq.${gymId}`,
+        },
+        () => onAccessChange(),
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'user_profiles',
+          filter: `auth_user_id=eq.${authUserId}`,
+        },
+        () => onAccessChange(),
+      )
       .subscribe();
 
     return () => {
