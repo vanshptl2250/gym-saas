@@ -33,6 +33,7 @@ export function RazorpayCheckoutDialog({
   const [phone, setPhone] = useState('');
   const [gymName, setGymName] = useState('');
   const [busy, setBusy] = useState(false);
+  const [razorpayActive, setRazorpayActive] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [paidResult, setPaidResult] = useState<RazorpaySuccessResponse | null>(null);
 
@@ -40,6 +41,7 @@ export function RazorpayCheckoutDialog({
     if (open) {
       setError(null);
       setBusy(false);
+      setRazorpayActive(false);
       setPaidResult(null);
     }
   }, [open, plan?.id, billingCycle]);
@@ -103,21 +105,26 @@ export function RazorpayCheckoutDialog({
         },
         theme: { color: '#1d4ed8' },
         handler: (response) => {
+          setRazorpayActive(false);
           saveReceiptAndComplete(response);
         },
         modal: {
           ondismiss: () => {
+            setRazorpayActive(false);
             setBusy(false);
           },
         },
       },
       (msg) => {
+        setRazorpayActive(false);
         setError(msg);
         setBusy(false);
       },
     );
 
-    if (!opened) {
+    if (opened) {
+      setRazorpayActive(true);
+    } else {
       setBusy(false);
     }
   }
@@ -131,7 +138,7 @@ export function RazorpayCheckoutDialog({
 
   return (
     <ModalDialog
-      open={open}
+      open={open && !razorpayActive}
       title={paidResult ? 'Payment Successful' : `Checkout · ${plan.name} Plan`}
       onClose={() => !busy && onClose()}
       allowLightDismiss={!busy}

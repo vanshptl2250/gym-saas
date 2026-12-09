@@ -26,6 +26,11 @@ interface LandingPageProps {
   onNavigate: (path: string) => void;
 }
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
 const FEATURES_LIST = [
   {
     id: 'members',
@@ -110,6 +115,12 @@ export function LandingPage({
   const [contactError, setContactError] = useState<string | null>(null);
   const [contactTicketNum, setContactTicketNum] = useState<string | null>(null);
   const [checkoutPlan, setCheckoutPlan] = useState<SaasPlan | null>(null);
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [appInstalled, setAppInstalled] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return window.matchMedia?.('(display-mode: standalone)').matches ?? false;
+  });
+  const [installHelpOpen, setInstallHelpOpen] = useState(false);
 
   const headerRef = useRef<HTMLElement>(null);
   const headerInnerRef = useRef<HTMLDivElement>(null);
@@ -131,6 +142,37 @@ export function LandingPage({
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    const onInstalled = () => {
+      setAppInstalled(true);
+      setInstallPrompt(null);
+      setInstallHelpOpen(false);
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
+
+  async function handleDesktopInstallClick() {
+    if (installPrompt) {
+      await installPrompt.prompt();
+      const choice = await installPrompt.userChoice.catch(() => null);
+      if (choice?.outcome === 'accepted') {
+        setAppInstalled(true);
+      }
+      setInstallPrompt(null);
+      return;
+    }
+    setInstallHelpOpen(true);
+  }
 
   useEffect(() => {
     const inner = headerInnerRef.current;
@@ -443,6 +485,13 @@ export function LandingPage({
                   onClick={() => handleNavClick('/features', 'section-features')}
                 >
                   Explore Features
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-lg"
+                  onClick={() => void handleDesktopInstallClick()}
+                >
+                  {appInstalled ? 'Desktop App Installed ✓' : 'Download Desktop App'}
                 </button>
               </div>
 
@@ -1010,6 +1059,37 @@ export function LandingPage({
           );
         }}
       />
+
+      <ModalDialog
+        open={installHelpOpen}
+        title="Install GYM OS Desktop App"
+        onClose={() => setInstallHelpOpen(false)}
+        footer={
+          <button type="button" className="btn btn-primary" onClick={() => setInstallHelpOpen(false)}>
+            Got it
+          </button>
+        }
+      >
+        <div className="form-stack">
+          <p style={{ margin: 0 }}>
+            {appInstalled
+              ? 'GYM OS is already installed as a Desktop App on this device. You can launch it directly from your Start Menu, Desktop, or Applications folder.'
+              : 'Install GYM OS as a standalone desktop web app (runs in its own window with live cloud sync):'}
+          </p>
+          {!appInstalled ? (
+            <ul style={{ margin: 0, paddingInlineStart: '1.2rem', display: 'grid', gap: '0.4rem' }}>
+              <li>
+                <strong>Chrome / Edge (Windows &amp; Mac):</strong> Click the{' '}
+                <strong>Install icon</strong> in the right side of the address bar, or open{' '}
+                <strong>Menu (⋮) → Cast, save, and share → Install GYM OS</strong>.
+              </li>
+              <li>
+                <strong>Safari (Mac):</strong> Click <strong>File → Add to Dock…</strong>
+              </li>
+            </ul>
+          ) : null}
+        </div>
+      </ModalDialog>
     </div>
   );
 }
