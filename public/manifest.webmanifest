@@ -2,7 +2,7 @@
   "name": "GYM OS",
   "short_name": "GYM OS",
   "description": "Commercial gym management SaaS — members, memberships, INR billing, and attendance.",
-  "start_url": "/",
+  "start_url": "/login",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",

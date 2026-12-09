@@ -128,6 +128,14 @@ function readPlanFromSearch(): string | undefined {
   return val && val.trim() ? val.trim().toLowerCase() : undefined;
 }
 
+function isStandaloneDesktopApp(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.matchMedia?.('(display-mode: standalone)').matches ||
+    (window.navigator as Navigator & { standalone?: boolean }).standalone === true
+  );
+}
+
 const ROUTE_TITLES: Record<AppRoute, string> = {
   dashboard: 'Dashboard | GYM OS',
   members: 'Members | GYM OS',
@@ -142,11 +150,14 @@ const ROUTE_TITLES: Record<AppRoute, string> = {
 
 export function App() {
   const [qrGymId, setQrGymId] = useState<string | null>(() => readQrGymIdFromUrl());
-  const [locationState, setLocationState] = useState<ParsedLocation>(() =>
-    typeof window !== 'undefined'
-      ? parseAppLocation(window.location.pathname)
-      : { area: 'public', section: 'home' },
-  );
+  const [locationState, setLocationState] = useState<ParsedLocation>(() => {
+    if (typeof window === 'undefined') return { area: 'public', section: 'home' };
+    const parsed = parseAppLocation(window.location.pathname);
+    if (parsed.area === 'public' && isStandaloneDesktopApp()) {
+      return { area: 'login' };
+    }
+    return parsed;
+  });
   const [selectedPlanSlug, setSelectedPlanSlug] = useState<string | undefined>(() =>
     readPlanFromSearch(),
   );
@@ -408,7 +419,7 @@ export function App() {
       document.title = 'Reset Password | GYM OS';
       return;
     }
-    if (locationState.area === 'public') {
+    if (locationState.area === 'public' && !isStandaloneDesktopApp()) {
       document.title =
         locationState.section === 'home'
           ? 'GYM OS — Your Gym. Your Business. Under Control.'
@@ -421,6 +432,12 @@ export function App() {
     }
     document.title = session ? ROUTE_TITLES[effectiveRoute] : 'Sign in | GYM OS';
   }, [qrGymId, recoveryMode, locationState, session, workspacePrompt, effectiveRoute]);
+
+  useEffect(() => {
+    if (isStandaloneDesktopApp() && window.location.pathname === '/') {
+      navigateToPath(session ? '/desk' : '/login', true);
+    }
+  }, [session]);
 
   function bumpRefresh(refreshSession = false) {
     setRefreshKey((k) => k + 1);
@@ -555,7 +572,7 @@ export function App() {
     );
   }
 
-  if (locationState.area === 'public') {
+  if (locationState.area === 'public' && !isStandaloneDesktopApp()) {
     return (
       <Suspense
         fallback={
