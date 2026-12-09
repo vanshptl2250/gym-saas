@@ -286,8 +286,9 @@ export function AppShell({
             <span className="truncate-line">{session.gym.name}</span>
           </button>
         </div>
-        {caps.manageMembers ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexShrink: 0 }}>
+          <ThemeToggle compact />
+          {caps.manageMembers ? (
             <button
               type="button"
               className="icon-bell-btn"
@@ -300,8 +301,8 @@ export function AppShell({
                 <span className="bell-count tabular-nums">{alertMembers.length}</span>
               ) : null}
             </button>
-          </div>
-        ) : null}
+          ) : null}
+        </div>
       </header>
 
       <div className="shell-grid">

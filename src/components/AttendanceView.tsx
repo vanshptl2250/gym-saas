@@ -235,7 +235,7 @@ export function AttendanceView({
             onSelectMember={handleInstantCheckin}
           />
 
-          <div className="field" style={{ flex: '0 1 180px', maxInlineSize: '200px' }}>
+          <div className="field" style={{ flex: '1 1 160px', minInlineSize: 0 }}>
             <label htmlFor="att-mark-date" className="field-label">
               Check-in date (IST)
             </label>

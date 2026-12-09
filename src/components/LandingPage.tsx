@@ -16,6 +16,7 @@ import {
 } from './Icons';
 import { InteractiveDashboardPreview } from './InteractiveDashboardPreview';
 import { ModalDialog } from './ModalDialog';
+import { RazorpayCheckoutDialog } from './RazorpayCheckoutDialog';
 import { ThemeToggle } from './ThemeToggle';
 
 interface LandingPageProps {
@@ -108,6 +109,7 @@ export function LandingPage({
   const [contactSubmitting, setContactSubmitting] = useState(false);
   const [contactError, setContactError] = useState<string | null>(null);
   const [contactTicketNum, setContactTicketNum] = useState<string | null>(null);
+  const [checkoutPlan, setCheckoutPlan] = useState<SaasPlan | null>(null);
 
   const headerRef = useRef<HTMLElement>(null);
   const headerInnerRef = useRef<HTMLDivElement>(null);
@@ -744,7 +746,13 @@ export function LandingPage({
                     <button
                       type="button"
                       className={plan.highlighted ? 'btn btn-primary' : 'btn btn-secondary'}
-                      onClick={() => onNavigate(`/register?plan=${encodeURIComponent(plan.slug)}`)}
+                      onClick={() => {
+                        if (pricePaise === 0) {
+                          onNavigate(`/register?plan=${encodeURIComponent(plan.slug)}`);
+                        } else {
+                          setCheckoutPlan(plan);
+                        }
+                      }}
                     >
                       {pricePaise === 0 ? `Start ${plan.name}` : `Choose ${plan.name}`}
                     </button>
@@ -989,6 +997,19 @@ export function LandingPage({
           </div>
         )}
       </ModalDialog>
+
+      <RazorpayCheckoutDialog
+        open={Boolean(checkoutPlan)}
+        plan={checkoutPlan}
+        billingCycle={billingCycle}
+        onClose={() => setCheckoutPlan(null)}
+        onProceedToRegister={({ planSlug, cycle, paymentId }) => {
+          setCheckoutPlan(null);
+          onNavigate(
+            `/register?plan=${encodeURIComponent(planSlug)}&cycle=${encodeURIComponent(cycle)}&payment_id=${encodeURIComponent(paymentId)}`,
+          );
+        }}
+      />
     </div>
   );
 }

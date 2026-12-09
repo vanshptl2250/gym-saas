@@ -98,7 +98,7 @@ export function ReportsView({ refreshKey }: ReportsViewProps) {
         </div>
 
         <div className="toolbar" style={{ marginBlockEnd: 0 }}>
-          <div className="field" style={{ maxInlineSize: '200px' }}>
+          <div className="field" style={{ flex: '1 1 135px', minInlineSize: 0 }}>
             <label htmlFor="rep-from" className="field-label">
               From date
             </label>
@@ -110,7 +110,7 @@ export function ReportsView({ refreshKey }: ReportsViewProps) {
               onChange={(e) => setFromDate(e.target.value)}
             />
           </div>
-          <div className="field" style={{ maxInlineSize: '200px' }}>
+          <div className="field" style={{ flex: '1 1 135px', minInlineSize: 0 }}>
             <label htmlFor="rep-to" className="field-label">
               To date
             </label>
