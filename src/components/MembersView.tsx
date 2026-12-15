@@ -6,7 +6,7 @@ import { formatPhoneDisplay } from '../lib/phone';
 import { buildMembershipReminderMessage, openWhatsAppChat } from '../lib/whatsapp';
 import { patchMemberSummariesWithAttendance } from '../services/projections';
 import { gymService, ServiceError } from '../services/serviceManager';
-import type { MemberSummary, UserRole } from '../types/domain';
+import type { MemberSummary, TrialVisitor, UserRole } from '../types/domain';
 import { PaymentStatusPill, ValidityStatusBadge } from './Badges';
 import { IconMembers, IconPlus, IconSearch, IconUpload, IconWhatsApp } from './Icons';
 
@@ -35,6 +35,7 @@ const VALIDITY_PILLS: Array<{ id: string; label: string }> = [
   { id: 'expiring_soon', label: 'Expiring 7d' },
   { id: 'expired', label: 'Expired' },
   { id: 'none', label: 'No plan' },
+  { id: 'trial', label: 'Trial Visitors' },
 ];
 
 export function MembersView({
@@ -50,6 +51,7 @@ export function MembersView({
   const [broadcastOpen, setBroadcastOpen] = useState(false);
   const caps = getRoleCapabilities(userRole);
   const [allMembers, setAllMembers] = useState<MemberSummary[]>([]);
+  const [trialVisitors, setTrialVisitors] = useState<TrialVisitor[]>([]);
   const [search, setSearch] = useState('');
   const [validity, setValidity] = useState('all');
   const [duesOnly, setDuesOnly] = useState(false);
@@ -62,10 +64,14 @@ export function MembersView({
     let cancelled = false;
     setLoading((prev) => prev && allMembers.length === 0);
     setError(null);
-    gymService
-      .listMembers()
-      .then((list) => {
-        if (!cancelled) setAllMembers(list);
+    Promise.all([
+      gymService.listMembers(),
+      gymService.listTrialVisitors?.().catch(() => []) ?? Promise.resolve([]),
+    ])
+      .then(([list, trials]) => {
+        if (cancelled) return;
+        setAllMembers(list);
+        setTrialVisitors(trials);
       })
       .catch((err) => {
         if (!cancelled) {
@@ -79,6 +85,15 @@ export function MembersView({
       cancelled = true;
     };
   }, [refreshKey]);
+
+  const filteredTrialVisitors = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return trialVisitors.filter((v) => {
+      if (!query) return true;
+      const hay = `${v.full_name} ${v.phone} ${v.address} ${v.notes}`.toLowerCase();
+      return hay.includes(query);
+    });
+  }, [trialVisitors, search]);
 
   const members = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -195,7 +210,9 @@ export function MembersView({
                 aria-pressed={validity === pill.id}
                 onClick={() => setValidity(pill.id)}
               >
-                {pill.label}
+                {pill.id === 'trial' && trialVisitors.length > 0
+                  ? `${pill.label} (${trialVisitors.length})`
+                  : pill.label}
               </button>
             ))}
           </div>
@@ -210,7 +227,7 @@ export function MembersView({
         <div className="alert alert-error" role="alert">
           <span>{error}</span>
         </div>
-      ) : members.length === 0 ? (
+      ) : validity === 'trial' ? null : members.length === 0 ? (
         <div className="empty-state">
           <div className="empty-icon" aria-hidden="true">
             <IconMembers />
@@ -369,6 +386,95 @@ export function MembersView({
           </table>
         </div>
       )}
+
+      {(validity === 'trial' || (validity === 'all' && filteredTrialVisitors.length > 0)) && !loading && !error ? (
+        <section
+          className="card"
+          style={{ marginBlockStart: validity === 'trial' ? 0 : '1rem' }}
+          aria-label="Walk-in trial visitors"
+        >
+          <div className="card-header">
+            <h2 className="card-title">
+              Walk-in Trial Visitors ({filteredTrialVisitors.length})
+            </h2>
+            <span className="badge badge-info">QR Trial Check-ins</span>
+          </div>
+          {filteredTrialVisitors.length === 0 ? (
+            <p style={{ margin: 0, color: 'var(--text-secondary)' }}>
+              No walk-in trial visitors recorded yet. Visitors can register from the Reception QR screen (&ldquo;Coming for a Trial?&rdquo;).
+            </p>
+          ) : (
+            <div className="table-wrapper" tabIndex={0}>
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Visitor Name</th>
+                    {caps.manageMembers ? <th scope="col">Mobile</th> : null}
+                    <th scope="col">Address</th>
+                    <th scope="col">Goal / Notes</th>
+                    <th scope="col">Visited</th>
+                    {caps.manageMembers ? <th scope="col" className="num-col">Actions</th> : null}
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredTrialVisitors.map((v) => (
+                    <tr key={v.id}>
+                      <th scope="row">
+                        <div>{v.full_name}</div>
+                        <span className="badge badge-info" style={{ marginBlockStart: '0.2rem' }}>
+                          Trial Visitor
+                        </span>
+                      </th>
+                      {caps.manageMembers ? (
+                        <td data-label="Mobile" className="tabular-nums cell-nowrap">
+                          {formatPhoneDisplay(v.phone, '+91')}
+                        </td>
+                      ) : null}
+                      <td data-label="Address">{v.address || '—'}</td>
+                      <td data-label="Goal / Notes">{v.notes || '—'}</td>
+                      <td data-label="Visited" className="tabular-nums cell-nowrap">
+                        <div>{formatIndiaDate(v.visit_date_ist)}</div>
+                        <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                          {formatIndiaTime(v.visited_at)}
+                        </div>
+                      </td>
+                      {caps.manageMembers ? (
+                        <td data-label="Actions" className="num-col">
+                          <div style={{ display: 'inline-flex', gap: '0.35rem', flexWrap: 'nowrap', justifyContent: 'flex-end' }}>
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              title="Message trial visitor on WhatsApp"
+                              onClick={() => {
+                                const msg =
+                                  `Hi ${v.full_name},\n\n` +
+                                  `Thank you for visiting *${gymName}* for a trial workout! ` +
+                                  `Feel free to reach out if you'd like to explore our membership plans.`;
+                                if (!openWhatsAppChat(v.phone, '+91', msg)) {
+                                  onNotify('error', `Invalid phone number for ${v.full_name}.`);
+                                }
+                              }}
+                            >
+                              <IconWhatsApp />
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-primary btn-sm"
+                              onClick={onNewMember}
+                            >
+                              + Add Member
+                            </button>
+                          </div>
+                        </td>
+                      ) : null}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      ) : null}
 
       {importOpen && caps.manageMembers ? (
         <Suspense fallback={null}>
