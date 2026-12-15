@@ -52,7 +52,7 @@ declare
   v_notes text;
   v_inserted public.trial_visitors%rowtype;
 begin
-  select * into v_gym from public.gyms where id = p_gym_id;
+  select g.* into v_gym from public.gyms g where g.id = p_gym_id;
   if not found then
     raise exception 'Invalid gym reception QR code.';
   end if;
