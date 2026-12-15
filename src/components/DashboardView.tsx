@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { formatIndiaDate, formatIndiaTime, getIstGreeting, getTodayIstIso } from '../lib/date';
 import { formatInrFromPaise } from '../lib/money';
 import { getRoleCapabilities } from '../lib/permissions';
 import { formatPhoneDisplay } from '../lib/phone';
+import { buildMembershipReminderMessage, openWhatsAppChat } from '../lib/whatsapp';
 import { patchDashboardSummaryWithAttendance } from '../services/projections';
 import { gymService, ServiceError } from '../services/serviceManager';
 import type { DashboardSummary, MemberSummary, UserRole } from '../types/domain';
@@ -17,13 +18,20 @@ import {
   IconPayments,
   IconPlans,
   IconPlus,
+  IconWhatsApp,
 } from './Icons';
 import { MemberQuickLookup } from './MemberQuickLookup';
 import { ModalDialog } from './ModalDialog';
 
+const WhatsAppBroadcastDialog = lazy(() =>
+  import('./WhatsAppBroadcastDialog').then((m) => ({ default: m.WhatsAppBroadcastDialog })),
+);
+
 interface DashboardViewProps {
   refreshKey: number;
   userRole: UserRole;
+  gymId?: string;
+  gymName?: string;
   quickMembers: MemberSummary[];
   onOpenMember: (memberId: string) => void;
   onNewMember: () => void;
@@ -46,6 +54,8 @@ function getInitials(name: string): string {
 export function DashboardView({
   refreshKey,
   userRole,
+  gymId = 'default',
+  gymName = 'GYM OS',
   quickMembers,
   onOpenMember,
   onNewMember,
@@ -69,6 +79,7 @@ export function DashboardView({
   const [checkinNote, setCheckinNote] = useState('');
   const [checkinError, setCheckinError] = useState<string | null>(null);
   const [checkinBusy, setCheckinBusy] = useState(false);
+  const [broadcastOpen, setBroadcastOpen] = useState(false);
 
   const allMembers = quickMembers.length > 0 ? quickMembers : fallbackMembers;
 
@@ -369,7 +380,16 @@ export function DashboardView({
                 <span>Attendance Desk</span>
               </button>
             )}
-            {!caps.manageMembers ? (
+            {caps.manageMembers ? (
+              <button
+                type="button"
+                className="btn btn-quick-white"
+                onClick={() => setBroadcastOpen(true)}
+              >
+                <IconWhatsApp />
+                <span>WhatsApp Broadcast</span>
+              </button>
+            ) : (
               <button
                 type="button"
                 className="btn btn-quick-white"
@@ -378,7 +398,7 @@ export function DashboardView({
                 <IconMembers />
                 <span>Member Directory</span>
               </button>
-            ) : null}
+            )}
           </div>
         </div>
       </section>
@@ -547,6 +567,30 @@ export function DashboardView({
                         validity={m.validity}
                         daysRemaining={m.days_remaining}
                       />
+                      {caps.manageMembers ? (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          title="Send expiry reminder on WhatsApp"
+                          aria-label={`Send expiry reminder on WhatsApp to ${m.full_name}`}
+                          onClick={() => {
+                            const msg = buildMembershipReminderMessage({
+                              memberName: m.full_name,
+                              gymName,
+                              planName: m.latest_membership?.plan_name_snapshot,
+                              validity: m.validity,
+                              daysRemaining: m.days_remaining,
+                              endDate: m.latest_membership?.end_date,
+                              duesPaise: m.outstanding_dues_paise,
+                            });
+                            if (!openWhatsAppChat(m.phone, m.phone_country_code, msg)) {
+                              onNotify('error', `Invalid phone number for ${m.full_name}.`);
+                            }
+                          }}
+                        >
+                          <IconWhatsApp />
+                        </button>
+                      ) : null}
                       {caps.assignPlans ? (
                         <button
                           type="button"
@@ -714,6 +758,19 @@ export function DashboardView({
           </div>
         </div>
       </ModalDialog>
+
+      {broadcastOpen && caps.manageMembers ? (
+        <Suspense fallback={null}>
+          <WhatsAppBroadcastDialog
+            open={broadcastOpen}
+            gymId={gymId}
+            gymName={gymName}
+            members={allMembers}
+            onClose={() => setBroadcastOpen(false)}
+            onNotify={onNotify}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

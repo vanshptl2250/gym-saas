@@ -736,6 +736,8 @@ export function App() {
             <DashboardView
               refreshKey={refreshKey}
               userRole={session.user.role}
+              gymId={session.gym.id}
+              gymName={session.gym.name}
               quickMembers={quickMembers}
               onOpenMember={openMemberProfile}
               onNewMember={openNewMemberDialog}
@@ -758,6 +760,8 @@ export function App() {
               <MembersView
                 refreshKey={refreshKey}
                 userRole={session.user.role}
+                gymId={session.gym.id}
+                gymName={session.gym.name}
                 onOpenMember={openMemberProfile}
                 onNewMember={openNewMemberDialog}
                 onNotify={pushToast}
@@ -769,6 +773,7 @@ export function App() {
               <MemberDetailView
                 memberId={selectedMemberId}
                 userRole={session.user.role}
+                gymName={session.gym.name}
                 refreshKey={refreshKey}
                 onBack={() => setRoute('members')}
                 onEditMember={openEditMemberDialog}

@@ -3,19 +3,26 @@ import { formatIndiaDate, formatIndiaTime } from '../lib/date';
 import { formatInrFromPaise } from '../lib/money';
 import { getRoleCapabilities } from '../lib/permissions';
 import { formatPhoneDisplay } from '../lib/phone';
+import { buildMembershipReminderMessage, openWhatsAppChat } from '../lib/whatsapp';
 import { patchMemberSummariesWithAttendance } from '../services/projections';
 import { gymService, ServiceError } from '../services/serviceManager';
 import type { MemberSummary, UserRole } from '../types/domain';
 import { PaymentStatusPill, ValidityStatusBadge } from './Badges';
-import { IconMembers, IconPlus, IconSearch, IconUpload } from './Icons';
+import { IconMembers, IconPlus, IconSearch, IconUpload, IconWhatsApp } from './Icons';
 
 const ExcelImportDialog = lazy(() =>
   import('./ExcelImportDialog').then((m) => ({ default: m.ExcelImportDialog })),
 );
 
+const WhatsAppBroadcastDialog = lazy(() =>
+  import('./WhatsAppBroadcastDialog').then((m) => ({ default: m.WhatsAppBroadcastDialog })),
+);
+
 interface MembersViewProps {
   refreshKey: number;
   userRole: UserRole;
+  gymId?: string;
+  gymName?: string;
   onOpenMember: (memberId: string, knownMember?: MemberSummary) => void;
   onNewMember: () => void;
   onNotify: (tone: 'success' | 'error' | 'info', text: string) => void;
@@ -33,11 +40,14 @@ const VALIDITY_PILLS: Array<{ id: string; label: string }> = [
 export function MembersView({
   refreshKey,
   userRole,
+  gymId = 'default',
+  gymName = 'GYM OS',
   onOpenMember,
   onNewMember,
   onNotify,
   onDataMutated,
 }: MembersViewProps) {
+  const [broadcastOpen, setBroadcastOpen] = useState(false);
   const caps = getRoleCapabilities(userRole);
   const [allMembers, setAllMembers] = useState<MemberSummary[]>([]);
   const [search, setSearch] = useState('');
@@ -117,6 +127,10 @@ export function MembersView({
         </div>
         {caps.manageMembers ? (
           <div className="header-actions">
+            <button type="button" className="btn btn-secondary" onClick={() => setBroadcastOpen(true)}>
+              <IconWhatsApp />
+              <span>WhatsApp Broadcast</span>
+            </button>
             <button type="button" className="btn btn-secondary" onClick={() => setImportOpen(true)}>
               <IconUpload />
               <span>Upload Excel</span>
@@ -306,6 +320,30 @@ export function MembersView({
                   ) : null}
                   <td data-label="Actions" className="num-col">
                     <div style={{ display: 'inline-flex', gap: '0.35rem', flexWrap: 'nowrap', justifyContent: 'flex-end' }}>
+                      {caps.manageMembers && (m.validity === 'expired' || m.validity === 'expiring_soon') ? (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          title="Send expiry reminder on WhatsApp"
+                          aria-label={`Send expiry reminder on WhatsApp to ${m.full_name}`}
+                          onClick={() => {
+                            const msg = buildMembershipReminderMessage({
+                              memberName: m.full_name,
+                              gymName,
+                              planName: m.latest_membership?.plan_name_snapshot,
+                              validity: m.validity,
+                              daysRemaining: m.days_remaining,
+                              endDate: m.latest_membership?.end_date,
+                              duesPaise: m.outstanding_dues_paise,
+                            });
+                            if (!openWhatsAppChat(m.phone, m.phone_country_code, msg)) {
+                              onNotify('error', `Invalid phone number for ${m.full_name}.`);
+                            }
+                          }}
+                        >
+                          <IconWhatsApp />
+                        </button>
+                      ) : null}
                       {caps.markTodayAttendance ? (
                         <button
                           type="button"
@@ -353,6 +391,19 @@ export function MembersView({
                 onNotify('error', `Could not import ${failedCount} selected row(s).`);
               }
             }}
+          />
+        </Suspense>
+      ) : null}
+
+      {broadcastOpen && caps.manageMembers ? (
+        <Suspense fallback={null}>
+          <WhatsAppBroadcastDialog
+            open={broadcastOpen}
+            gymId={gymId}
+            gymName={gymName}
+            members={allMembers}
+            onClose={() => setBroadcastOpen(false)}
+            onNotify={onNotify}
           />
         </Suspense>
       ) : null}

@@ -10,17 +10,19 @@ import { formatInrFromPaise } from '../lib/money';
 import { formatPaymentMethod } from '../lib/paymentMethod';
 import { getRoleCapabilities } from '../lib/permissions';
 import { formatPhoneDisplay } from '../lib/phone';
+import { buildMembershipReminderMessage, openWhatsAppChat } from '../lib/whatsapp';
 import type { MemberDetailResult } from '../services/gymService';
 import { gymService, ServiceError } from '../services/serviceManager';
 import type { AttendanceView, Member, MemberSummary, PaymentView, UserRole } from '../types/domain';
 import { AttendanceCalendarBoard } from './AttendanceCalendarBoard';
 import { LedgerEntryTypeBadge, PaymentStatusPill, ValidityStatusBadge } from './Badges';
 import { CopyButton } from './CopyButton';
-import { IconAttendance, IconPayments, IconPlans } from './Icons';
+import { IconAttendance, IconPayments, IconPlans, IconWhatsApp } from './Icons';
 
 interface MemberDetailViewProps {
   memberId: string;
   userRole: UserRole;
+  gymName?: string;
   refreshKey: number;
   onBack: () => void;
   onEditMember: (member: Member) => void;
@@ -41,6 +43,7 @@ function getInitials(name: string): string {
 export function MemberDetailView({
   memberId,
   userRole,
+  gymName = 'GYM OS',
   refreshKey,
   onBack,
   onEditMember,
@@ -311,6 +314,33 @@ export function MemberDetailView({
           </div>
 
           <div className="header-actions">
+            {caps.manageMembers ? (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => {
+                  const msg = buildMembershipReminderMessage({
+                    memberName: member.full_name,
+                    gymName,
+                    planName: member.latest_membership?.plan_name_snapshot,
+                    validity: member.validity,
+                    daysRemaining: member.days_remaining,
+                    endDate: member.latest_membership?.end_date,
+                    duesPaise: member.outstanding_dues_paise,
+                  });
+                  if (!openWhatsAppChat(member.phone, member.phone_country_code, msg)) {
+                    onNotify('error', 'Member phone number is missing or invalid.');
+                  }
+                }}
+              >
+                <IconWhatsApp />
+                <span>
+                  {member.validity === 'expired' || member.validity === 'expiring_soon'
+                    ? 'Send Expiry WhatsApp'
+                    : 'WhatsApp'}
+                </span>
+              </button>
+            ) : null}
             {caps.markTodayAttendance ? (
               <button
                 type="button"
