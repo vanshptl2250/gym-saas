@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { formatIndiaTime } from '../lib/date';
 import { gymService, ServiceError } from '../services/serviceManager';
-import type { QrCheckinResult, QrGymInfo } from '../types/domain';
+import type { QrCheckinResult, QrGymInfo, QrTrialVisitorResult } from '../types/domain';
 import { IconCheck, IconDumbbell } from './Icons';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -12,10 +12,18 @@ interface QrCheckinViewProps {
 export function QrCheckinView({ gymId }: QrCheckinViewProps) {
   const [gymInfo, setGymInfo] = useState<QrGymInfo | null>(null);
   const [loadingGym, setLoadingGym] = useState(true);
+  const [mode, setMode] = useState<'member' | 'trial'>('member');
+
   const [memberCode, setMemberCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<QrCheckinResult | null>(null);
+
+  const [trialName, setTrialName] = useState('');
+  const [trialPhone, setTrialPhone] = useState('');
+  const [trialAddress, setTrialAddress] = useState('');
+  const [trialNotes, setTrialNotes] = useState('');
+  const [trialResult, setTrialResult] = useState<QrTrialVisitorResult | null>(null);
 
   useEffect(() => {
     document.title = gymInfo ? `${gymInfo.gym_name} | Check-in` : 'Member Check-in';
@@ -39,6 +47,13 @@ export function QrCheckinView({ gymId }: QrCheckinViewProps) {
       cancelled = true;
     };
   }, [gymId]);
+
+  function switchMode(next: 'member' | 'trial') {
+    setMode(next);
+    setError(null);
+    setResult(null);
+    setTrialResult(null);
+  }
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -68,6 +83,51 @@ export function QrCheckinView({ gymId }: QrCheckinViewProps) {
     }
   }
 
+  async function handleTrialSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError(null);
+    setTrialResult(null);
+
+    if (trialName.trim().length < 2) {
+      setError('Enter your full name (minimum 2 characters).');
+      return;
+    }
+    const phoneDigits = trialPhone.replace(/\D/g, '');
+    if (phoneDigits.length < 10) {
+      setError('Enter a valid 10-digit phone number.');
+      return;
+    }
+    if (trialAddress.trim().length < 2) {
+      setError('Enter your address or locality.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await gymService.qrRegisterTrialVisitor?.(gymId, {
+        full_name: trialName,
+        phone: phoneDigits,
+        address: trialAddress,
+        notes: trialNotes,
+      });
+      if (res) {
+        setTrialResult(res);
+        setTrialName('');
+        setTrialPhone('');
+        setTrialAddress('');
+        setTrialNotes('');
+      }
+    } catch (err) {
+      setError(
+        err instanceof ServiceError
+          ? err.message
+          : 'Could not record trial visit. Please ask reception.',
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   return (
     <div className="qr-minimal-shell">
       <main className="qr-minimal-main">
@@ -84,35 +144,123 @@ export function QrCheckinView({ gymId }: QrCheckinViewProps) {
             </p>
           </div>
 
-          {result ? (
+          <div
+            className="pill-row"
+            role="tablist"
+            aria-label="Check-in mode"
+            style={{ justifyContent: 'center', marginBlockEnd: '1rem' }}
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'member'}
+              className="filter-pill filter-pill-sm"
+              aria-pressed={mode === 'member'}
+              onClick={() => switchMode('member')}
+            >
+              Member Check-in
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'trial'}
+              className="filter-pill filter-pill-sm"
+              aria-pressed={mode === 'trial'}
+              onClick={() => switchMode('trial')}
+            >
+              Coming for a Trial?
+            </button>
+          </div>
+
+          {mode === 'member' ? (
+            result ? (
+              <div className="qr-minimal-success" role="status">
+                <div className="qr-minimal-check" aria-hidden="true">
+                  <IconCheck />
+                </div>
+                <div className="qr-minimal-status-title">
+                  {result.already_checked_in ? 'Already checked in' : 'Attendance marked'}
+                </div>
+                <div className="qr-minimal-member">
+                  {result.member_name}{' '}
+                  <span className="mono" style={{ opacity: 0.78 }}>
+                    #{result.member_code}
+                  </span>
+                </div>
+                <div className="qr-minimal-time">{formatIndiaTime(result.checked_in_at)} IST</div>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  style={{ inlineSize: '100%', marginBlockStart: '0.75rem' }}
+                  onClick={() => {
+                    setResult(null);
+                    setError(null);
+                  }}
+                >
+                  Check In Another ID
+                </button>
+              </div>
+            ) : (
+              <form className="qr-minimal-form" onSubmit={handleSubmit} noValidate>
+                {error ? (
+                  <div className="alert alert-error" role="alert">
+                    <span>{error}</span>
+                  </div>
+                ) : null}
+
+                <div className="field">
+                  <label htmlFor="qr-member-id" className="field-label" style={{ textAlign: 'center' }}>
+                    Enter Member ID
+                  </label>
+                  <input
+                    id="qr-member-id"
+                    type="text"
+                    className="field-input qr-minimal-input mono"
+                    placeholder="e.g. 1"
+                    autoComplete="off"
+                    autoFocus
+                    required
+                    value={memberCode}
+                    onChange={(e) => {
+                      setMemberCode(e.target.value.toUpperCase());
+                      if (error) setError(null);
+                    }}
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  className="btn btn-primary qr-minimal-submit"
+                  disabled={submitting}
+                >
+                  {submitting ? 'Marking…' : 'Mark Attendance'}
+                </button>
+              </form>
+            )
+          ) : trialResult ? (
             <div className="qr-minimal-success" role="status">
               <div className="qr-minimal-check" aria-hidden="true">
                 <IconCheck />
               </div>
-              <div className="qr-minimal-status-title">
-                {result.already_checked_in ? 'Already checked in' : 'Attendance marked'}
+              <div className="qr-minimal-status-title">Walk-in Trial Recorded</div>
+              <div className="qr-minimal-member">{trialResult.full_name}</div>
+              <div className="qr-minimal-time">
+                {formatIndiaTime(trialResult.visited_at)} IST • Reception notified
               </div>
-              <div className="qr-minimal-member">
-                {result.member_name}{' '}
-                <span className="mono" style={{ opacity: 0.78 }}>
-                  #{result.member_code}
-                </span>
-              </div>
-              <div className="qr-minimal-time">{formatIndiaTime(result.checked_in_at)} IST</div>
               <button
                 type="button"
                 className="btn btn-secondary"
                 style={{ inlineSize: '100%', marginBlockStart: '0.75rem' }}
                 onClick={() => {
-                  setResult(null);
+                  setTrialResult(null);
                   setError(null);
                 }}
               >
-                Check In Another ID
+                Register Another Visitor
               </button>
             </div>
           ) : (
-            <form className="qr-minimal-form" onSubmit={handleSubmit} noValidate>
+            <form className="qr-minimal-form" onSubmit={handleTrialSubmit} noValidate style={{ textAlign: 'start' }}>
               {error ? (
                 <div className="alert alert-error" role="alert">
                   <span>{error}</span>
@@ -120,22 +268,71 @@ export function QrCheckinView({ gymId }: QrCheckinViewProps) {
               ) : null}
 
               <div className="field">
-                <label htmlFor="qr-member-id" className="field-label" style={{ textAlign: 'center' }}>
-                  Enter Member ID
+                <label htmlFor="trial-name" className="field-label">
+                  Full Name <span aria-hidden="true">*</span>
                 </label>
                 <input
-                  id="qr-member-id"
+                  id="trial-name"
                   type="text"
-                  className="field-input qr-minimal-input mono"
-                  placeholder="e.g. 1"
-                  autoComplete="off"
-                  autoFocus
+                  className="field-input"
+                  placeholder="e.g. Aarav Patel"
                   required
-                  value={memberCode}
+                  value={trialName}
                   onChange={(e) => {
-                    setMemberCode(e.target.value.toUpperCase());
+                    setTrialName(e.target.value);
                     if (error) setError(null);
                   }}
+                />
+              </div>
+
+              <div className="field">
+                <label htmlFor="trial-phone" className="field-label">
+                  Phone Number <span aria-hidden="true">*</span>
+                </label>
+                <input
+                  id="trial-phone"
+                  type="tel"
+                  inputMode="numeric"
+                  className="field-input"
+                  placeholder="10-digit mobile number"
+                  required
+                  value={trialPhone}
+                  onChange={(e) => {
+                    setTrialPhone(e.target.value);
+                    if (error) setError(null);
+                  }}
+                />
+              </div>
+
+              <div className="field">
+                <label htmlFor="trial-address" className="field-label">
+                  Address / Locality <span aria-hidden="true">*</span>
+                </label>
+                <input
+                  id="trial-address"
+                  type="text"
+                  className="field-input"
+                  placeholder="e.g. Vesu, Surat"
+                  required
+                  value={trialAddress}
+                  onChange={(e) => {
+                    setTrialAddress(e.target.value);
+                    if (error) setError(null);
+                  }}
+                />
+              </div>
+
+              <div className="field">
+                <label htmlFor="trial-notes" className="field-label">
+                  Fitness Goal / Notes (optional)
+                </label>
+                <input
+                  id="trial-notes"
+                  type="text"
+                  className="field-input"
+                  placeholder="e.g. Weight loss, strength training"
+                  value={trialNotes}
+                  onChange={(e) => setTrialNotes(e.target.value)}
                 />
               </div>
 
@@ -144,11 +341,10 @@ export function QrCheckinView({ gymId }: QrCheckinViewProps) {
                 className="btn btn-primary qr-minimal-submit"
                 disabled={submitting}
               >
-                {submitting ? 'Marking…' : 'Mark Attendance'}
+                {submitting ? 'Recording…' : 'Submit Trial Visit'}
               </button>
             </form>
           )}
-
         </section>
       </main>
       <div className="theme-floating-bottom-right">

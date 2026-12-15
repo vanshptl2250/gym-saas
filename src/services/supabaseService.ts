@@ -27,8 +27,11 @@ import type {
   PaymentView,
   QrCheckinResult,
   QrGymInfo,
+  QrTrialVisitorInput,
+  QrTrialVisitorResult,
   SessionContext,
   StaffAssignableRole,
+  TrialVisitor,
   UserProfile,
 } from '../types/domain';
 import type {
@@ -467,6 +470,11 @@ export class SupabaseGymService implements GymDataService {
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'staff_profiles', filter: `gym_id=eq.${gymId}` },
+        () => onRemoteChange(),
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'trial_visitors', filter: `gym_id=eq.${gymId}` },
         () => onRemoteChange(),
       )
       .subscribe();
@@ -1258,6 +1266,43 @@ export class SupabaseGymService implements GymDataService {
     return created;
   }
 
+  async updatePlan(
+    planId: string,
+    input: PlanInput & { active: boolean },
+  ): Promise<MembershipPlan> {
+    const { gym, user } = await this.requireContext();
+    this.requireCapability(
+      getRoleCapabilities(user.role).managePlans,
+      'Only a Gym Owner or Manager can edit plans.',
+    );
+    const sb = this.client();
+    const price = assertIntegerPaise(input.price_paise, 'plan price');
+
+    const { data, error } = await sb
+      .from('membership_plans')
+      .update({
+        name: input.name.trim(),
+        duration_days: input.duration_days,
+        price_paise: price,
+        description: input.description.trim(),
+        active: input.active,
+      })
+      .eq('id', planId)
+      .select('*')
+      .single();
+
+    if (error || !data) throw mapPgError(error, 'Unable to update plan.');
+    const updated = normalizePlanRow(data);
+    if (this.cachedPlans && this.cachedPlans.gymId === gym.id) {
+      this.cachedPlans = {
+        gymId: gym.id,
+        fetchedAt: Date.now(),
+        data: sortPlans(this.cachedPlans.data.map((p) => (p.id === updated.id ? updated : p))),
+      };
+    }
+    return updated;
+  }
+
   async togglePlanActive(planId: string): Promise<MembershipPlan> {
     const { gym, user } = await this.requireContext();
     this.requireCapability(
@@ -1791,6 +1836,94 @@ export class SupabaseGymService implements GymDataService {
       checkin_date_ist: inserted.checkin_date_ist,
       already_checked_in: false,
     };
+  }
+
+  async qrRegisterTrialVisitor(
+    gymId: string,
+    input: QrTrialVisitorInput,
+  ): Promise<QrTrialVisitorResult> {
+    const sb = this.client();
+    const cleanGymId = gymId.trim();
+    const fullName = input.full_name.trim();
+    const phoneDigits = input.phone.replace(/\D/g, '');
+    const address = input.address.trim();
+    const notes = (input.notes ?? '').trim();
+
+    if (fullName.length < 2) {
+      throw new ServiceError('VALIDATION', 'Enter your full name (minimum 2 characters).');
+    }
+    if (phoneDigits.length < 10) {
+      throw new ServiceError('VALIDATION', 'Enter a valid 10-digit phone number.');
+    }
+    if (address.length < 2) {
+      throw new ServiceError('VALIDATION', 'Enter your address or locality.');
+    }
+
+    const { data, error } = await sb.rpc('qr_register_trial_visitor', {
+      p_gym_id: cleanGymId,
+      p_full_name: fullName,
+      p_phone: phoneDigits,
+      p_address: address,
+      p_notes: notes,
+    });
+
+    if (error) {
+      if (error.code === 'PGRST202') {
+        throw new ServiceError(
+          'SCHEMA_MISSING',
+          'Trial visitor registration requires running supabase/migrations/014_trial_visitors.sql in your Supabase SQL Editor.',
+        );
+      }
+      throw mapPgError(error, 'Could not record trial visit. Please ask reception.');
+    }
+
+    const row = Array.isArray(data) ? (data[0] as Record<string, unknown> | undefined) : undefined;
+    if (!row) {
+      throw new ServiceError('VALIDATION', 'Trial visit recorded but no confirmation returned.');
+    }
+
+    notifyGymMutation(cleanGymId, { kind: 'dataset' });
+    return {
+      id: String(row.id),
+      gym_name: String(row.gym_name),
+      full_name: String(row.full_name),
+      phone: String(row.phone),
+      address: String(row.address),
+      notes: String(row.notes ?? ''),
+      visit_date_ist: String(row.visit_date_ist),
+      visited_at: String(row.visited_at),
+    };
+  }
+
+  async listTrialVisitors(): Promise<TrialVisitor[]> {
+    const { gym } = await this.requireContext();
+    const sb = this.client();
+    const { data, error } = await sb
+      .from('trial_visitors')
+      .select('*')
+      .eq('gym_id', gym.id)
+      .order('visited_at', { ascending: false })
+      .limit(100);
+
+    if (error) {
+      // Gracefully return empty if migration 014 hasn't been applied yet
+      if (error.code === '42P01' || error.code === 'PGRST205') {
+        return [];
+      }
+      throw mapPgError(error, 'Unable to load trial visitors.');
+    }
+
+    return (data ?? []).map((row) => ({
+      id: String(row.id),
+      gym_id: String(row.gym_id),
+      full_name: String(row.full_name),
+      phone: String(row.phone),
+      address: String(row.address ?? ''),
+      notes: String(row.notes ?? ''),
+      visit_date_ist: String(row.visit_date_ist),
+      visited_at: String(row.visited_at),
+      created_at: String(row.created_at),
+    }));
   }
 
   async getReports(fromDate: string, toDate: string): Promise<ReportsSnapshot> {

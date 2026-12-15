@@ -203,3 +203,33 @@ export interface SessionContext {
   user: UserProfile;
   gym: GymTenant;
 }
+
+export interface TrialVisitor {
+  id: string;
+  gym_id: string;
+  full_name: string;
+  phone: string;
+  address: string;
+  notes: string;
+  visit_date_ist: string;
+  visited_at: string;
+  created_at: string;
+}
+
+export interface QrTrialVisitorInput {
+  full_name: string;
+  phone: string;
+  address: string;
+  notes?: string;
+}
+
+export interface QrTrialVisitorResult {
+  id: string;
+  gym_name: string;
+  full_name: string;
+  phone: string;
+  address: string;
+  notes: string;
+  visit_date_ist: string;
+  visited_at: string;
+}

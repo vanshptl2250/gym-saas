@@ -29,6 +29,16 @@ export function PlansView({ refreshKey, userRole, onNotify, onDataMutated }: Pla
   const [formError, setFormError] = useState<string | null>(null);
   const priceErrorId = useId();
 
+  const [editingPlan, setEditingPlan] = useState<MembershipPlan | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editDurationDays, setEditDurationDays] = useState('30');
+  const [editPriceInput, setEditPriceInput] = useState('0');
+  const [editDescription, setEditDescription] = useState('');
+  const [editActive, setEditActive] = useState(true);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+  const editPriceErrorId = useId();
+
   const [hasLoaded, setHasLoaded] = useState(false);
 
   useEffect(() => {
@@ -57,6 +67,60 @@ export function PlansView({ refreshKey, userRole, onNotify, onDataMutated }: Pla
 
   const canManagePlans = getRoleCapabilities(userRole).managePlans;
   const parsedPrice = parseInrToPaise(priceInput);
+  const parsedEditPrice = parseInrToPaise(editPriceInput);
+
+  function openEditModal(plan: MembershipPlan) {
+    setEditingPlan(plan);
+    setEditName(plan.name);
+    setEditDurationDays(String(plan.duration_days));
+    setEditPriceInput(
+      plan.price_paise % 100 === 0
+        ? String(plan.price_paise / 100)
+        : (plan.price_paise / 100).toFixed(2),
+    );
+    setEditDescription(plan.description ?? '');
+    setEditActive(plan.active);
+    setEditError(null);
+  }
+
+  async function handleEditSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!editingPlan) return;
+    setEditError(null);
+
+    const days = Number.parseInt(editDurationDays, 10);
+    if (editName.trim().length < 2) {
+      setEditError('Enter a plan name (minimum 2 characters).');
+      return;
+    }
+    if (!Number.isInteger(days) || days < 1 || days > 1825) {
+      setEditError('Duration must be between 1 and 1825 days.');
+      return;
+    }
+    if (!parsedEditPrice.ok) {
+      setEditError(parsedEditPrice.error);
+      return;
+    }
+
+    setSavingEdit(true);
+    try {
+      const updated = await gymService.updatePlan(editingPlan.id, {
+        name: editName,
+        duration_days: days,
+        price_paise: parsedEditPrice.paise,
+        description: editDescription,
+        active: editActive,
+      });
+      setPlans((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+      setEditingPlan(null);
+      onNotify('success', `Updated plan "${updated.name}".`);
+      onDataMutated();
+    } catch (err) {
+      setEditError(err instanceof ServiceError ? err.message : 'Could not update plan.');
+    } finally {
+      setSavingEdit(false);
+    }
+  }
 
   async function handleCreate(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -192,7 +256,14 @@ export function PlansView({ refreshKey, userRole, onNotify, onDataMutated }: Pla
               </p>
 
               {canManagePlans ? (
-                <div style={{ paddingBlockStart: '0.5rem', borderBlockStart: '1px solid var(--border-subtle)', display: 'flex', justifyContent: 'flex-end' }}>
+                <div style={{ paddingBlockStart: '0.5rem', borderBlockStart: '1px solid var(--border-subtle)', display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => openEditModal(p)}
+                  >
+                    Edit
+                  </button>
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"
@@ -339,6 +410,117 @@ export function PlansView({ refreshKey, userRole, onNotify, onDataMutated }: Pla
             ? 'Archived plans remain intact on existing member memberships but cannot be assigned to new renewals.'
             : 'Reactivating this plan makes it available again for new member assignments and renewals.'}
         </p>
+      </ModalDialog>
+
+      <ModalDialog
+        open={Boolean(editingPlan)}
+        title={editingPlan ? `Edit Plan · ${editingPlan.name}` : 'Edit Membership Plan'}
+        onClose={() => !savingEdit && setEditingPlan(null)}
+        allowLightDismiss={!savingEdit}
+      >
+        <form className="form-stack" onSubmit={handleEditSubmit} noValidate>
+          {editError ? (
+            <div className="alert alert-error" role="alert">
+              <span>{editError}</span>
+            </div>
+          ) : null}
+
+          <div className="field">
+            <label htmlFor="edit-pl-name" className="field-label">
+              Plan name <span aria-hidden="true">*</span>
+            </label>
+            <input
+              id="edit-pl-name"
+              type="text"
+              className="field-input"
+              required
+              autoFocus
+              value={editName}
+              onChange={(e) => setEditName(e.target.value)}
+            />
+          </div>
+
+          <div className="form-grid-2">
+            <div className="field">
+              <label htmlFor="edit-pl-duration" className="field-label">
+                Duration (calendar days) <span aria-hidden="true">*</span>
+              </label>
+              <input
+                id="edit-pl-duration"
+                type="number"
+                className="field-input tabular-nums"
+                min={1}
+                max={1825}
+                required
+                value={editDurationDays}
+                onChange={(e) => setEditDurationDays(e.target.value)}
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor="edit-pl-price" className="field-label">
+                Price (INR) <span aria-hidden="true">*</span>
+              </label>
+              <input
+                id="edit-pl-price"
+                type="text"
+                inputMode="decimal"
+                className="field-input tabular-nums"
+                required
+                aria-invalid={!parsedEditPrice.ok && editPriceInput.trim() !== ''}
+                aria-describedby={editPriceErrorId}
+                value={editPriceInput}
+                onChange={(e) => setEditPriceInput(e.target.value)}
+              />
+              <span id={editPriceErrorId} className="field-hint">
+                {parsedEditPrice.ok
+                  ? `Stored as ${parsedEditPrice.paise} paise (${formatInrFromPaise(parsedEditPrice.paise)})`
+                  : parsedEditPrice.error}
+              </span>
+            </div>
+          </div>
+
+          <div className="field">
+            <label htmlFor="edit-pl-status" className="field-label">
+              Status
+            </label>
+            <select
+              id="edit-pl-status"
+              className="field-select"
+              value={editActive ? 'active' : 'archived'}
+              onChange={(e) => setEditActive(e.target.value === 'active')}
+            >
+              <option value="active">Active (available for new assignments)</option>
+              <option value="archived">Archived (hidden from new assignments)</option>
+            </select>
+          </div>
+
+          <div className="field">
+            <label htmlFor="edit-pl-desc" className="field-label">
+              Description
+            </label>
+            <textarea
+              id="edit-pl-desc"
+              className="field-textarea"
+              value={editDescription}
+              onChange={(e) => setEditDescription(e.target.value)}
+            />
+          </div>
+
+          <div className="dialog-footer" style={{ padding: 0, border: 0 }}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={savingEdit}
+              onClick={() => setEditingPlan(null)}
+            >
+              Cancel
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={savingEdit}>
+              {savingEdit ? 'Saving…' : 'Save Changes'}
+            </button>
+          </div>
+        </form>
       </ModalDialog>
     </div>
   );

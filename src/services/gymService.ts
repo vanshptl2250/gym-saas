@@ -13,8 +13,11 @@ import type {
   PaymentView,
   QrCheckinResult,
   QrGymInfo,
+  QrTrialVisitorInput,
+  QrTrialVisitorResult,
   SessionContext,
   StaffAssignableRole,
+  TrialVisitor,
   UserProfile,
 } from '../types/domain';
 
@@ -132,6 +135,7 @@ export interface GymDataService {
 
   listPlans(): Promise<MembershipPlan[]>;
   createPlan(input: PlanInput): Promise<MembershipPlan>;
+  updatePlan(planId: string, input: PlanInput & { active: boolean }): Promise<MembershipPlan>;
   togglePlanActive(planId: string): Promise<MembershipPlan>;
 
   assignOrRenewMembership(input: AssignMembershipInput): Promise<MemberMembership>;
@@ -141,10 +145,12 @@ export interface GymDataService {
   reversePayment(paymentId: string, reason: string): Promise<PaymentView>;
 
   listAttendance(dateIso?: string): Promise<AttendanceView[]>;
+  listTrialVisitors?(): Promise<TrialVisitor[]>;
   checkInMember(memberId: string, note?: string, dateIso?: string): Promise<AttendanceView>;
   unmarkAttendance(attendanceId: string): Promise<void>;
   getQrGymInfo?(gymId: string): Promise<QrGymInfo | null>;
   qrCheckInByMemberCode?(gymId: string, memberCode: string): Promise<QrCheckinResult>;
+  qrRegisterTrialVisitor?(gymId: string, input: QrTrialVisitorInput): Promise<QrTrialVisitorResult>;
 
   getReports(fromDate: string, toDate: string): Promise<ReportsSnapshot>;
 

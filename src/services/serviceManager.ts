@@ -74,12 +74,14 @@ export const gymService: GymDataService = {
   updateMember: (memberId, input) => getActiveService().updateMember(memberId, input),
   listPlans: () => getActiveService().listPlans(),
   createPlan: (input) => getActiveService().createPlan(input),
+  updatePlan: (planId, input) => getActiveService().updatePlan(planId, input),
   togglePlanActive: (planId) => getActiveService().togglePlanActive(planId),
   assignOrRenewMembership: (input) => getActiveService().assignOrRenewMembership(input),
   listPayments: (filters) => getActiveService().listPayments(filters),
   recordPayment: (input) => getActiveService().recordPayment(input),
   reversePayment: (paymentId, reason) => getActiveService().reversePayment(paymentId, reason),
   listAttendance: (dateIso) => getActiveService().listAttendance(dateIso),
+  listTrialVisitors: () => getActiveService().listTrialVisitors?.() ?? Promise.resolve([]),
   checkInMember: (memberId, note, dateIso) =>
     getActiveService().checkInMember(memberId, note, dateIso),
   unmarkAttendance: (attendanceId) => getActiveService().unmarkAttendance(attendanceId),
@@ -90,6 +92,13 @@ export const gymService: GymDataService = {
       throw new ServiceError('VALIDATION', 'QR self check-in is unavailable.');
     }
     return svc.qrCheckInByMemberCode(gymId, memberCode);
+  },
+  qrRegisterTrialVisitor: (gymId, input) => {
+    const svc = getActiveService();
+    if (!svc.qrRegisterTrialVisitor) {
+      throw new ServiceError('VALIDATION', 'Trial visitor registration is unavailable.');
+    }
+    return svc.qrRegisterTrialVisitor(gymId, input);
   },
   getReports: (fromDate, toDate) => getActiveService().getReports(fromDate, toDate),
   getGymSettings: () => getActiveService().getGymSettings(),

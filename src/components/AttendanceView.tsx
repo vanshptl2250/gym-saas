@@ -2,12 +2,20 @@ import { useEffect, useMemo, useState } from 'react';
 import { getIstMonthKey } from '../lib/calendar';
 import { formatIndiaDate, formatIndiaTime, getTodayIstIso, addDaysToIsoDate } from '../lib/date';
 import { getRoleCapabilities } from '../lib/permissions';
+import { formatPhoneDisplay } from '../lib/phone';
+import { openWhatsAppChat } from '../lib/whatsapp';
 import { patchMemberSummariesWithAttendance } from '../services/projections';
 import { gymService, ServiceError } from '../services/serviceManager';
-import type { AttendanceView as AttendanceRecordView, GymTenant, MemberSummary, UserRole } from '../types/domain';
+import type {
+  AttendanceView as AttendanceRecordView,
+  GymTenant,
+  MemberSummary,
+  TrialVisitor,
+  UserRole,
+} from '../types/domain';
 import { AttendanceCalendarBoard } from './AttendanceCalendarBoard';
 import { ValidityStatusBadge } from './Badges';
-import { IconAttendance, IconQrCode } from './Icons';
+import { IconAttendance, IconQrCode, IconWhatsApp } from './Icons';
 import { MemberQuickLookup } from './MemberQuickLookup';
 import { QrPosterDialog } from './QrPosterDialog';
 
@@ -37,6 +45,7 @@ export function AttendanceView({
   const [markDate, setMarkDate] = useState(todayIst);
   const [calendarMonth, setCalendarMonth] = useState(() => getIstMonthKey(todayIst));
   const [allRecords, setAllRecords] = useState<AttendanceRecordView[]>([]);
+  const [trialVisitors, setTrialVisitors] = useState<TrialVisitor[]>([]);
   const [members, setMembers] = useState<MemberSummary[]>([]);
   const [note, setNote] = useState('');
   const [loading, setLoading] = useState(true);
@@ -51,11 +60,16 @@ export function AttendanceView({
     let cancelled = false;
     setLoading(!hasLoaded);
     setError(null);
-    Promise.all([gymService.listAttendance(), gymService.listMembers()])
-      .then(([attList, memList]) => {
+    Promise.all([
+      gymService.listAttendance(),
+      gymService.listMembers(),
+      gymService.listTrialVisitors?.().catch(() => []) ?? Promise.resolve([]),
+    ])
+      .then(([attList, memList, trialList]) => {
         if (cancelled) return;
         setAllRecords(attList);
         setMembers(memList);
+        setTrialVisitors(trialList);
         setHasLoaded(true);
       })
       .catch((err) => {
@@ -85,6 +99,10 @@ export function AttendanceView({
   }, [allRecords]);
 
   const records = recordsByDate.get(selectedDate) ?? [];
+  const dayTrialVisitors = useMemo(
+    () => trialVisitors.filter((v) => v.visit_date_ist === selectedDate),
+    [trialVisitors, selectedDate],
+  );
 
   const { monthCheckins, activeDaysInMonth } = useMemo(() => {
     let total = 0;
@@ -421,6 +439,62 @@ export function AttendanceView({
           </table>
         </div>
       )}
+
+      {dayTrialVisitors.length > 0 ? (
+        <section className="card" style={{ marginBlockStart: '1rem' }} aria-label="Walk-in trial visitors">
+          <div className="card-header">
+            <h2 className="card-title">
+              Walk-in Trial Visitors ({dayTrialVisitors.length})
+            </h2>
+            <span className="badge badge-info">QR Trial Check-ins • {formatIndiaDate(selectedDate)}</span>
+          </div>
+          <div className="table-wrapper" tabIndex={0}>
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Visitor Name</th>
+                  <th scope="col">Phone</th>
+                  <th scope="col">Address</th>
+                  <th scope="col">Goal / Notes</th>
+                  <th scope="col">Time (IST)</th>
+                  <th scope="col" className="num-col">Follow up</th>
+                </tr>
+              </thead>
+              <tbody>
+                {dayTrialVisitors.map((v) => (
+                  <tr key={v.id}>
+                    <th scope="row">{v.full_name}</th>
+                    <td data-label="Phone" className="tabular-nums cell-nowrap">
+                      {formatPhoneDisplay(v.phone, '+91')}
+                    </td>
+                    <td data-label="Address">{v.address || '—'}</td>
+                    <td data-label="Goal / Notes">{v.notes || '—'}</td>
+                    <td data-label="Time (IST)" className="tabular-nums cell-nowrap">
+                      {formatIndiaTime(v.visited_at)}
+                    </td>
+                    <td data-label="Follow up" className="num-col">
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => {
+                          const msg =
+                            `Hi ${v.full_name},\n\n` +
+                            `Thank you for visiting *${gym.name}* for a trial workout today! ` +
+                            `Feel free to reach out if you have any questions or would like to explore our membership plans.`;
+                          openWhatsAppChat(v.phone, '+91', msg);
+                        }}
+                      >
+                        <IconWhatsApp />
+                        <span>WhatsApp</span>
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
 
       <QrPosterDialog
         open={qrOpen}
