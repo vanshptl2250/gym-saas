@@ -23,6 +23,7 @@ create policy trial_visitors_staff_select on public.trial_visitors
 
 grant select on public.trial_visitors to authenticated;
 
+drop function if exists public.qr_register_trial_visitor(uuid, text, text, text, text);
 create or replace function public.qr_register_trial_visitor(
   p_gym_id uuid,
   p_full_name text,
@@ -31,12 +32,12 @@ create or replace function public.qr_register_trial_visitor(
   p_notes text default ''
 )
 returns table (
-  id uuid,
+  visitor_id uuid,
   gym_name text,
-  full_name text,
-  phone text,
-  address text,
-  notes text,
+  visitor_name text,
+  visitor_phone text,
+  visitor_address text,
+  visitor_notes text,
   visit_date_ist date,
   visited_at timestamptz
 )
@@ -44,6 +45,7 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
+#variable_conflict use_column
 declare
   v_gym public.gyms%rowtype;
   v_name text;

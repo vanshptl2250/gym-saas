@@ -1884,12 +1884,12 @@ export class SupabaseGymService implements GymDataService {
 
     notifyGymMutation(cleanGymId, { kind: 'dataset' });
     return {
-      id: String(row.id),
+      id: String(row.visitor_id ?? row.id),
       gym_name: String(row.gym_name),
-      full_name: String(row.full_name),
-      phone: String(row.phone),
-      address: String(row.address),
-      notes: String(row.notes ?? ''),
+      full_name: String(row.visitor_name ?? row.full_name),
+      phone: String(row.visitor_phone ?? row.phone),
+      address: String(row.visitor_address ?? row.address),
+      notes: String(row.visitor_notes ?? row.notes ?? ''),
       visit_date_ist: String(row.visit_date_ist),
       visited_at: String(row.visited_at),
     };
