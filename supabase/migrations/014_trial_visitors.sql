@@ -19,10 +19,7 @@ drop policy if exists trial_visitors_staff_select on public.trial_visitors;
 create policy trial_visitors_staff_select on public.trial_visitors
   for select
   to authenticated
-  using (
-    gym_id = public.current_gym_id()
-    and public.is_active_staff()
-  );
+  using (gym_id = public.current_gym_id());
 
 grant select on public.trial_visitors to authenticated;
 
