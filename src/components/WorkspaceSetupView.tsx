@@ -8,7 +8,7 @@ import { DEFAULT_COUNTRY_CODE, normalizePhoneInput } from '../lib/phone';
 import type { WorkspaceSetupPrompt } from '../services/gymService';
 import { gymService, ServiceError } from '../services/serviceManager';
 import type { SessionContext } from '../types/domain';
-import { IconCheck, IconDumbbell } from './Icons';
+import { IconCheck } from './Icons';
 import { LocationFields } from './LocationFields';
 import { PhoneNumberField } from './PhoneNumberField';
 import { ThemeToggle } from './ThemeToggle';
@@ -122,7 +122,7 @@ export function WorkspaceSetupView({
             >
               <div className="brand-mark">
                 <span className="brand-badge" aria-hidden="true">
-                  <IconDumbbell />
+                  <img src="/images/fitsync-logo.png" alt="" className="brand-logo-img" />
                 </span>
                 <div>
                   <div style={{ fontSize: '1.125rem' }}>Gym OS</div>

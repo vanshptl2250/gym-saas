@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { IconDumbbell, IconShield } from './components/Icons';
+import { IconShield } from './components/Icons';
 import { ToastRegion, type ToastMessage } from './components/ToastRegion';
 import { canAccessRoute, getRoleCapabilities } from './lib/permissions';
 import { navigateToPath, parseAppLocation, type ParsedLocation } from './lib/router';
@@ -610,7 +610,7 @@ export function App() {
           <section className="card" style={{ maxInlineSize: '540px', width: '100%' }}>
             <div className="brand-mark" style={{ marginBlockEnd: '1rem' }}>
               <span className="brand-badge brand-badge-lime" aria-hidden="true">
-                <IconDumbbell />
+                <img src="/images/fitsync-logo.png" alt="" className="brand-logo-img" />
               </span>
               <span style={{ fontWeight: 800 }}>GYM OS</span>
             </div>

@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { formatIndiaTime } from '../lib/date';
 import { gymService, ServiceError } from '../services/serviceManager';
 import type { QrCheckinResult, QrGymInfo, QrTrialVisitorResult } from '../types/domain';
-import { IconCheck, IconDumbbell } from './Icons';
+import { IconCheck } from './Icons';
 import { ThemeToggle } from './ThemeToggle';
 
 interface QrCheckinViewProps {
@@ -134,7 +134,7 @@ export function QrCheckinView({ gymId }: QrCheckinViewProps) {
         <section className="qr-minimal-card" aria-labelledby="qr-minimal-heading">
           <div className="qr-minimal-brand">
             <span className="brand-badge qr-minimal-badge" aria-hidden="true">
-              <IconDumbbell />
+              <img src="/images/fitsync-logo.png" alt="" className="brand-logo-img" />
             </span>
             <h1 id="qr-minimal-heading" className="qr-minimal-gym">
               {loadingGym ? 'Gym Check-in' : gymInfo?.gym_name ?? 'Gym Check-in'}

@@ -182,7 +182,7 @@ export function SuperAdminShell({
             >
               <span className="brand-mark">
                 <span className="brand-badge" aria-hidden="true">
-                  <IconDumbbell />
+                  <img src="/images/fitsync-logo.png" alt="" className="brand-logo-img" />
                 </span>
                 <span>
                   <span style={{ display: 'block', fontSize: '1rem', fontWeight: 800 }}>GYM OS</span>

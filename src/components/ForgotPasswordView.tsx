@@ -4,7 +4,7 @@ import {
   consumeUserRecoveryTokenHash,
   getSupabaseClient,
 } from '../services/supabaseClient';
-import { IconCheck, IconDumbbell } from './Icons';
+import { IconCheck } from './Icons';
 import { PasswordInput } from './PasswordInput';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -172,7 +172,7 @@ export function ForgotPasswordView({
               >
                 <span className="brand-mark">
                   <span className="brand-badge" aria-hidden="true">
-                    <IconDumbbell />
+                    <img src="/images/fitsync-logo.png" alt="" className="brand-logo-img" />
                   </span>
                   <span style={{ fontWeight: 800 }}>GYM OS</span>
                 </span>

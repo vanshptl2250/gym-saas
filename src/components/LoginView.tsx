@@ -2,7 +2,7 @@ import { useEffect, useId, useState, type FormEvent } from 'react';
 import type { SchemaHealth, WorkspaceSetupPrompt } from '../services/gymService';
 import { gymService, ServiceError } from '../services/serviceManager';
 import type { SessionContext } from '../types/domain';
-import { IconCheck, IconDumbbell, IconShield } from './Icons';
+import { IconCheck, IconShield } from './Icons';
 import { PasswordInput } from './PasswordInput';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -177,10 +177,10 @@ export function LoginView({
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBlockEnd: '1.75rem' }}>
                 <span
                   className="brand-badge"
-                  style={{ background: 'rgba(255,255,255,0.18)', boxShadow: 'none' }}
+                  style={{ boxShadow: 'none' }}
                   aria-hidden="true"
                 >
-                  <IconDumbbell />
+                  <img src="/images/fitsync-logo.png" alt="" className="brand-logo-img" />
                 </span>
                 <div>
                   <div style={{ fontSize: '1.25rem', fontWeight: 800 }}>Gym OS</div>
@@ -242,7 +242,7 @@ export function LoginView({
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', marginBlockEnd: '1rem', flexWrap: 'wrap' }}>
               <div className="brand-mark">
                 <span className="brand-badge" aria-hidden="true">
-                  <IconDumbbell />
+                  <img src="/images/fitsync-logo.png" alt="" className="brand-logo-img" />
                 </span>
                 <div>
                   <div style={{ fontSize: '1.125rem' }}>GYM OS</div>

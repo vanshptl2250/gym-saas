@@ -303,7 +303,7 @@ export function LandingPage({
             }}
           >
             <span className="brand-badge" aria-hidden="true">
-              <IconDumbbell />
+              <img src="/images/fitsync-logo.png" alt="" className="brand-logo-img" />
             </span>
             <span>{brandName}</span>
           </a>
