@@ -57,8 +57,8 @@ export function AttendanceLineChart({ points }: AttendanceLineChartProps) {
       >
         <defs>
           <linearGradient id="att-area-grad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#1366f1" stopOpacity="0.16" />
-            <stop offset="100%" stopColor="#1366f1" stopOpacity="0.0" />
+            <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.14" />
+            <stop offset="100%" stopColor="var(--accent)" stopOpacity="0.0" />
           </linearGradient>
         </defs>
 
@@ -93,8 +93,8 @@ export function AttendanceLineChart({ points }: AttendanceLineChartProps) {
 
         <polyline
           fill="none"
-          stroke="#1366f1"
-          strokeWidth="2.75"
+          stroke="var(--accent)"
+          strokeWidth="2.4"
           strokeLinecap="round"
           strokeLinejoin="round"
           points={linePoints}
@@ -105,7 +105,7 @@ export function AttendanceLineChart({ points }: AttendanceLineChartProps) {
           y1={active.y}
           x2={active.x}
           y2={padTop + plotH}
-          stroke="#1366f1"
+          stroke="var(--accent)"
           strokeOpacity="0.28"
           strokeDasharray="3 3"
           strokeWidth="1.5"
@@ -155,8 +155,8 @@ export function AttendanceLineChart({ points }: AttendanceLineChartProps) {
           <rect
             width={tooltipWidth}
             height="24"
-            rx="12"
-            fill="#1366f1"
+            rx="6"
+            fill="var(--ink-btn-bg)"
           />
           <text
             x={tooltipWidth / 2}
@@ -164,7 +164,7 @@ export function AttendanceLineChart({ points }: AttendanceLineChartProps) {
             textAnchor="middle"
             fontSize="11"
             fontWeight="700"
-            fill="#ffffff"
+            fill="var(--ink-btn-fg)"
           >
             {active.count} Check-in{active.count === 1 ? '' : 's'}
           </text>

@@ -146,6 +146,37 @@ export function AppShell({
     }
   }, []);
 
+  useEffect(() => {
+    const bindAnchoredFallback = (
+      triggerSelector: string,
+      popoverEl: HTMLDivElement | null,
+    ) => {
+      if (!popoverEl) return () => {};
+      const onBeforeToggle = (event: Event) => {
+        const toggleEvt = event as ToggleEvent;
+        if (toggleEvt.newState !== 'open') return;
+        if (window.CSS?.supports?.('position-area: block-end')) return;
+        const trigger = document.querySelector<HTMLElement>(triggerSelector);
+        if (!trigger) return;
+        const rect = trigger.getBoundingClientRect();
+        const top = Math.min(rect.bottom + 8, Math.max(12, window.innerHeight - 280));
+        const rightOffset = Math.max(12, window.innerWidth - rect.right);
+        popoverEl.style.top = `${Math.round(top)}px`;
+        popoverEl.style.right = `${Math.round(rightOffset)}px`;
+        popoverEl.style.left = 'auto';
+      };
+      popoverEl.addEventListener('beforetoggle', onBeforeToggle);
+      return () => popoverEl.removeEventListener('beforetoggle', onBeforeToggle);
+    };
+
+    const cleanupAlerts = bindAnchoredFallback('.bell-anchor', alertsPopoverRef.current);
+    const cleanupAccount = bindAnchoredFallback('.account-anchor', accountPopoverRef.current);
+    return () => {
+      cleanupAlerts();
+      cleanupAccount();
+    };
+  }, []);
+
   async function openDrawer() {
     const drawer = drawerDialogRef.current;
     const scroller = scrollerRef.current;
@@ -496,7 +527,9 @@ export function AppShell({
           </div>
 
           <main id="main-content" tabIndex={-1} className="main-content">
-            {children}
+            <div key={activeRoute} className="route-stage">
+              {children}
+            </div>
           </main>
         </div>
       </div>

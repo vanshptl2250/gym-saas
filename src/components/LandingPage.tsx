@@ -6,15 +6,17 @@ import type { BillingCycle, PublicBranding, SaasPlan } from '../types/platform';
 import {
   IconAttendance,
   IconCheck,
-  IconDumbbell,
+  IconChevronDown,
   IconMembers,
   IconMenu,
   IconPayments,
   IconPlans,
+  IconQrCode,
   IconReports,
   IconShield,
 } from './Icons';
 import { InteractiveDashboardPreview } from './InteractiveDashboardPreview';
+import { InteractiveStudioShowcase } from './InteractiveStudioShowcase';
 import { ModalDialog } from './ModalDialog';
 import { RazorpayCheckoutDialog } from './RazorpayCheckoutDialog';
 import { ThemeToggle } from './ThemeToggle';
@@ -31,67 +33,55 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
-const FEATURES_LIST = [
+const COMPACT_MODULES = [
   {
     id: 'members',
-    title: 'Member Management',
+    title: 'Fast Member Directory',
     description:
-      'Onboard members in seconds, search by name, mobile, or numeric ID, and bulk import spreadsheets with validation.',
-    icon: <IconMembers />,
+      'Instant lookup by phone suffix or code, bulk CSV/XLSX onboarding, and single-click profile history.',
+    icon: <IconMembers width="18" height="18" />,
   },
   {
-    id: 'tracking',
-    title: 'Membership Tracking',
+    id: 'plans',
+    title: 'Automated Plan Lifecycles',
     description:
-      'Track active, upcoming, expiring, and expired plans separately with automated status transitions on every expiry.',
-    icon: <IconPlans />,
+      'Active, expiring, queued upcoming, and expired states tracked reliably without spreadsheet formulas.',
+    icon: <IconPlans width="18" height="18" />,
   },
   {
-    id: 'billing',
-    title: 'Payments & Billing',
+    id: 'roles',
+    title: 'Role-Scoped Desk Access',
     description:
-      'Exact integer-paise INR receipt ledger for cash, UPI, cards, and bank transfers with owner-authorized reversals.',
-    icon: <IconPayments />,
-  },
-  {
-    id: 'attendance',
-    title: 'Attendance Management',
-    description:
-      'Once-per-day IST check-in protection, Reception QR self-scan poster, interactive monthly calendar & backfill.',
-    icon: <IconAttendance />,
-  },
-  {
-    id: 'trainers',
-    title: 'Trainer Management',
-    description:
-      'Isolate permissions across Gym Owners, Branch Managers, Receptionists, and Floor Trainers from one staff hub.',
-    icon: <IconShield />,
+      'Trainers handle floor check-ins without viewing revenue totals; owners lock receipt reversals.',
+    icon: <IconShield width="18" height="18" />,
   },
   {
     id: 'reports',
-    title: 'Analytics & Reports',
+    title: 'Collections & Attendance Trends',
     description:
-      'Monitor monthly collections, outstanding member dues, retention trends, and daily floor attendance at a glance.',
-    icon: <IconReports />,
+      'Compare daily cash vs UPI collections, 14-day footfall charts, and printable closing summaries.',
+    icon: <IconReports width="18" height="18" />,
   },
 ];
 
-const PAIN_POINTS = [
+const WORKFLOW_STEPS = [
   {
-    problem: 'Too much paperwork',
-    solution: 'Register members in seconds or bulk import your existing Excel register cleanly.',
+    step: '01',
+    title: 'Provision your branch workspace',
+    detail:
+      'Sign up as Gym Owner to spin up your isolated database space with starter INR membership tiers ready.',
   },
   {
-    problem: 'Missed renewals',
-    solution: 'Automatic expiry tracking flags memberships ending in 7 days before revenue slips.',
+    step: '02',
+    title: 'Load existing members cleanly',
+    detail:
+      'Upload your current spreadsheet or add walk-ins at the desk while preserving partial balances and expiry dates.',
   },
   {
-    problem: 'Confusing payments',
-    solution: 'Separate plan validity from INR dues with numbered receipts and clear partial balances.',
-  },
-  {
-    problem: 'Disorganized operations',
-    solution: 'Give receptionists & trainers only the desk tools they need while locking down financials.',
+    step: '03',
+    title: 'Run daily check-ins & receipts',
+    detail:
+      'Print the front-door QR poster, log once-daily IST attendance, and issue numbered receipts on every collection.',
   },
 ];
 
@@ -126,9 +116,15 @@ export function LandingPage({
   const headerInnerRef = useRef<HTMLDivElement>(null);
   const navListRef = useRef<HTMLUListElement>(null);
   const menuBtnRef = useRef<HTMLButtonElement>(null);
+  const modulesBtnRef = useRef<HTMLButtonElement>(null);
+  const modulesMenuRef = useRef<HTMLDivElement>(null);
   const [isWideNav, setIsWideNav] = useState(true);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [modulesMenuOpen, setModulesMenuOpen] = useState(false);
+  const [scrolledHeader, setScrolledHeader] = useState(false);
 
   const menuId = useId();
+  const modulesMenuId = useId();
 
   useEffect(() => {
     let cancelled = false;
@@ -203,14 +199,73 @@ export function LandingPage({
   }, [hasGymSession, hasPendingSetup]);
 
   useEffect(() => {
-    const navList = navListRef.current;
+    const onScroll = () => {
+      setScrolledHeader(window.scrollY > 10);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
+    const navList = navListRef.current as (HTMLUListElement & { hidePopover?: () => void }) | null;
+    const modMenu = modulesMenuRef.current as (HTMLDivElement & { hidePopover?: () => void }) | null;
     if (!navList) return;
     if (isWideNav) {
+      if (typeof navList.hidePopover === 'function') {
+        try {
+          navList.hidePopover();
+        } catch {
+          // Ignore if already closed.
+        }
+      }
       navList.removeAttribute('popover');
+      setMobileMenuOpen(false);
     } else {
       navList.setAttribute('popover', 'auto');
+      if (modMenu && typeof modMenu.hidePopover === 'function') {
+        try {
+          modMenu.hidePopover();
+        } catch {
+          // Ignore if already closed.
+        }
+      }
     }
   }, [isWideNav]);
+
+  useEffect(() => {
+    const navList = navListRef.current;
+    const btn = menuBtnRef.current;
+    if (!navList || !btn) return;
+    const onToggle = (event: Event) => {
+      const open = (event as ToggleEvent).newState === 'open';
+      setMobileMenuOpen(open);
+      if (open && !window.CSS?.supports?.('top: anchor(bottom)')) {
+        const rect = btn.getBoundingClientRect();
+        navList.style.top = `${Math.round(rect.bottom + 8)}px`;
+        navList.style.right = `${Math.max(12, Math.round(window.innerWidth - rect.right))}px`;
+      }
+    };
+    navList.addEventListener('toggle', onToggle);
+    return () => navList.removeEventListener('toggle', onToggle);
+  }, []);
+
+  useEffect(() => {
+    const modMenu = modulesMenuRef.current;
+    const modBtn = modulesBtnRef.current;
+    if (!modMenu || !modBtn) return;
+    const onToggle = (event: Event) => {
+      const open = (event as ToggleEvent).newState === 'open';
+      setModulesMenuOpen(open);
+      if (open && !window.CSS?.supports?.('position-area: block-end')) {
+        const rect = modBtn.getBoundingClientRect();
+        modMenu.style.top = `${Math.round(rect.bottom + 10)}px`;
+        modMenu.style.left = `${Math.max(12, Math.round(Math.min(rect.left, window.innerWidth - 460)))}px`;
+      }
+    };
+    modMenu.addEventListener('toggle', onToggle);
+    return () => modMenu.removeEventListener('toggle', onToggle);
+  }, []);
 
   useEffect(() => {
     if (activeSection === 'home') {
@@ -223,7 +278,33 @@ export function LandingPage({
     }
   }, [activeSection]);
 
-  function closeMobilePopover() {
+  useEffect(() => {
+    if (
+      typeof window === 'undefined' ||
+      window.CSS?.supports?.('(animation-timeline: view()) and (animation-range: entry)') ||
+      !window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches ||
+      typeof IntersectionObserver === 'undefined'
+    ) {
+      return;
+    }
+    const targets = Array.from(document.querySelectorAll<HTMLElement>('[data-reveal]'));
+    targets.forEach((el) => el.classList.add('is-reveal-ready'));
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-revealed');
+            io.unobserve(entry.target);
+          }
+        }
+      },
+      { threshold: 0.14, rootMargin: '0px 0px -32px 0px' },
+    );
+    targets.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [plans.length]);
+
+  function closeAllPopovers() {
     const navList = navListRef.current as (HTMLUListElement & { hidePopover?: () => void }) | null;
     if (navList && !isWideNav && typeof navList.hidePopover === 'function') {
       try {
@@ -232,10 +313,18 @@ export function LandingPage({
         // Ignore if already closed.
       }
     }
+    const modMenu = modulesMenuRef.current as (HTMLDivElement & { hidePopover?: () => void }) | null;
+    if (modMenu && typeof modMenu.hidePopover === 'function') {
+      try {
+        modMenu.hidePopover();
+      } catch {
+        // Ignore if already closed.
+      }
+    }
   }
 
   function handleNavClick(path: string, targetId?: string) {
-    closeMobilePopover();
+    closeAllPopovers();
     onNavigate(path);
     if (targetId) {
       const el = document.getElementById(targetId);
@@ -291,8 +380,11 @@ export function LandingPage({
         Skip to content
       </a>
 
-      {/* Sticky SaaS Header (Single Responsive Navigation Landmark) */}
-      <header ref={headerRef} className={`lp-header${isWideNav ? ' is-wide' : ''}`}>
+      {/* Frosted Architectural Header Bar */}
+      <header
+        ref={headerRef}
+        className={`lp-header${isWideNav ? ' is-wide' : ''}${scrolledHeader ? ' is-scrolled' : ''}`}
+      >
         <div ref={headerInnerRef} className="lp-header-inner">
           <a
             href="/"
@@ -305,7 +397,7 @@ export function LandingPage({
             <span className="brand-badge" aria-hidden="true">
               <img src="/images/fitsync-logo.png" alt="" className="brand-logo-img" />
             </span>
-            <span>{brandName}</span>
+            <span className="lp-logo-wordmark">{brandName}</span>
           </a>
 
           <nav className="lp-nav" aria-label="Primary">
@@ -315,6 +407,7 @@ export function LandingPage({
               className="btn btn-secondary btn-sm lp-menu-btn"
               popoverTarget={menuId}
               popoverTargetAction="toggle"
+              aria-expanded={mobileMenuOpen}
               aria-controls={menuId}
             >
               <IconMenu />
@@ -322,6 +415,22 @@ export function LandingPage({
             </button>
 
             <ul ref={navListRef} id={menuId} className="lp-nav-links">
+              {isWideNav ? (
+                <li>
+                  <button
+                    ref={modulesBtnRef}
+                    type="button"
+                    className="lp-nav-trigger"
+                    popoverTarget={modulesMenuId}
+                    popoverTargetAction="toggle"
+                    aria-expanded={modulesMenuOpen}
+                    aria-controls={modulesMenuId}
+                  >
+                    <span>Platform</span>
+                    <IconChevronDown width="14" height="14" />
+                  </button>
+                </li>
+              ) : null}
               <li>
                 <a
                   href="/features"
@@ -342,7 +451,7 @@ export function LandingPage({
                     handleNavClick('/', 'how-it-works');
                   }}
                 >
-                  How It Works
+                  Workflow
                 </a>
               </li>
               <li>
@@ -388,14 +497,14 @@ export function LandingPage({
                     className="btn btn-secondary btn-sm"
                     onClick={() => handleNavClick('/login')}
                   >
-                    Login
+                    Gym Login
                   </button>
                   <button
                     type="button"
                     className="btn btn-primary btn-sm"
                     onClick={() => handleNavClick('/register')}
                   >
-                    Get Started
+                    Start Free
                   </button>
                 </li>
               ) : null}
@@ -426,14 +535,14 @@ export function LandingPage({
                   className="btn btn-ghost btn-sm"
                   onClick={() => onNavigate('/login')}
                 >
-                  Login
+                  Gym Login
                 </button>
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"
                   onClick={() => onNavigate('/register')}
                 >
-                  Get Started
+                  Start Workspace
                 </button>
               </>
             )}
@@ -441,34 +550,103 @@ export function LandingPage({
         </div>
       </header>
 
+      {/* Desktop Frosted Blurred Platform Menu Popover */}
+      <div
+        ref={modulesMenuRef}
+        id={modulesMenuId}
+        popover="auto"
+        className="lp-mega-popover"
+        role="region"
+        aria-label="Platform capabilities menu"
+      >
+        <div className="lp-mega-grid">
+          <button
+            type="button"
+            className="lp-mega-item"
+            onClick={() => handleNavClick('/features', 'section-features')}
+          >
+            <span className="lp-mega-icon" aria-hidden="true">
+              <IconQrCode width="17" height="17" />
+            </span>
+            <div>
+              <strong>QR Entrance &amp; Check-in</strong>
+              <span>Once-daily IST lock, backfill &amp; walk-in trial capture</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            className="lp-mega-item"
+            onClick={() => handleNavClick('/features', 'section-features')}
+          >
+            <span className="lp-mega-icon" aria-hidden="true">
+              <IconPayments width="17" height="17" />
+            </span>
+            <div>
+              <strong>Paise-Exact INR Ledger</strong>
+              <span>Split UPI, cash &amp; card receipts with reversal locks</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            className="lp-mega-item"
+            onClick={() => handleNavClick('/', 'lp-compare-section')}
+          >
+            <span className="lp-mega-icon" aria-hidden="true">
+              <IconAttendance width="17" height="17" />
+            </span>
+            <div>
+              <strong>7-Day Renewal Radar</strong>
+              <span>Flag ending plans early with direct WhatsApp nudges</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            className="lp-mega-item"
+            onClick={() => handleNavClick('/pricing', 'section-pricing')}
+          >
+            <span className="lp-mega-icon" aria-hidden="true">
+              <IconShield width="17" height="17" />
+            </span>
+            <div>
+              <strong>Multi-Role Staff Access</strong>
+              <span>Owner, Manager, Receptionist &amp; Trainer isolation</span>
+            </div>
+          </button>
+        </div>
+      </div>
+
       <main id="lp-main">
         {hasPendingSetup ? (
           <div className="lp-setup-banner">
             <div className="lp-container lp-setup-banner-inner">
-              <span>Your owner account is signed in and ready for workspace setup.</span>
+              <span>Your owner account is verified and ready for branch configuration.</span>
               <button type="button" className="btn btn-primary btn-sm" onClick={() => onNavigate('/setup')}>
-                Complete Gym Setup →
+                Complete Setup →
               </button>
             </div>
           </div>
         ) : null}
 
-        {/* HERO SECTION */}
+        {/* HERO: Human-Crafted Typography, Cobalt Ambient Light & Interactive Desk */}
         <section className="lp-hero" aria-labelledby="hero-heading">
+          <div className="lp-hero-glow" aria-hidden="true" />
           <div className="lp-container lp-hero-grid">
             <div className="lp-hero-copy">
-              <div className="lp-eyebrow-badge">
-                <span className="lp-lime-dot" aria-hidden="true" />
-                <span>THE SMARTER WAY TO RUN YOUR GYM</span>
+              <div className="lp-live-pill">
+                <span className="lp-pulse-dot" aria-hidden="true" />
+                <span>Fitsync Gym Desk · Built for Indian clubs</span>
               </div>
 
               <h1 id="hero-heading" className="lp-hero-title">
-                Your Gym. Your Business. Under Control.
+                Run your gym floor, renewals, and INR desk—in rhythm.
               </h1>
 
               <p className="lp-hero-desc">
-                Manage members, memberships, payments, trainers, and daily operations — all from
-                one simple platform.
+                Look up members in two keystrokes, mark once-daily attendance by ID or doorway QR,
+                and print numbered receipts while tracking partial dues cleanly.
               </p>
 
               <div className="lp-hero-ctas">
@@ -477,261 +655,208 @@ export function LandingPage({
                   className="btn btn-primary btn-lg"
                   onClick={() => onNavigate('/register')}
                 >
-                  Get Started
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-lg"
-                  onClick={() => handleNavClick('/features', 'section-features')}
-                >
-                  Explore Features
+                  Create Gym Workspace →
                 </button>
                 <button
                   type="button"
                   className="btn btn-secondary btn-lg"
                   onClick={() => void handleDesktopInstallClick()}
                 >
-                  {appInstalled ? 'Desktop App Installed ✓' : 'Download Desktop App'}
+                  {appInstalled ? 'Desktop App Installed ✓' : 'Desktop App'}
                 </button>
               </div>
 
-              <div className="lp-hero-photo-strip">
-                <img
-                  src="/images/hero-gym-banner.jpg"
-                  alt="Modern fitness club training floor managed with GYM OS"
-                  width={76}
-                  height={54}
-                  loading="eager"
-                  decoding="async"
-                />
-                <div className="lp-hero-photo-caption">
-                  <strong>Built for real reception desks</strong>
-                  <span>Multi-role access · INR paise precision · Live QR check-in</span>
+              <dl className="lp-hero-specs">
+                <div>
+                  <dt>Exact INR Ledger</dt>
+                  <dd>Integer paise math across cash &amp; UPI</dd>
                 </div>
-              </div>
+                <div>
+                  <dt>IST Check-in Lock</dt>
+                  <dd>Duplicate prevention &amp; missed-day backfill</dd>
+                </div>
+                <div>
+                  <dt>4 Scoped Roles</dt>
+                  <dd>Isolated branch data &amp; audit trails</dd>
+                </div>
+              </dl>
             </div>
 
-            {/* Interactive Live Hero Dashboard Preview */}
             <InteractiveDashboardPreview />
           </div>
         </section>
 
-        {/* TRUST / CAPABILITIES STRIP */}
-        <section className="lp-trust-strip" aria-label="Core capabilities">
-          <div className="lp-container lp-trust-items">
-            <span>
-              <IconCheck width="16" height="16" /> Member Management
-            </span>
-            <span>
-              <IconCheck width="16" height="16" /> Smart Billing
-            </span>
-            <span>
-              <IconCheck width="16" height="16" /> Attendance Tracking
-            </span>
-            <span>
-              <IconCheck width="16" height="16" /> Trainer Management
-            </span>
-            <span>
-              <IconCheck width="16" height="16" /> Business Analytics
-            </span>
+        {/* COMPACT PROOF STRIP */}
+        <section className="lp-spec-band" aria-label="Operational highlights">
+          <div className="lp-container lp-spec-grid">
+            <div className="lp-spec-cell" data-reveal>
+              <span className="lp-spec-icon" aria-hidden="true">
+                <IconMembers width="16" height="16" />
+              </span>
+              <strong>Instant Front-Desk Lookup</strong>
+              <p>Find members by name, phone digits, or sequential numeric ID without lag.</p>
+            </div>
+            <div className="lp-spec-cell" data-reveal>
+              <span className="lp-spec-icon" aria-hidden="true">
+                <IconPayments width="16" height="16" />
+              </span>
+              <strong>Separate Validity &amp; Dues</strong>
+              <p>Track active plans with pending installments separately from expired memberships.</p>
+            </div>
+            <div className="lp-spec-cell" data-reveal>
+              <span className="lp-spec-icon" aria-hidden="true">
+                <IconQrCode width="16" height="16" />
+              </span>
+              <strong>Doorway QR Poster Mode</strong>
+              <p>One entrance scan flow handles regular check-ins and walk-in trial leads.</p>
+            </div>
+            <div className="lp-spec-cell" data-reveal>
+              <span className="lp-spec-icon" aria-hidden="true">
+                <IconShield width="16" height="16" />
+              </span>
+              <strong>Owner-Only Financial Controls</strong>
+              <p>Lock monthly revenue figures and receipt reversals behind owner credentials.</p>
+            </div>
           </div>
         </section>
 
-        {/* PROBLEM AND SOLUTION */}
-        <section className="lp-section lp-section-alt" aria-labelledby="problem-heading">
+        {/* INTERACTIVE ANIMATED WORKFLOW LAB + STUDIO FLOOR PHOTO */}
+        <section id="lp-compare-section" className="lp-section" aria-labelledby="compare-heading">
           <div className="lp-container">
-            <div className="lp-section-head">
-              <span className="lp-section-kicker">Why gyms switch</span>
-              <h2 id="problem-heading" className="lp-section-title">
-                Running a gym shouldn&apos;t feel like a workout.
+            <div className="lp-section-head-left" data-reveal>
+              <span className="lp-section-eyebrow">Live Workflow Walkthrough</span>
+              <h2 id="compare-heading" className="lp-section-title">
+                Built for the rush hour between 6 AM and 9 PM.
               </h2>
               <p className="lp-section-sub">
-                Spreadsheets and paper registers break the moment your member count grows. GYM OS
-                replaces every loose notebook with one predictable system.
+                Switch any workflow below to test doorway QR scans, WhatsApp expiry reminders, split
+                counter receipts, and staff permission locks.
               </p>
             </div>
 
-            <div className="lp-problem-grid">
-              {PAIN_POINTS.map((item) => (
-                <article key={item.problem} className="lp-problem-card">
-                  <div className="lp-problem-tag">Problem · {item.problem}</div>
-                  <h3>GYM OS Solution</h3>
-                  <p>{item.solution}</p>
-                </article>
-              ))}
+            <div data-reveal>
+              <InteractiveStudioShowcase />
             </div>
           </div>
         </section>
 
-        {/* FEATURES SECTION */}
-        <section id="section-features" className="lp-section" aria-labelledby="features-heading">
+        {/* BENTO CAPABILITIES */}
+        <section id="section-features" className="lp-section lp-section-alt" aria-labelledby="features-heading">
           <div className="lp-container">
-            <div className="lp-section-head">
-              <span className="lp-section-kicker">Features</span>
+            <div className="lp-section-head-left" data-reveal>
+              <span className="lp-section-eyebrow">Core Capabilities</span>
               <h2 id="features-heading" className="lp-section-title">
-                Everything a modern fitness studio runs on.
+                Every daily desk routine, stitched together cleanly.
               </h2>
-              <p className="lp-section-sub">
-                Built cleanly for fast front-desk speed without complex bloat.
-              </p>
             </div>
 
-            <div className="lp-features-grid">
-              {FEATURES_LIST.map((feat) => (
-                <article key={feat.id} className="lp-feature-card">
-                  <div className="lp-feature-icon" aria-hidden="true">
-                    {feat.icon}
+            <div className="lp-bento-frame">
+              {/* Primary Wide Cell A: QR Attendance */}
+              <article className="lp-bento-cell lp-bento-wide" data-reveal>
+                <div className="lp-bento-meta">
+                  <span className="lp-bento-chip">Attendance &amp; QR</span>
+                  <IconQrCode width="18" height="18" />
+                </div>
+                <h3>Doorway QR check-in &amp; walk-in trial capture</h3>
+                <p>
+                  Display a printed branch QR poster at reception so active members mark their visit
+                  in seconds while walk-in prospects submit trial details straight to the desk.
+                </p>
+                <div className="lp-bento-artifact" aria-label="Sample check-in log snippet">
+                  <div className="lp-artifact-row">
+                    <span>
+                      <strong className="mono">#104</strong> K. Sharma
+                    </span>
+                    <span className="lp-pill-ok">QR · 07:14 IST</span>
                   </div>
-                  <h3>{feat.title}</h3>
-                  <p>{feat.description}</p>
+                  <div className="lp-artifact-row">
+                    <span>Walk-in Trial · Aarav P.</span>
+                    <span className="lp-pill-blue">Desk Alert</span>
+                  </div>
+                </div>
+              </article>
+
+              {/* Primary Wide Cell B: Receipts Ledger */}
+              <article className="lp-bento-cell lp-bento-wide" data-reveal>
+                <div className="lp-bento-meta">
+                  <span className="lp-bento-chip">Payments &amp; Dues</span>
+                  <IconPayments width="18" height="18" />
+                </div>
+                <h3>Paise-accurate receipts &amp; separate dues balance</h3>
+                <p>
+                  Log Cash, UPI, Card, or Bank Transfer collections cleanly against plan invoices.
+                  Printable receipt numbers increment reliably and reversals leave an owner audit
+                  trail.
+                </p>
+                <div className="lp-bento-artifact" aria-label="Sample receipt stub">
+                  <div className="lp-artifact-row">
+                    <span>
+                      <strong className="mono">REC-2412</strong> · UPI Transfer
+                    </span>
+                    <strong className="mono tabular-nums">₹3,500.00</strong>
+                  </div>
+                  <div className="lp-artifact-row">
+                    <span className="lp-artifact-muted">Pro Quarterly · Valid 90d</span>
+                    <span className="lp-pill-ok">Settled ₹0</span>
+                  </div>
+                </div>
+              </article>
+
+              {/* Four Compact Architectural Compartments */}
+              {COMPACT_MODULES.map((mod) => (
+                <article key={mod.id} className="lp-bento-cell lp-bento-compact" data-reveal>
+                  <div className="lp-bento-meta">
+                    <span className="lp-bento-icon-box" aria-hidden="true">
+                      {mod.icon}
+                    </span>
+                  </div>
+                  <h3>{mod.title}</h3>
+                  <p>{mod.description}</p>
                 </article>
               ))}
             </div>
           </div>
         </section>
 
-        {/* PRODUCT SHOWCASE */}
-        <section className="lp-section lp-section-alt" aria-labelledby="showcase-heading">
-          <div className="lp-container">
-            <div className="lp-section-head">
-              <span className="lp-section-kicker">Product Showcase</span>
-              <h2 id="showcase-heading" className="lp-section-title">
-                Meet your gym&apos;s new command center.
-              </h2>
-              <p className="lp-section-sub">
-                Revenue clarity, daily floor check-ins, and renewal alerts side by side.
-              </p>
-            </div>
-
-            <div className="lp-showcase-shell">
-              <div className="lp-showcase-sidebar" aria-hidden="true">
-                <div className="lp-showcase-brand">
-                  <span className="lp-lime-dot" /> GYM OS
-                </div>
-                <span className="lp-showcase-nav-active">Dashboard</span>
-                <span>Members</span>
-                <span>Attendance</span>
-                <span>Payments</span>
-                <span>Plans</span>
-                <span>Staff</span>
-              </div>
-
-              <div className="lp-showcase-body">
-                <div className="lp-showcase-top">
-                  <div>
-                    <div className="lp-showcase-label">Revenue Analytics (Sample)</div>
-                    <div className="lp-showcase-big-num tabular-nums">₹14,82,000</div>
-                  </div>
-                  <div className="lp-showcase-pills">
-                    <span>92% Renewal Rate</span>
-                    <span className="lp-pill-lime">+24% vs last quarter</span>
-                  </div>
-                </div>
-
-                <div className="lp-showcase-grid">
-                  <div className="lp-showcase-panel">
-                    <div className="lp-subcard-title">Monthly Attendance &amp; Revenue Trend</div>
-                    <svg viewBox="0 0 360 110" className="lp-chart-svg" role="img" aria-label="Sample attendance and revenue bar chart">
-                      {[42, 58, 66, 61, 82, 95].map((height, idx) => {
-                        const x = 18 + idx * 56;
-                        const y = 96 - height * 0.85;
-                        return (
-                          <g key={x}>
-                            <rect
-                              x={x}
-                              y={y}
-                              width="34"
-                              height={height * 0.85}
-                              rx="6"
-                              fill={idx === 5 ? '#1366f1' : '#2563eb'}
-                              opacity={idx === 5 ? 1 : 0.22 + idx * 0.12}
-                            />
-                          </g>
-                        );
-                      })}
-                    </svg>
-                    <div className="lp-chart-caption">
-                      <span>Member Statistics: 248 Active · 19 Inactive · 14 Expiring in 7d</span>
-                    </div>
-                  </div>
-
-                  <div className="lp-showcase-panel">
-                    <div className="lp-subcard-title">Upcoming Renewals &amp; Recent Ledger</div>
-                    <ul className="lp-preview-list">
-                      <li>
-                        <span>REC-908 · Vikram Nair (UPI)</span>
-                        <strong className="tabular-nums">₹6,500</strong>
-                      </li>
-                      <li>
-                        <span>REC-907 · Ananya Roy (Card)</span>
-                        <strong className="tabular-nums">₹2,500</strong>
-                      </li>
-                      <li>
-                        <span>Upcoming · Kabir S. ends in 2 days</span>
-                        <span className="lp-pill-warn">Due ₹0</span>
-                      </li>
-                      <li>
-                        <span>Upcoming · Meera P. ends in 5 days</span>
-                        <span className="lp-pill-warn">Due ₹1,000</span>
-                      </li>
-                    </ul>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* HOW IT WORKS */}
+        {/* CONNECTED 3-STEP ROLLOUT TIMELINE */}
         <section id="how-it-works" className="lp-section" aria-labelledby="how-heading">
           <div className="lp-container">
-            <div className="lp-section-head">
-              <span className="lp-section-kicker">How It Works</span>
+            <div className="lp-section-head-left" data-reveal>
+              <span className="lp-section-eyebrow">Quick Onboarding</span>
               <h2 id="how-heading" className="lp-section-title">
-                Live at your front desk in three steps.
+                Up and running before tomorrow&apos;s morning batch.
               </h2>
             </div>
 
-            <div className="lp-steps-grid">
-              <div className="lp-step-card">
-                <span className="lp-step-num">01</span>
-                <h3>Set up your gym.</h3>
-                <p>
-                  Create your private multi-tenant workspace with starter plans, currency, and role
-                  separation configured automatically.
-                </p>
-              </div>
-              <div className="lp-step-card">
-                <span className="lp-step-num">02</span>
-                <h3>Add your members and memberships.</h3>
-                <p>
-                  Register walk-in signups cleanly or bulk import your existing member Excel sheet
-                  in a single upload.
-                </p>
-              </div>
-              <div className="lp-step-card">
-                <span className="lp-step-num">03</span>
-                <h3>Manage everything from one dashboard.</h3>
-                <p>
-                  Print your reception QR code, log payments with exact INR receipts, and track real
-                  renewals daily.
-                </p>
-              </div>
-            </div>
+            <ol className="lp-timeline">
+              {WORKFLOW_STEPS.map((item) => (
+                <li key={item.step} className="lp-timeline-step" data-reveal>
+                  <div className="lp-timeline-node mono" aria-hidden="true">
+                    {item.step}
+                  </div>
+                  <h3>{item.title}</h3>
+                  <p>{item.detail}</p>
+                </li>
+              ))}
+            </ol>
           </div>
         </section>
 
-        {/* PRICING SECTION (DRIVEN BY PLATFORM SUBSCRIPTION PLANS) */}
+        {/* PRICING MATRIX (DB-DRIVEN + RAZORPAY CHECKOUT) */}
         <section id="section-pricing" className="lp-section lp-section-alt" aria-labelledby="pricing-heading">
           <div className="lp-container">
-            <div className="lp-section-head">
-              <span className="lp-section-kicker">Pricing</span>
-              <h2 id="pricing-heading" className="lp-section-title">
-                Simple plans that scale with every branch.
-              </h2>
-              <p className="lp-section-sub">
-                Transparent platform subscriptions{catalogLoadedFromDb ? ' loaded live from platform plan configuration' : ''}. Start free or launch with a trial.
-              </p>
+            <div className="lp-pricing-top" data-reveal>
+              <div>
+                <span className="lp-section-eyebrow">Transparent Pricing</span>
+                <h2 id="pricing-heading" className="lp-section-title">
+                  Simple plans for single studios and multi-branch gyms.
+                </h2>
+                <p className="lp-section-sub">
+                  {catalogLoadedFromDb
+                    ? 'Rates loaded directly from active platform plan configuration.'
+                    : 'Start free on your first branch and upgrade only as active headcount grows.'}
+                </p>
+              </div>
 
               <div className="lp-billing-toggle" role="group" aria-label="Billing interval">
                 <button
@@ -739,14 +864,14 @@ export function LandingPage({
                   aria-pressed={billingCycle === 'monthly'}
                   onClick={() => setBillingCycle('monthly')}
                 >
-                  Monthly billing
+                  Monthly
                 </button>
                 <button
                   type="button"
                   aria-pressed={billingCycle === 'yearly'}
                   onClick={() => setBillingCycle('yearly')}
                 >
-                  Yearly billing <span className="lp-save-pill">Best value</span>
+                  Annual <span className="lp-save-pill">Best value</span>
                 </button>
               </div>
             </div>
@@ -761,24 +886,23 @@ export function LandingPage({
                 return (
                   <article
                     key={plan.id}
+                    data-reveal
                     className={`lp-plan-card${plan.highlighted ? ' lp-plan-highlighted' : ''}`}
                   >
                     <div className="lp-plan-top">
-                      <div>
-                        <div className="lp-plan-head-row">
-                          <h3>{plan.name}</h3>
-                          {plan.highlighted ? <span className="lp-pill-lime">Most Popular</span> : null}
-                        </div>
-                        <p className="lp-plan-tagline">{plan.tagline}</p>
+                      <div className="lp-plan-head-row">
+                        <h3>{plan.name}</h3>
+                        {plan.highlighted ? <span className="lp-pill-blue">Most Popular</span> : null}
                       </div>
+                      <p className="lp-plan-tagline">{plan.tagline}</p>
 
                       <div className="lp-plan-price">
                         <strong className="tabular-nums">{formatInrFromPaise(pricePaise)}</strong>
                         <span>{intervalLabel}</span>
                       </div>
-                      <div className="lp-plan-meta">
-                        {plan.trial_days > 0 ? `${plan.trial_days}-day free trial` : 'No credit card required'} ·{' '}
-                        {plan.max_members ? `Up to ${plan.max_members} members` : 'Unlimited members'} ·{' '}
+                      <div className="lp-plan-meta mono">
+                        {plan.trial_days > 0 ? `${plan.trial_days}d trial` : 'Free start'} ·{' '}
+                        {plan.max_members ? `${plan.max_members} members` : 'Unlimited'} ·{' '}
                         {plan.max_branches} {plan.max_branches === 1 ? 'branch' : 'branches'}
                       </div>
                     </div>
@@ -786,7 +910,7 @@ export function LandingPage({
                     <ul className="lp-plan-features">
                       {plan.features.map((feat) => (
                         <li key={feat}>
-                          <IconCheck width="16" height="16" />
+                          <IconCheck width="15" height="15" />
                           <span>{feat}</span>
                         </li>
                       ))}
@@ -812,36 +936,37 @@ export function LandingPage({
           </div>
         </section>
 
-        {/* ABOUT & CONTACT SECTION */}
+        {/* ABOUT & DIRECT SALES SUPPORT */}
         <section id="section-about" className="lp-section" aria-labelledby="about-heading">
           <div className="lp-container lp-about-contact-grid">
-            <div className="lp-about-block">
-              <span className="lp-section-kicker">About GYM OS</span>
-              <h2 id="about-heading" className="lp-section-title" style={{ textAlign: 'start' }}>
-                Built for calm reception desks and strict tenant isolation.
+            <div className="lp-about-block" data-reveal>
+              <span className="lp-section-eyebrow">Why Studios Trust GYM OS</span>
+              <h2 id="about-heading" className="lp-section-title">
+                Dependable multi-tenant craft without bloat.
               </h2>
               <p className="lp-about-text">
-                Every gym running on GYM OS gets database-enforced Row Level Security, role-scoped
-                staff logins (`Owner`, `Branch Manager`, `Receptionist`, `Floor Trainer`), exact
-                integer-paise INR calculations, and IST attendance tracking.
+                Every workspace on GYM OS enforces database-level Row Level Security, role-scoped
+                staff permissions (Owner, Branch Manager, Receptionist, Floor Trainer), integer-paise
+                accounting, and IST attendance rules.
               </p>
-              <div className="lp-about-highlights">
+
+              <dl className="lp-about-highlights">
                 <div>
-                  <strong>100% Tenant Isolated</strong>
-                  <span>Each studio accesses only its own members, receipts, and daily logs.</span>
+                  <dt>100% Tenant Isolated</dt>
+                  <dd>Your member list, cash register, and staff records remain strictly scoped to your club.</dd>
                 </div>
                 <div>
-                  <strong>No Gateway Guesswork</strong>
-                  <span>Manual UPI, cash, and card receipts are tracked cleanly without false claims.</span>
+                  <dt>Transparent Payment Logs</dt>
+                  <dd>Cash, UPI, Card, and Bank entries are recorded verbatim with printable receipt IDs.</dd>
                 </div>
-              </div>
+              </dl>
             </div>
 
             <div id="section-contact" className="lp-contact-card">
-              <h3>Contact &amp; Sales Support</h3>
+              <h3>Talk with our onboarding team</h3>
               <p>
-                Need onboarding help or multi-branch pricing? Reach our team at{' '}
-                <a href={`mailto:${supportEmail}`}>{supportEmail}</a> or send an inquiry below.
+                Running multiple branches or importing historical spreadsheets? Write to{' '}
+                <a href={`mailto:${supportEmail}`}>{supportEmail}</a> or leave your inquiry below.
               </p>
 
               {contactError ? (
@@ -853,7 +978,7 @@ export function LandingPage({
               {contactTicketNum ? (
                 <div className="alert alert-success" role="status">
                   <span>
-                    Ticket <strong>{contactTicketNum}</strong> received! Our team will respond shortly.
+                    Ticket <strong className="mono">{contactTicketNum}</strong> logged. Our team will respond shortly.
                   </span>
                 </div>
               ) : (
@@ -904,7 +1029,7 @@ export function LandingPage({
                       name="subject"
                       type="text"
                       className="field-input"
-                      placeholder="Onboarding demo or plan inquiry"
+                      placeholder="Multi-branch rollout or spreadsheet migration"
                       required
                       value={contactSubject}
                       onChange={(e) => setContactSubject(e.target.value)}
@@ -919,14 +1044,14 @@ export function LandingPage({
                       name="message"
                       rows={3}
                       className="field-textarea"
-                      placeholder="Tell us about your gym, branch count, or requirements…"
+                      placeholder="Branch count, active members, or migration requirements…"
                       required
                       value={contactMessage}
                       onChange={(e) => setContactMessage(e.target.value)}
                     />
                   </div>
                   <button type="submit" className="btn btn-primary" disabled={contactSubmitting}>
-                    {contactSubmitting ? 'Submitting…' : 'Send Message'}
+                    {contactSubmitting ? 'Submitting…' : 'Send Inquiry'}
                   </button>
                 </form>
               )}
@@ -934,36 +1059,39 @@ export function LandingPage({
           </div>
         </section>
 
-        {/* FINAL CTA */}
+        {/* STUDIO CHARCOAL FINAL CTA */}
         <section className="lp-final-cta" aria-labelledby="cta-heading">
           <div className="lp-container lp-final-cta-card">
             <div>
-              <h2 id="cta-heading">Ready to run your gym smarter?</h2>
-              <p>Bring your gym operations together with GYM OS.</p>
+              <span className="mono lp-final-kicker">READY FOR MORNING CHECK-INS</span>
+              <h2 id="cta-heading">Set up your gym desk in ten minutes.</h2>
+              <p>Create your owner account, load starter plans, and print your entrance QR code.</p>
             </div>
-            <button
-              type="button"
-              className="btn btn-on-blue btn-lg"
-              onClick={() => onNavigate('/register')}
-            >
-              Get Started Today
-            </button>
+            <div className="lp-final-actions">
+              <button
+                type="button"
+                className="btn btn-on-dark btn-lg"
+                onClick={() => onNavigate('/register')}
+              >
+                Create Gym Workspace →
+              </button>
+            </div>
           </div>
         </section>
       </main>
 
-      {/* FOOTER */}
+      {/* ARCHITECTURAL FOOTER */}
       <footer className="lp-footer">
         <div className="lp-container lp-footer-grid">
           <div>
-            <div className="lp-logo" style={{ marginBlockEnd: '0.6rem' }}>
+            <div className="lp-logo" style={{ marginBlockEnd: '0.65rem' }}>
               <span className="brand-badge" aria-hidden="true">
-                <IconDumbbell />
+                <img src="/images/fitsync-logo.png" alt="" className="brand-logo-img" />
               </span>
               <span>{brandName}</span>
             </div>
             <p className="lp-footer-copy">
-              Modern multi-tenant gym reception, billing ledger, and SaaS operations platform.
+              Reception check-ins, INR paise receipts, and plan renewal tracking for fitness clubs.
             </p>
           </div>
 
@@ -1001,7 +1129,7 @@ export function LandingPage({
           </div>
         </div>
         <div className="lp-container lp-footer-bottom">
-          <span>© {new Date().getUTCFullYear()} {brandName}. Built for modern fitness clubs.</span>
+          <span>© {new Date().getUTCFullYear()} {brandName}. Built for modern fitness studios.</span>
           <a href={`mailto:${supportEmail}`}>{supportEmail}</a>
         </div>
       </footer>

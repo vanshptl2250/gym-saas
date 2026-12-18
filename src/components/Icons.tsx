@@ -40,9 +40,9 @@ export function IconDashboard() {
   );
 }
 
-export function IconMembers() {
+export function IconMembers(props: SVGProps<SVGSVGElement>) {
   return (
-    <IconBase>
+    <IconBase {...props}>
       <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
       <circle cx="9" cy="7" r="4" />
       <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
@@ -51,18 +51,18 @@ export function IconMembers() {
   );
 }
 
-export function IconPlans() {
+export function IconPlans(props: SVGProps<SVGSVGElement>) {
   return (
-    <IconBase>
+    <IconBase {...props}>
       <path d="m2 17 3-10 5 5 2-7 2 7 5-5 3 10Z" />
       <path d="M4 20h16" />
     </IconBase>
   );
 }
 
-export function IconPayments() {
+export function IconPayments(props: SVGProps<SVGSVGElement>) {
   return (
-    <IconBase>
+    <IconBase {...props}>
       <rect x="2" y="5" width="20" height="14" rx="2" />
       <path d="M2 10h20" />
       <path d="M6 15h4" />
@@ -70,9 +70,9 @@ export function IconPayments() {
   );
 }
 
-export function IconAttendance() {
+export function IconAttendance(props: SVGProps<SVGSVGElement>) {
   return (
-    <IconBase>
+    <IconBase {...props}>
       <rect x="3" y="4" width="18" height="18" rx="2" />
       <path d="M16 2v4" />
       <path d="M8 2v4" />
@@ -82,9 +82,9 @@ export function IconAttendance() {
   );
 }
 
-export function IconReports() {
+export function IconReports(props: SVGProps<SVGSVGElement>) {
   return (
-    <IconBase>
+    <IconBase {...props}>
       <path d="M3 3v18h18" />
       <path d="M7 16v-4" />
       <path d="M12 16V8" />
@@ -111,19 +111,27 @@ export function IconBell() {
   );
 }
 
-export function IconBolt() {
+export function IconBolt(props: SVGProps<SVGSVGElement>) {
   return (
-    <IconBase>
+    <IconBase {...props}>
       <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />
     </IconBase>
   );
 }
 
-export function IconCalendarClock() {
+export function IconCalendarClock(props: SVGProps<SVGSVGElement>) {
   return (
-    <IconBase>
+    <IconBase {...props}>
       <circle cx="12" cy="12" r="9" />
       <path d="M12 7v5l3 2" />
+    </IconBase>
+  );
+}
+
+export function IconChevronDown(props: SVGProps<SVGSVGElement>) {
+  return (
+    <IconBase {...props}>
+      <path d="m6 9 6 6 6-6" />
     </IconBase>
   );
 }
@@ -181,9 +189,9 @@ export function IconPlus() {
   );
 }
 
-export function IconShield() {
+export function IconShield(props: SVGProps<SVGSVGElement>) {
   return (
-    <IconBase>
+    <IconBase {...props}>
       <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
     </IconBase>
   );

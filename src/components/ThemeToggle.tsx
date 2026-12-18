@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { IconMoon, IconSun } from './Icons';
 
 const STORAGE_KEY = 'color-scheme';
@@ -29,22 +29,39 @@ interface ThemeToggleProps {
 }
 
 export function ThemeToggle({ compact = false }: ThemeToggleProps) {
+  const [isDark, setIsDark] = useState(() => getRenderedTheme() === 'dark');
+
   useEffect(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
-      syncMetaTheme(saved === 'dark' ? 'dark' : 'light');
+      const next = saved === 'dark' ? 'dark' : 'light';
+      syncMetaTheme(next);
+      setIsDark(next === 'dark');
     } catch {
       syncMetaTheme('light');
+      setIsDark(false);
     }
 
     const onStorage = (e: StorageEvent) => {
       if (e.key !== STORAGE_KEY && e.key !== null) return;
-      syncMetaTheme(e.newValue === 'dark' ? 'dark' : 'light');
+      const dark = e.newValue === 'dark';
+      syncMetaTheme(dark ? 'dark' : 'light');
+      setIsDark(dark);
     };
+
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
+    let observer: MutationObserver | null = null;
+    if (meta && typeof MutationObserver !== 'undefined') {
+      observer = new MutationObserver(() => {
+        setIsDark(meta.content === 'dark');
+      });
+      observer.observe(meta, { attributes: true, attributeFilter: ['content'] });
+    }
 
     window.addEventListener('storage', onStorage);
     return () => {
       window.removeEventListener('storage', onStorage);
+      observer?.disconnect();
     };
   }, []);
 
@@ -60,25 +77,31 @@ export function ThemeToggle({ compact = false }: ThemeToggleProps) {
       // Ignore storage failures.
     }
     syncMetaTheme(next);
+    setIsDark(next === 'dark');
   }
 
   return (
     <button
       type="button"
+      role="switch"
+      aria-checked={isDark}
+      aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
       className={compact ? 'theme-switch-btn theme-switch-compact' : 'theme-switch-btn'}
+      data-theme={isDark ? 'dark' : 'light'}
       onClick={handleToggle}
-      title="Toggle light or dark theme"
+      title={isDark ? 'Dark mode active — switch to Light' : 'Light mode active — switch to Dark'}
     >
-      <span className="theme-when-light">
-        <IconSun width="18" height="18" />
-        {!compact ? <span className="theme-mode-name">Light</span> : null}
-        <span className="visually-hidden">Switch to dark theme</span>
+      <span className="theme-track" aria-hidden="true">
+        <span className="theme-thumb">
+          <span className="theme-thumb-sun">
+            <IconSun width="14" height="14" />
+          </span>
+          <span className="theme-thumb-moon">
+            <IconMoon width="14" height="14" />
+          </span>
+        </span>
       </span>
-      <span className="theme-when-dark">
-        <IconMoon width="18" height="18" />
-        {!compact ? <span className="theme-mode-name">Dark</span> : null}
-        <span className="visually-hidden">Switch to light theme</span>
-      </span>
+      {!compact ? <span className="theme-mode-name">{isDark ? 'Dark' : 'Light'}</span> : null}
     </button>
   );
 }

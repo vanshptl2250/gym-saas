@@ -1,9 +1,10 @@
-import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   buildPlatformAdminPath,
   type AdminBasePath,
   type SuperAdminSection,
 } from '../../lib/adminRouter';
+import { closeTopLayerDialog } from '../../lib/topLayer';
 import type { PlatformAdminProfile, SuperAdminSnapshot } from '../../types/platform';
 import {
   IconAttendance,
@@ -86,8 +87,44 @@ export function SuperAdminShell({
   });
   const drawerRef = useRef<HTMLDialogElement>(null);
   const searchPopoverRef = useRef<HTMLDivElement>(null);
+  const bellTriggerRef = useRef<HTMLButtonElement>(null);
+  const bellPopoverRef = useRef<HTMLDivElement>(null);
+  const profileTriggerRef = useRef<HTMLButtonElement>(null);
+  const profilePopoverRef = useRef<HTMLDivElement>(null);
   const bellPopoverId = useId();
   const profilePopoverId = useId();
+
+  useEffect(() => {
+    const bindFallbackPosition = (
+      trigger: HTMLButtonElement | null,
+      popoverEl: HTMLDivElement | null,
+    ) => {
+      if (!trigger || !popoverEl) return () => {};
+      const onBeforeToggle = (event: Event) => {
+        const toggleEvt = event as ToggleEvent;
+        if (toggleEvt.newState !== 'open') return;
+        if (window.CSS?.supports?.('position-area: block-end')) return;
+        const rect = trigger.getBoundingClientRect();
+        const top = Math.min(rect.bottom + 8, Math.max(12, window.innerHeight - 280));
+        const rightOffset = Math.max(12, window.innerWidth - rect.right);
+        popoverEl.style.top = `${Math.round(top)}px`;
+        popoverEl.style.right = `${Math.round(rightOffset)}px`;
+        popoverEl.style.left = 'auto';
+      };
+      popoverEl.addEventListener('beforetoggle', onBeforeToggle);
+      return () => popoverEl.removeEventListener('beforetoggle', onBeforeToggle);
+    };
+
+    const cleanupBell = bindFallbackPosition(bellTriggerRef.current, bellPopoverRef.current);
+    const cleanupProfile = bindFallbackPosition(
+      profileTriggerRef.current,
+      profilePopoverRef.current,
+    );
+    return () => {
+      cleanupBell();
+      cleanupProfile();
+    };
+  }, []);
 
   const searchHits = useMemo(() => {
     const q = globalQuery.trim().toLowerCase();
@@ -152,15 +189,40 @@ export function SuperAdminShell({
     }
   }
 
-  function openMobileDrawer() {
+  const openMobileDrawer = useCallback(() => {
+    const dialog = drawerRef.current;
+    if (!dialog) return;
+    dialog.removeAttribute('data-closing');
     setDrawerOpen(true);
-    drawerRef.current?.showModal();
-  }
+    if (!dialog.open) {
+      dialog.showModal();
+    }
+  }, []);
 
-  function closeMobileDrawer() {
-    drawerRef.current?.close();
-    setDrawerOpen(false);
-  }
+  const closeMobileDrawer = useCallback(() => {
+    void closeTopLayerDialog(drawerRef.current);
+  }, []);
+
+  useEffect(() => {
+    const dialog = drawerRef.current;
+    if (!dialog) return;
+    const onCancel = (event: Event) => {
+      if (!event.cancelable) return;
+      event.preventDefault();
+      closeMobileDrawer();
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.target === dialog) {
+        closeMobileDrawer();
+      }
+    };
+    dialog.addEventListener('cancel', onCancel);
+    dialog.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      dialog.removeEventListener('cancel', onCancel);
+      dialog.removeEventListener('pointerdown', onPointerDown);
+    };
+  }, [closeMobileDrawer]);
 
   const pageTitle =
     activeSection === 'gym-detail' && selectedGymName
@@ -262,9 +324,13 @@ export function SuperAdminShell({
 
       <dialog
         ref={drawerRef}
+        id="sa-mobile-nav-drawer"
         className="mobile-drawer"
         aria-label="Super Admin navigation"
-        onClose={() => setDrawerOpen(false)}
+        onClose={() => {
+          drawerRef.current?.removeAttribute('data-closing');
+          setDrawerOpen(false);
+        }}
       >
         {drawerOpen ? renderSidebarBody(true) : null}
       </dialog>
@@ -276,6 +342,8 @@ export function SuperAdminShell({
               type="button"
               className="btn btn-secondary btn-sm sa-mobile-menu-btn"
               aria-label="Open navigation menu"
+              aria-expanded={drawerOpen}
+              aria-controls="sa-mobile-nav-drawer"
               onClick={openMobileDrawer}
             >
               <IconMenu />
@@ -370,6 +438,7 @@ export function SuperAdminShell({
             </div>
 
             <button
+              ref={bellTriggerRef}
               type="button"
               className="btn btn-secondary btn-sm sa-icon-btn"
               aria-label="Platform alerts"
@@ -381,7 +450,12 @@ export function SuperAdminShell({
               ) : null}
             </button>
 
-            <div id={bellPopoverId} popover="auto" className="sa-popover-card">
+            <div
+              ref={bellPopoverRef}
+              id={bellPopoverId}
+              popover="auto"
+              className="sa-popover-card"
+            >
               <div className="sa-popover-head">
                 <strong>Platform Alerts</strong>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -424,6 +498,7 @@ export function SuperAdminShell({
             </div>
 
             <button
+              ref={profileTriggerRef}
               type="button"
               className="sa-avatar-chip"
               popoverTarget={profilePopoverId}
@@ -432,7 +507,12 @@ export function SuperAdminShell({
               <span className="sa-avatar-label">{admin.full_name.split(' ')[0]}</span>
             </button>
 
-            <div id={profilePopoverId} popover="auto" className="sa-popover-card">
+            <div
+              ref={profilePopoverRef}
+              id={profilePopoverId}
+              popover="auto"
+              className="sa-popover-card"
+            >
               <div style={{ marginBlockEnd: '0.6rem' }}>
                 <div style={{ fontWeight: 700 }}>{admin.full_name}</div>
                 <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{admin.email}</div>

@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, type ReactNode } from 'react';
+import { closeTopLayerDialog } from '../lib/topLayer';
 import { IconClose } from './Icons';
 
 interface ModalDialogProps {
@@ -26,13 +27,19 @@ export function ModalDialog({
   const titleId = useId();
   const pressedOutsideRef = useRef(false);
 
+  const requestClose = useCallback(() => {
+    void closeTopLayerDialog(dialogRef.current);
+  }, []);
+
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
 
     if (open && !dialog.open) {
+      dialog.removeAttribute('data-closing');
       dialog.showModal();
     } else if (!open && dialog.open) {
+      dialog.removeAttribute('data-closing');
       dialog.close();
     }
   }, [open]);
@@ -42,20 +49,28 @@ export function ModalDialog({
     if (!dialog) return;
 
     const handleClose = () => {
+      dialog.removeAttribute('data-closing');
       dialog.returnValue = '';
       onClose();
     };
 
+    const handleCancel = (event: Event) => {
+      if (!event.cancelable) return;
+      event.preventDefault();
+      requestClose();
+    };
+
     dialog.addEventListener('close', handleClose);
+    dialog.addEventListener('cancel', handleCancel);
     return () => {
       dialog.removeEventListener('close', handleClose);
+      dialog.removeEventListener('cancel', handleCancel);
     };
-  }, [onClose]);
+  }, [onClose, requestClose]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog || !allowLightDismiss) return;
-    if ('closedBy' in HTMLDialogElement.prototype) return;
 
     const isOutside = (e: PointerEvent) => {
       const rect = dialog.getBoundingClientRect();
@@ -68,11 +83,11 @@ export function ModalDialog({
     };
 
     const onDown = (e: PointerEvent) => {
-      pressedOutsideRef.current = isOutside(e);
+      pressedOutsideRef.current = e.target === dialog && isOutside(e);
     };
     const onUp = (e: PointerEvent) => {
-      if (pressedOutsideRef.current && isOutside(e)) {
-        dialog.close();
+      if (pressedOutsideRef.current && e.target === dialog && isOutside(e)) {
+        requestClose();
       }
       pressedOutsideRef.current = false;
     };
@@ -83,7 +98,7 @@ export function ModalDialog({
       dialog.removeEventListener('pointerdown', onDown);
       dialog.removeEventListener('pointerup', onUp);
     };
-  }, [allowLightDismiss]);
+  }, [allowLightDismiss, requestClose]);
 
   if (!open) {
     return null;
@@ -94,7 +109,6 @@ export function ModalDialog({
       ref={dialogRef}
       className={`modal-dialog${xl ? ' modal-xl' : wide ? ' modal-wide' : ''}`}
       aria-labelledby={titleId}
-      {...(allowLightDismiss ? ({ closedby: 'any' } as Record<string, string>) : {})}
     >
       <div className="modal-header no-print">
         <h1 id={titleId} className="modal-title">
@@ -103,7 +117,7 @@ export function ModalDialog({
         <button
           type="button"
           className="btn btn-ghost btn-sm"
-          onClick={() => dialogRef.current?.close()}
+          onClick={requestClose}
           aria-label={`Close ${title}`}
         >
           <IconClose />

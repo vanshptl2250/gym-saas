@@ -177,15 +177,15 @@ export function LoginView({
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBlockEnd: '1.75rem' }}>
                 <span
                   className="brand-badge"
-                  style={{ boxShadow: 'none' }}
+                  style={{ boxShadow: 'none', border: '1px solid rgba(255,255,255,0.12)' }}
                   aria-hidden="true"
                 >
                   <img src="/images/fitsync-logo.png" alt="" className="brand-logo-img" />
                 </span>
                 <div>
-                  <div style={{ fontSize: '1.25rem', fontWeight: 800 }}>Gym OS</div>
-                  <div style={{ fontSize: '0.82rem', opacity: 0.9 }}>
-                    Modern Gym Reception &amp; Ledger
+                  <div style={{ fontSize: '1.15rem', fontWeight: 700, fontFamily: 'var(--font-display)' }}>GYM OS</div>
+                  <div style={{ fontSize: '0.78rem', color: 'rgba(243,244,246,0.68)' }}>
+                    Reception &amp; INR Ledger
                   </div>
                 </div>
               </div>
@@ -193,12 +193,14 @@ export function LoginView({
               <h2
                 style={{
                   margin: 0,
-                  fontSize: 'clamp(1.45rem, 1.2rem + 0.8vw, 1.85rem)',
-                  lineHeight: 1.2,
-                  fontWeight: 800,
+                  fontFamily: 'var(--font-display)',
+                  fontSize: 'clamp(1.45rem, 1.2rem + 0.8vw, 1.9rem)',
+                  lineHeight: 1.15,
+                  letterSpacing: '-0.025em',
+                  fontWeight: 700,
                 }}
               >
-                Replace paper registers with calm, dependable desk software.
+                Dependable desk software built for daily gym check-ins.
               </h2>
 
               <ul className="auth-hero-list">

@@ -87,15 +87,8 @@ export function MemberQuickLookup({
       <label htmlFor={inputId} className={compact ? 'visually-hidden' : 'field-label'}>
         {label}
       </label>
-      <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-        <span
-          style={{
-            position: 'absolute',
-            insetInlineStart: '0.75rem',
-            color: 'var(--text-muted)',
-            pointerEvents: 'none',
-          }}
-        >
+      <div className="lookup-input-wrap">
+        <span className="lookup-search-icon" aria-hidden="true">
           <IconSearch />
         </span>
         <input
@@ -109,6 +102,7 @@ export function MemberQuickLookup({
           className="field-input"
           style={{
             paddingInlineStart: '2.45rem',
+            paddingInlineEnd: enableGlobalShortcut ? '4.4rem' : undefined,
             minBlockSize: compact ? '40px' : '46px',
             fontSize: compact ? '0.9rem' : undefined,
           }}
@@ -141,6 +135,11 @@ export function MemberQuickLookup({
             }
           }}
         />
+        {enableGlobalShortcut && !query ? (
+          <kbd className="lookup-kbd" aria-hidden="true">
+            Ctrl K
+          </kbd>
+        ) : null}
       </div>
 
       {open ? (

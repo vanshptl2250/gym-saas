@@ -196,14 +196,14 @@ export function PlatformAdminLoginView({
               >
                 <span
                   className="brand-badge"
-                  style={{ background: 'rgba(255,255,255,0.18)', boxShadow: 'none' }}
+                  style={{ background: 'rgba(255,255,255,0.12)', boxShadow: 'none', border: '1px solid rgba(255,255,255,0.14)' }}
                   aria-hidden="true"
                 >
                   <IconShield />
                 </span>
                 <div>
-                  <div style={{ fontSize: '1.25rem', fontWeight: 800 }}>Gym OS</div>
-                  <div style={{ fontSize: '0.82rem', opacity: 0.9 }}>
+                  <div style={{ fontSize: '1.15rem', fontWeight: 700, fontFamily: 'var(--font-display)' }}>GYM OS</div>
+                  <div style={{ fontSize: '0.78rem', color: 'rgba(243,244,246,0.68)' }}>
                     Platform Control Center
                   </div>
                 </div>
@@ -212,12 +212,14 @@ export function PlatformAdminLoginView({
               <h2
                 style={{
                   margin: 0,
-                  fontSize: 'clamp(1.45rem, 1.2rem + 0.8vw, 1.85rem)',
-                  lineHeight: 1.2,
-                  fontWeight: 800,
+                  fontFamily: 'var(--font-display)',
+                  fontSize: 'clamp(1.45rem, 1.2rem + 0.8vw, 1.9rem)',
+                  lineHeight: 1.15,
+                  letterSpacing: '-0.025em',
+                  fontWeight: 700,
                 }}
               >
-                Operate every gym tenant from one calm command center.
+                Operate every tenant workspace from one central console.
               </h2>
 
               <ul className="auth-hero-list">
@@ -292,7 +294,7 @@ export function PlatformAdminLoginView({
                   </div>
                 </div>
               </div>
-              <span className="lp-pill-lime">Private Operator Portal</span>
+              <span className="mono lp-admin-tag">PRIVATE OPERATOR</span>
             </div>
 
             {!isConfigured ? (

@@ -7,7 +7,6 @@ import {
   IconBolt,
   IconCalendarClock,
   IconDashboard,
-  IconDumbbell,
   IconMembers,
   IconPayments,
   IconPlus,
@@ -59,7 +58,7 @@ const INITIAL_MEMBERS: PreviewMember[] = [
     name: 'K. Sharma',
     plan: 'Pro Quarterly',
     status: 'active',
-    meta: 'Checked in via QR · Just now',
+    meta: 'Checked in via QR · 07:14 IST',
     checkedInToday: true,
   },
   {
@@ -68,7 +67,7 @@ const INITIAL_MEMBERS: PreviewMember[] = [
     name: 'Aarav Mehta',
     plan: 'Pro Quarterly',
     status: 'expiring',
-    meta: '2 days left',
+    meta: 'Ends in 2 days',
     checkedInToday: false,
   },
   {
@@ -77,7 +76,7 @@ const INITIAL_MEMBERS: PreviewMember[] = [
     name: 'Neha Kapoor',
     plan: 'Monthly Access',
     status: 'expiring',
-    meta: '4 days left',
+    meta: 'Ends in 4 days',
     checkedInToday: true,
   },
   {
@@ -206,39 +205,34 @@ export function InteractiveDashboardPreview() {
           : m,
       ),
     );
-    showBriefFeedback(`Collected ${formatInrFromPaise(amountPaise)} from ${memberName}`);
+    showBriefFeedback(`Logged ${formatInrFromPaise(amountPaise)} · ${newPayment.receipt}`);
   }
 
   return (
     <div
-      className="lp-preview-card lp-dash-preview"
-      aria-label="Interactive GYM OS dashboard preview"
+      className="lp-workbench"
+      aria-label="Interactive GYM OS reception workbench preview"
     >
-      {/* Top Window Chrome */}
-      <div className="lp-preview-header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minInlineSize: 0 }}>
-          <span className="lp-window-dots" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-          </span>
-          <span className="lp-preview-title">GYM OS · Studio Command Center</span>
+      {/* Clean Desk Status Topbar */}
+      <div className="lp-workbench-bar">
+        <div className="lp-workbench-meta">
+          <span className="lp-workbench-studio">IronPulse Studio · Desk 01</span>
+          <span className="mono lp-workbench-tz">IST · Asia/Kolkata</span>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-          {feedback ? <span className="lp-pill-ok">{feedback}</span> : null}
-          <span className="lp-sample-tag">Interactive UI</span>
+        <div className="lp-workbench-status">
+          {feedback ? (
+            <span className="lp-pill-ok" role="status">
+              {feedback}
+            </span>
+          ) : (
+            <span className="lp-workbench-hint">Live sample · click controls below</span>
+          )}
         </div>
       </div>
 
-      {/* App Shell Layout: Mini Sidebar + Main Workspace */}
+      {/* App Shell Layout: Clean Sidebar + Workspace */}
       <div className="lp-dash-shell">
         <nav className="lp-dash-nav" aria-label="Dashboard preview navigation">
-          <div className="lp-dash-brand">
-            <span className="lp-dash-brand-icon" aria-hidden="true">
-              <IconDumbbell />
-            </span>
-            <span>IronPulse</span>
-          </div>
           <button
             type="button"
             className={`lp-dash-nav-btn${activeTab === 'dashboard' ? ' is-active' : ''}`}
@@ -269,27 +263,21 @@ export function InteractiveDashboardPreview() {
             onClick={() => setActiveTab('payments')}
           >
             <IconPayments />
-            <span>Payments</span>
+            <span>INR Ledger</span>
           </button>
         </nav>
 
-        <div className="lp-dash-main">
+        <div key={activeTab} className="lp-dash-main lp-dash-pane">
           {activeTab === 'dashboard' ? (
             <>
-              {/* Row 1: 4 KPI Float Cards matching DashboardView */}
               <div className="lp-dash-kpis">
                 <button
                   type="button"
                   className="lp-dash-kpi"
                   onClick={() => setActiveTab('members')}
                 >
-                  <span className="kpi-icon-tile kpi-tile-blue" aria-hidden="true">
-                    <IconMembers />
-                  </span>
-                  <div className="lp-dash-kpi-body">
-                    <span>Active Members</span>
-                    <strong className="tabular-nums">248</strong>
-                  </div>
+                  <span className="lp-dash-kpi-label">Active Members</span>
+                  <strong className="tabular-nums lp-dash-kpi-val">248</strong>
                 </button>
 
                 <button
@@ -297,13 +285,8 @@ export function InteractiveDashboardPreview() {
                   className="lp-dash-kpi"
                   onClick={() => setActiveTab('attendance')}
                 >
-                  <span className="kpi-icon-tile kpi-tile-green" aria-hidden="true">
-                    <IconAttendance />
-                  </span>
-                  <div className="lp-dash-kpi-body">
-                    <span>Today&apos;s Check-ins</span>
-                    <strong className="tabular-nums">{todayCheckins}</strong>
-                  </div>
+                  <span className="lp-dash-kpi-label">Check-ins</span>
+                  <strong className="tabular-nums lp-dash-kpi-val">{todayCheckins}</strong>
                 </button>
 
                 <button
@@ -311,13 +294,10 @@ export function InteractiveDashboardPreview() {
                   className="lp-dash-kpi"
                   onClick={() => setActiveTab('payments')}
                 >
-                  <span className="kpi-icon-tile kpi-tile-purple" aria-hidden="true">
-                    <IconPayments />
-                  </span>
-                  <div className="lp-dash-kpi-body">
-                    <span>Monthly Revenue</span>
-                    <strong className="tabular-nums">{formatInrFromPaise(revenuePaise)}</strong>
-                  </div>
+                  <span className="lp-dash-kpi-label">Month Receipts</span>
+                  <strong className="tabular-nums lp-dash-kpi-val">
+                    {formatInrFromPaise(revenuePaise)}
+                  </strong>
                 </button>
 
                 <button
@@ -325,28 +305,19 @@ export function InteractiveDashboardPreview() {
                   className="lp-dash-kpi"
                   onClick={() => setDeskTab('expiring')}
                 >
-                  <span className="kpi-icon-tile kpi-tile-orange" aria-hidden="true">
-                    <IconCalendarClock />
-                  </span>
-                  <div className="lp-dash-kpi-body">
-                    <span>Expiring (7d)</span>
-                    <strong className="tabular-nums">{expiringMembers.length}</strong>
-                  </div>
+                  <span className="lp-dash-kpi-label">Expiring (7d)</span>
+                  <strong className="tabular-nums lp-dash-kpi-val">
+                    {expiringMembers.length}
+                  </strong>
                 </button>
               </div>
 
-              {/* Row 2: Attendance Overview Chart + Quick Actions */}
               <div className="lp-dash-mid">
                 <div className="lp-preview-subcard">
                   <div className="lp-dash-card-head">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                      <span style={{ color: 'var(--accent)' }} aria-hidden="true">
-                        <IconAttendance />
-                      </span>
-                      <span className="lp-subcard-title" style={{ margin: 0 }}>
-                        Attendance Overview
-                      </span>
-                    </div>
+                    <span className="lp-subcard-title" style={{ margin: 0 }}>
+                      Attendance Trend
+                    </span>
                     <select
                       aria-label="Preview chart date range"
                       className="compact-select"
@@ -364,14 +335,10 @@ export function InteractiveDashboardPreview() {
 
                 <div className="lp-preview-subcard lp-dash-quick">
                   <div className="lp-dash-card-head">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                      <span style={{ color: 'var(--accent)' }} aria-hidden="true">
-                        <IconBolt />
-                      </span>
-                      <span className="lp-subcard-title" style={{ margin: 0 }}>
-                        Quick Actions
-                      </span>
-                    </div>
+                    <span className="lp-subcard-title" style={{ margin: 0 }}>
+                      Front Desk Actions
+                    </span>
+                    <IconBolt width="14" height="14" />
                   </div>
                   <div className="lp-dash-action-stack">
                     <button
@@ -396,13 +363,12 @@ export function InteractiveDashboardPreview() {
                       onClick={() => setActiveTab('members')}
                     >
                       <IconMembers />
-                      <span>Browse Directory</span>
+                      <span>Open Directory</span>
                     </button>
                   </div>
                 </div>
               </div>
 
-              {/* Row 3: Desk Activity Queue Tabs */}
               <div className="lp-preview-subcard">
                 <div className="lp-dash-card-head" style={{ marginBlockEnd: '0.5rem' }}>
                   <div className="lp-dash-tabs" role="tablist" aria-label="Desk activity queues">
@@ -422,7 +388,7 @@ export function InteractiveDashboardPreview() {
                       className={`lp-dash-tab${deskTab === 'expiring' ? ' is-active' : ''}`}
                       onClick={() => setDeskTab('expiring')}
                     >
-                      Expiring ({expiringMembers.length})
+                      <IconCalendarClock width="13" height="13" /> Expiring ({expiringMembers.length})
                     </button>
                     <button
                       type="button"
@@ -431,7 +397,7 @@ export function InteractiveDashboardPreview() {
                       className={`lp-dash-tab${deskTab === 'dues' ? ' is-active' : ''}`}
                       onClick={() => setDeskTab('dues')}
                     >
-                      Dues ({dueMembers.length})
+                      Pending Dues ({dueMembers.length})
                     </button>
                   </div>
                 </div>
@@ -444,14 +410,14 @@ export function InteractiveDashboardPreview() {
                       : dueMembers
                   ).map((m) => (
                     <li key={m.id}>
-                      <span>
-                        <strong>{m.code}</strong> {m.name} · {m.plan}
+                      <span className="lp-preview-row-text">
+                        <strong className="mono">{m.code}</strong> {m.name} · {m.plan}
                       </span>
                       {deskTab === 'dues' ? (
                         <button
                           type="button"
-                          className="lp-pill-lime"
-                          style={{ border: 'none', cursor: 'pointer' }}
+                          className="btn btn-secondary btn-sm"
+                          style={{ paddingBlock: '0.18rem', paddingInline: '0.55rem', minBlockSize: '28px', fontSize: '0.73rem' }}
                           onClick={() => handleQuickCollect(m.name, 350000)}
                         >
                           Collect ₹3,500
@@ -465,7 +431,7 @@ export function InteractiveDashboardPreview() {
                   ))}
                   {deskTab === 'dues' && dueMembers.length === 0 ? (
                     <li>
-                      <span>All member dues settled!</span>
+                      <span>All member dues settled</span>
                       <span className="lp-pill-ok">Clear</span>
                     </li>
                   ) : null}
@@ -476,15 +442,15 @@ export function InteractiveDashboardPreview() {
 
           {activeTab === 'members' ? (
             <div className="lp-preview-subcard">
-              <div className="lp-dash-card-head" style={{ marginBlockEnd: '0.6rem' }}>
+              <div className="lp-dash-card-head" style={{ marginBlockEnd: '0.65rem' }}>
                 <span className="lp-subcard-title" style={{ margin: 0 }}>
                   Member Directory ({filteredMembers.length})
                 </span>
                 <input
                   type="search"
                   className="field-input"
-                  style={{ maxInlineSize: '200px', minBlockSize: '32px', padding: '0.25rem 0.6rem', fontSize: '0.8rem' }}
-                  placeholder="Search member…"
+                  style={{ maxInlineSize: '190px', minBlockSize: '34px', padding: '0.25rem 0.6rem', fontSize: '0.8rem' }}
+                  placeholder="Search name or #ID…"
                   value={memberQuery}
                   onChange={(e) => setMemberQuery(e.target.value)}
                 />
@@ -492,16 +458,16 @@ export function InteractiveDashboardPreview() {
               <ul className="lp-preview-list">
                 {filteredMembers.map((m) => (
                   <li key={m.id}>
-                    <span>
-                      <strong>{m.code}</strong> {m.name} · {m.plan}
+                    <span className="lp-preview-row-text">
+                      <strong className="mono">{m.code}</strong> {m.name} · {m.plan}
                     </span>
                     <button
                       type="button"
                       className="btn btn-secondary btn-sm"
-                      style={{ paddingBlock: '0.2rem', paddingInline: '0.55rem', fontSize: '0.75rem' }}
+                      style={{ paddingBlock: '0.2rem', paddingInline: '0.55rem', minBlockSize: '30px', fontSize: '0.74rem' }}
                       onClick={() => handleQuickCheckin(m.id)}
                     >
-                      {m.checkedInToday ? 'Check in +' : 'Check in'}
+                      {m.checkedInToday ? 'Checked +1' : 'Check in'}
                     </button>
                   </li>
                 ))}
@@ -511,14 +477,14 @@ export function InteractiveDashboardPreview() {
 
           {activeTab === 'attendance' ? (
             <div className="lp-preview-subcard">
-              <div className="lp-dash-card-head" style={{ marginBlockEnd: '0.6rem' }}>
+              <div className="lp-dash-card-head" style={{ marginBlockEnd: '0.65rem' }}>
                 <span className="lp-subcard-title" style={{ margin: 0 }}>
                   Today&apos;s Check-ins ({todayCheckins})
                 </span>
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"
-                  style={{ paddingBlock: '0.22rem', paddingInline: '0.6rem', fontSize: '0.75rem' }}
+                  style={{ paddingBlock: '0.22rem', paddingInline: '0.6rem', minBlockSize: '30px', fontSize: '0.74rem' }}
                   onClick={() => handleQuickCheckin()}
                 >
                   + Desk Check-in
@@ -527,8 +493,8 @@ export function InteractiveDashboardPreview() {
               <ul className="lp-preview-list">
                 {checkedInMembers.map((m) => (
                   <li key={m.id}>
-                    <span>
-                      <strong>{m.code}</strong> {m.name}
+                    <span className="lp-preview-row-text">
+                      <strong className="mono">{m.code}</strong> {m.name}
                     </span>
                     <span className="lp-pill-ok">{m.meta}</span>
                   </li>
@@ -539,14 +505,14 @@ export function InteractiveDashboardPreview() {
 
           {activeTab === 'payments' ? (
             <div className="lp-preview-subcard">
-              <div className="lp-dash-card-head" style={{ marginBlockEnd: '0.6rem' }}>
+              <div className="lp-dash-card-head" style={{ marginBlockEnd: '0.65rem' }}>
                 <span className="lp-subcard-title" style={{ margin: 0 }}>
                   INR Ledger · {formatInrFromPaise(revenuePaise)}
                 </span>
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"
-                  style={{ paddingBlock: '0.22rem', paddingInline: '0.6rem', fontSize: '0.75rem' }}
+                  style={{ paddingBlock: '0.22rem', paddingInline: '0.6rem', minBlockSize: '30px', fontSize: '0.74rem' }}
                   onClick={() => handleQuickCollect()}
                 >
                   + Record ₹3,500
@@ -555,10 +521,10 @@ export function InteractiveDashboardPreview() {
               <ul className="lp-preview-list">
                 {payments.slice(0, 4).map((p) => (
                   <li key={p.id}>
-                    <span>
-                      <strong>{p.receipt}</strong> · {p.member} ({p.method})
+                    <span className="lp-preview-row-text">
+                      <strong className="mono">{p.receipt}</strong> · {p.member} ({p.method})
                     </span>
-                    <span className="lp-pill-lime">
+                    <span className="mono lp-ledger-amt">
                       {formatInrFromPaise(p.amountPaise)}
                     </span>
                   </li>
