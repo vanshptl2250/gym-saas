@@ -171,7 +171,7 @@ export function NotificationsSection({
             />
           </div>
 
-          <button type="submit" className="btn btn-lime" disabled={sending}>
+          <button type="submit" className="btn btn-primary" disabled={sending}>
             {sending ? 'Sending…' : 'Send Announcement'}
           </button>
         </form>

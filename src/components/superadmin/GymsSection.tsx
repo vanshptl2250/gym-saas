@@ -271,7 +271,7 @@ export function GymsSection({
                 </button>
                 <button
                   type="button"
-                  className={detailGym.account_status === 'active' ? 'btn btn-danger btn-sm' : 'btn btn-lime btn-sm'}
+                  className={detailGym.account_status === 'active' ? 'btn btn-danger btn-sm' : 'btn btn-primary btn-sm'}
                   onClick={() => setConfirmToggle(detailGym)}
                 >
                   {detailGym.account_status === 'active' ? 'Suspend Gym' : 'Reactivate Gym'}
@@ -468,7 +468,7 @@ export function GymsSection({
               </form>
             </search>
             {isSuperAdmin ? (
-              <button type="button" className="btn btn-lime" onClick={openCreateDialog}>
+              <button type="button" className="btn btn-primary" onClick={openCreateDialog}>
                 <IconPlus /> <span>Add New Gym</span>
               </button>
             ) : null}
@@ -594,7 +594,7 @@ export function GymsSection({
             >
               Cancel
             </button>
-            <button type="submit" form="sa-create-gym" className="btn btn-lime" disabled={creating}>
+            <button type="submit" form="sa-create-gym" className="btn btn-primary" disabled={creating}>
               {creating ? 'Creating…' : 'Create Gym'}
             </button>
           </>
@@ -731,7 +731,7 @@ export function GymsSection({
             >
               Cancel
             </button>
-            <button type="submit" form="sa-edit-gym" className="btn btn-lime" disabled={savingEdit}>
+            <button type="submit" form="sa-edit-gym" className="btn btn-primary" disabled={savingEdit}>
               {savingEdit ? 'Saving…' : 'Save Changes'}
             </button>
           </>
@@ -852,7 +852,7 @@ export function GymsSection({
             </button>
             <button
               type="button"
-              className={confirmToggle?.account_status === 'active' ? 'btn btn-danger' : 'btn btn-lime'}
+              className={confirmToggle?.account_status === 'active' ? 'btn btn-danger' : 'btn btn-primary'}
               disabled={toggling}
               onClick={() => void handleToggleSuspendConfirm()}
             >

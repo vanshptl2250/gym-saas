@@ -261,7 +261,7 @@ export function PlatformSettingsSection({
 
       {isSuperAdmin ? (
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <button type="submit" className="btn btn-lime btn-lg" disabled={saving}>
+          <button type="submit" className="btn btn-primary btn-lg" disabled={saving}>
             {saving ? 'Saving Settings…' : 'Save Platform Settings'}
           </button>
         </div>

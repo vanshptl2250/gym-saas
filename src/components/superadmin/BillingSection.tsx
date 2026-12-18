@@ -196,7 +196,7 @@ export function BillingSection({
           {isSuperAdmin ? (
             <button
               type="button"
-              className="btn btn-lime"
+              className="btn btn-primary"
               disabled={gyms.length === 0}
               onClick={() => {
                 setGymId(gyms[0]?.id ?? '');
@@ -296,7 +296,7 @@ export function BillingSection({
             <button type="button" className="btn btn-secondary" onClick={() => setRecordOpen(false)}>
               Cancel
             </button>
-            <button type="submit" form="sa-tx-form" className="btn btn-lime" disabled={saving}>
+            <button type="submit" form="sa-tx-form" className="btn btn-primary" disabled={saving}>
               {saving ? 'Recording…' : 'Save Entry'}
             </button>
           </>

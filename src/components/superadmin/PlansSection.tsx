@@ -180,7 +180,7 @@ export function PlansSection({
           selections.
         </p>
         {isSuperAdmin ? (
-          <button type="button" className="btn btn-lime" onClick={openNewPlan}>
+          <button type="button" className="btn btn-primary" onClick={openNewPlan}>
             <IconPlus /> <span>Create Plan</span>
           </button>
         ) : null}
@@ -285,7 +285,7 @@ export function PlansSection({
             >
               Cancel
             </button>
-            <button type="submit" form="sa-plan-form" className="btn btn-lime" disabled={saving}>
+            <button type="submit" form="sa-plan-form" className="btn btn-primary" disabled={saving}>
               {saving ? 'Saving…' : editing ? 'Save Plan' : 'Create Plan'}
             </button>
           </>
@@ -474,7 +474,7 @@ export function PlansSection({
             </button>
             <button
               type="button"
-              className={toggleTarget?.active ? 'btn btn-danger' : 'btn btn-lime'}
+              className={toggleTarget?.active ? 'btn btn-danger' : 'btn btn-primary'}
               disabled={toggling}
               onClick={() => void handleToggleConfirm()}
             >

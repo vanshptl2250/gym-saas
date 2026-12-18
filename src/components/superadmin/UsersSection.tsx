@@ -220,7 +220,7 @@ export function UsersSection({
         {isSuperAdmin ? (
           <button
             type="button"
-            className="btn btn-lime"
+            className="btn btn-primary"
             onClick={() => {
               setAddError(null);
               setAddAdminOpen(true);
@@ -330,7 +330,7 @@ export function UsersSection({
             >
               Cancel
             </button>
-            <button type="submit" form="sa-add-admin" className="btn btn-lime" disabled={addingAdmin}>
+            <button type="submit" form="sa-add-admin" className="btn btn-primary" disabled={addingAdmin}>
               {addingAdmin ? 'Saving…' : 'Assign Admin'}
             </button>
           </>
@@ -407,7 +407,7 @@ export function UsersSection({
             <button type="button" className="btn btn-secondary" onClick={() => setEditing(null)}>
               Cancel
             </button>
-            <button type="submit" form="sa-edit-user" className="btn btn-lime" disabled={saving}>
+            <button type="submit" form="sa-edit-user" className="btn btn-primary" disabled={saving}>
               {saving ? 'Saving…' : 'Save Changes'}
             </button>
           </>
@@ -475,7 +475,7 @@ export function UsersSection({
             >
               Cancel
             </button>
-            <button type="submit" form="sa-reset-pass" className="btn btn-lime" disabled={resetting}>
+            <button type="submit" form="sa-reset-pass" className="btn btn-primary" disabled={resetting}>
               {resetting ? 'Updating…' : 'Set New Password'}
             </button>
           </>

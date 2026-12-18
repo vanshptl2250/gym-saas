@@ -224,7 +224,7 @@ export function SupportSection({
                 Resolve Ticket
               </button>
             ) : null}
-            <button type="submit" form="sa-ticket-form" className="btn btn-lime" disabled={saving}>
+            <button type="submit" form="sa-ticket-form" className="btn btn-primary" disabled={saving}>
               {saving ? 'Saving…' : 'Update & Reply'}
             </button>
           </>
