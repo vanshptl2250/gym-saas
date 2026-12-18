@@ -682,7 +682,33 @@ export function LandingPage({
               </dl>
             </div>
 
-            <InteractiveDashboardPreview />
+            {/* Right Hero Column: Dedicated FIT SYNC Brand Logo Stage */}
+            <div className="lp-hero-logo-stage" aria-label={`${brandName} official brand mark`}>
+              <div className="lp-logo-stage-aura" aria-hidden="true" />
+              <div className="lp-logo-medallion">
+                <img
+                  src="/images/fitsync-logo.png"
+                  alt="FIT SYNC gym management logo"
+                  width={260}
+                  height={260}
+                  loading="eager"
+                  decoding="async"
+                />
+              </div>
+              <div className="lp-logo-stage-footer">
+                <div>
+                  <strong>{brandName}</strong>
+                  <span>Reception · Renewals · INR Ledger</span>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => handleNavClick('/', 'section-desk-preview')}
+                >
+                  Live Desk ↓
+                </button>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -1055,6 +1081,30 @@ export function LandingPage({
                   </button>
                 </form>
               )}
+            </div>
+          </div>
+        </section>
+
+        {/* BOTTOM SECTION: INTERACTIVE FRONT-DESK WORKBENCH PREVIEW */}
+        <section
+          id="section-desk-preview"
+          className="lp-section lp-section-alt"
+          aria-labelledby="desk-preview-heading"
+        >
+          <div className="lp-container">
+            <div className="lp-section-head-center" data-reveal>
+              <span className="lp-section-eyebrow">Interactive Front Desk</span>
+              <h2 id="desk-preview-heading" className="lp-section-title">
+                Try the live desk workbench right here.
+              </h2>
+              <p className="lp-section-sub">
+                Switch workspace views, simulate a member check-in, or log a ₹3,500 UPI receipt to
+                see real-time desk updates in action.
+              </p>
+            </div>
+
+            <div className="lp-desk-showcase-wrap" data-reveal>
+              <InteractiveDashboardPreview />
             </div>
           </div>
         </section>
