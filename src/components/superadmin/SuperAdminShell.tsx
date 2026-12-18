@@ -440,7 +440,7 @@ export function SuperAdminShell({
             <button
               ref={bellTriggerRef}
               type="button"
-              className="btn btn-secondary btn-sm sa-icon-btn"
+              className="btn btn-secondary btn-sm sa-icon-btn sa-bell-anchor"
               aria-label="Platform alerts"
               popoverTarget={bellPopoverId}
             >
@@ -454,7 +454,7 @@ export function SuperAdminShell({
               ref={bellPopoverRef}
               id={bellPopoverId}
               popover="auto"
-              className="sa-popover-card"
+              className="sa-popover-card sa-bell-popover"
             >
               <div className="sa-popover-head">
                 <strong>Platform Alerts</strong>
@@ -500,7 +500,7 @@ export function SuperAdminShell({
             <button
               ref={profileTriggerRef}
               type="button"
-              className="sa-avatar-chip"
+              className="sa-avatar-chip sa-profile-anchor"
               popoverTarget={profilePopoverId}
             >
               <span className="sa-avatar-dot">{admin.full_name.slice(0, 1).toUpperCase()}</span>
@@ -511,12 +511,12 @@ export function SuperAdminShell({
               ref={profilePopoverRef}
               id={profilePopoverId}
               popover="auto"
-              className="sa-popover-card"
+              className="sa-popover-card sa-profile-popover"
             >
               <div style={{ marginBlockEnd: '0.6rem' }}>
                 <div style={{ fontWeight: 700 }}>{admin.full_name}</div>
                 <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{admin.email}</div>
-                <div className="lp-pill-lime" style={{ marginBlockStart: '0.35rem', display: 'inline-block' }}>
+                <div className="lp-pill-blue" style={{ marginBlockStart: '0.35rem', display: 'inline-flex' }}>
                   {admin.role === 'super_admin' ? 'Super Admin' : 'Platform Staff'}
                 </div>
               </div>
@@ -541,7 +541,9 @@ export function SuperAdminShell({
         </header>
 
         <main id="sa-main" className="sa-main-content">
-          {children}
+          <div key={activeSection} className="route-stage">
+            {children}
+          </div>
         </main>
       </div>
 

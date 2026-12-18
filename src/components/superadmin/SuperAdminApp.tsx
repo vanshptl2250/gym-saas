@@ -10,6 +10,7 @@ import { ServiceError } from '../../services/projections';
 import { superAdminService } from '../../services/superAdminService';
 import type { PlatformAdminProfile, SuperAdminSnapshot } from '../../types/platform';
 import { IconShield } from '../Icons';
+import { ThemeToggle } from '../ThemeToggle';
 import { ToastRegion, type ToastMessage } from '../ToastRegion';
 import { AnalyticsSection } from './AnalyticsSection';
 import { AuditLogsSection } from './AuditLogsSection';
@@ -205,11 +206,16 @@ export function SuperAdminApp() {
 
   if (checkingAuth) {
     return (
-      <main className="auth-main">
-        <div className="loading-state" role="status">
-          <p>Verifying Platform Admin session…</p>
+      <div className="auth-page">
+        <main className="auth-main">
+          <div className="loading-state" role="status">
+            <p>Verifying Platform Admin session…</p>
+          </div>
+        </main>
+        <div className="theme-floating-bottom-right">
+          <ThemeToggle compact />
         </div>
-      </main>
+      </div>
     );
   }
 
@@ -268,7 +274,7 @@ export function SuperAdminApp() {
           <section className="card" style={{ maxInlineSize: '540px', width: '100%' }}>
             <div className="brand-mark" style={{ marginBlockEnd: '1rem' }}>
               <span className="brand-badge" aria-hidden="true">
-                <IconShield />
+                <img src="/images/fitsync-logo.png" alt="" className="brand-logo-img" />
               </span>
               <span style={{ fontWeight: 800 }}>GYM OS · Platform Admin Security Gate</span>
             </div>
@@ -294,6 +300,9 @@ export function SuperAdminApp() {
             </button>
           </section>
         </main>
+        <div className="theme-floating-bottom-right">
+          <ThemeToggle compact />
+        </div>
       </div>
     );
   }

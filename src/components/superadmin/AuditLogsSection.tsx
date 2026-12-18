@@ -42,7 +42,7 @@ export function AuditLogsSection({ logs }: AuditLogsSectionProps) {
       <div className="sa-section-bar">
         <search>
           <form className="sa-filters-row" onSubmit={(e) => e.preventDefault()}>
-            <div style={{ position: 'relative', minInlineSize: '230px' }}>
+            <div style={{ position: 'relative', minInlineSize: 'min(100%, 230px)' }}>
               <span className="sa-search-icon" aria-hidden="true">
                 <IconSearch />
               </span>
@@ -106,7 +106,7 @@ export function AuditLogsSection({ logs }: AuditLogsSectionProps) {
                     </div>
                   </td>
                   <td data-label="Action">
-                    <span className="lp-pill-lime mono">{log.action}</span>
+                    <span className="lp-pill-blue mono">{log.action}</span>
                   </td>
                   <td data-label="Target">
                     <strong>{log.target_label || log.target_type}</strong>

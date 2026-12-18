@@ -418,7 +418,7 @@ export function GymsSection({
           <div className="sa-section-bar">
             <search>
               <form className="sa-filters-row" onSubmit={(e) => e.preventDefault()}>
-                <div style={{ position: 'relative', minInlineSize: '230px', flex: 1 }}>
+                <div style={{ position: 'relative', minInlineSize: 'min(100%, 230px)', flex: 1 }}>
                   <span className="sa-search-icon" aria-hidden="true">
                     <IconSearch />
                   </span>
@@ -513,7 +513,7 @@ export function GymsSection({
                       <td data-label="Email" className="staff-email-cell">{g.owner_email || '—'}</td>
                       <td data-label="Registered">{formatIndiaDate(g.created_at.slice(0, 10))}</td>
                       <td data-label="Plan">
-                        <span className="lp-pill-lime">{g.plan_name}</span>
+                        <span className="lp-pill-blue">{g.plan_name}</span>
                       </td>
                       <td data-label="Members" className="num-col tabular-nums">
                         {g.member_count}

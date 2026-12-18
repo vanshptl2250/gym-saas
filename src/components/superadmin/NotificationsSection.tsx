@@ -189,7 +189,7 @@ export function NotificationsSection({
               <div key={n.id} className="card" style={{ padding: '0.75rem 0.9rem', background: 'var(--bg-subtle)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
                   <strong>{n.title}</strong>
-                  <span className="lp-pill-lime">{n.category.replace('_', ' ')}</span>
+                  <span className="lp-pill-blue">{n.category.replace('_', ' ')}</span>
                 </div>
                 <p style={{ margin: '0.35rem 0', fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
                   {n.body}

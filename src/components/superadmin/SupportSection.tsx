@@ -83,7 +83,7 @@ export function SupportSection({
       <div className="sa-section-bar">
         <search>
           <form className="sa-filters-row" onSubmit={(e) => e.preventDefault()}>
-            <div style={{ position: 'relative', minInlineSize: '230px' }}>
+            <div style={{ position: 'relative', minInlineSize: 'min(100%, 230px)' }}>
               <span className="sa-search-icon" aria-hidden="true">
                 <IconSearch />
               </span>

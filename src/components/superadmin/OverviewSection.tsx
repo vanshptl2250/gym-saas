@@ -33,7 +33,7 @@ export function OverviewSection({
     <div className="sa-stack">
       <div className="sa-quick-actions-bar">
         <div className="sa-quick-actions-left">
-          <span className="lp-pill-lime">Live Platform Snapshot</span>
+          <span className="lp-pill-blue">Live Platform Snapshot</span>
           <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
             {snapshot.gyms.length} workspaces · {kpis.totalMembers} total members across tenants
           </span>

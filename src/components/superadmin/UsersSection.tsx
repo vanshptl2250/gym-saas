@@ -181,7 +181,7 @@ export function UsersSection({
       <div className="sa-section-bar">
         <search>
           <form className="sa-filters-row" onSubmit={(e) => e.preventDefault()}>
-            <div style={{ position: 'relative', minInlineSize: '230px' }}>
+            <div style={{ position: 'relative', minInlineSize: 'min(100%, 230px)' }}>
               <span className="sa-search-icon" aria-hidden="true">
                 <IconSearch />
               </span>
@@ -257,7 +257,7 @@ export function UsersSection({
                 return (
                   <tr key={`${row.kind}-${row.auth_user_id}`}>
                     <th scope="row">
-                      {row.full_name} {isSelf ? <span className="lp-pill-lime">You</span> : null}
+                      {row.full_name} {isSelf ? <span className="lp-pill-blue">You</span> : null}
                     </th>
                     <td data-label="Email" className="staff-email-cell">{row.email}</td>
                     <td data-label="Role">

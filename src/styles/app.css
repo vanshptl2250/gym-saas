@@ -392,6 +392,10 @@ textarea {
 }
 
 /* Dynamic Scenic Day/Night Sky Theme Toggle + View Transition Reveal */
+::view-transition {
+  pointer-events: none;
+}
+
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
@@ -2473,6 +2477,7 @@ dialog.modal-dialog[open][data-closing]::backdrop {
   min-block-size: 100dvb;
   display: flex;
   flex-direction: column;
+  overflow-x: clip;
   background: var(--auth-bg);
 }
 
@@ -2480,13 +2485,15 @@ dialog.modal-dialog[open][data-closing]::backdrop {
   flex: 1;
   display: grid;
   place-items: center;
+  min-inline-size: 0;
   padding: clamp(1rem, 2.5vw, 2rem) 1rem 4.5rem;
 }
 
 .auth-shell {
   inline-size: min(60rem, 100%);
+  min-inline-size: 0;
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0;
   align-items: stretch;
   border-radius: var(--radius-lg);
@@ -2588,6 +2595,7 @@ dialog.modal-dialog[open][data-closing]::backdrop {
 
 .auth-card {
   inline-size: 100%;
+  min-inline-size: 0;
   background: var(--bg-surface);
   border: 0;
   border-radius: 0;

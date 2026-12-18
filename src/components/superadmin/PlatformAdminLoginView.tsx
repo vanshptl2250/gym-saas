@@ -4,7 +4,7 @@ import { buildPlatformAdminPath } from '../../lib/adminRouter';
 import { ServiceError } from '../../services/projections';
 import { superAdminService } from '../../services/superAdminService';
 import type { PlatformAdminProfile } from '../../types/platform';
-import { IconCheck, IconShield } from '../Icons';
+import { IconCheck } from '../Icons';
 import { PasswordInput } from '../PasswordInput';
 import { ThemeToggle } from '../ThemeToggle';
 
@@ -185,85 +185,17 @@ export function PlatformAdminLoginView({
       <main className="auth-main">
         <div className="auth-shell">
           <aside className="auth-hero" aria-label="Platform Admin overview">
-            <div>
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.75rem',
-                  marginBlockEnd: '1.75rem',
-                }}
-              >
-                <span
-                  className="brand-badge"
-                  style={{ background: 'rgba(255,255,255,0.12)', boxShadow: 'none', border: '1px solid rgba(255,255,255,0.14)' }}
-                  aria-hidden="true"
-                >
-                  <IconShield />
-                </span>
-                <div>
-                  <div style={{ fontSize: '1.15rem', fontWeight: 700, fontFamily: 'var(--font-display)' }}>GYM OS</div>
-                  <div style={{ fontSize: '0.78rem', color: 'rgba(243,244,246,0.68)' }}>
-                    Platform Control Center
-                  </div>
-                </div>
-              </div>
-
-              <h2
-                style={{
-                  margin: 0,
-                  fontFamily: 'var(--font-display)',
-                  fontSize: 'clamp(1.45rem, 1.2rem + 0.8vw, 1.9rem)',
-                  lineHeight: 1.15,
-                  letterSpacing: '-0.025em',
-                  fontWeight: 700,
-                }}
-              >
-                Operate every tenant workspace from one central console.
-              </h2>
-
-              <ul className="auth-hero-list">
-                <li>
-                  <IconCheck />
-                  <span>
-                    <strong>Multi-tenant oversight:</strong> Onboard studios, manage account
-                    status, and monitor live member counts cleanly.
-                  </span>
-                </li>
-                <li>
-                  <IconCheck />
-                  <span>
-                    <strong>Plans &amp; revenue ledger:</strong> Configure SaaS tiers, trial
-                    periods, MRR metrics, and invoice exports.
-                  </span>
-                </li>
-                <li>
-                  <IconCheck />
-                  <span>
-                    <strong>Role-scoped operator access:</strong> Strict separation between Super
-                    Admins, Platform Staff, and tenant gyms.
-                  </span>
-                </li>
-                <li>
-                  <IconShield />
-                  <span>
-                    <strong>Append-only audit trail:</strong> Protected logs tracking tenant
-                    actions, plan changes, and security updates.
-                  </span>
-                </li>
-              </ul>
+            <div className="auth-hero-upper-logo">
+              <span className="auth-hero-logo-box">
+                <img src="/images/fitsync-logo.png" alt="FIT SYNC" className="auth-hero-logo-img" />
+              </span>
             </div>
 
-            <div
-              style={{
-                fontSize: '0.8125rem',
-                opacity: 0.82,
-                paddingBlockStart: '1.25rem',
-                borderBlockStart: '1px solid rgba(255,255,255,0.18)',
-              }}
-            >
-              Isolated Platform Operator Portal • INR (₹) • IST (Asia/Kolkata)
-            </div>
+            <h2 className="auth-hero-bottom-headline">
+              {mode === 'forgot' || mode === 'recovery'
+                ? 'Restore platform administrator access without interrupting tenant desks.'
+                : 'Operate every tenant workspace from one central console.'}
+            </h2>
           </aside>
 
           <section className="auth-card" aria-labelledby="pa-auth-heading">
@@ -279,7 +211,7 @@ export function PlatformAdminLoginView({
             >
               <div className="brand-mark">
                 <span className="brand-badge" aria-hidden="true">
-                  <IconShield />
+                  <img src="/images/fitsync-logo.png" alt="" className="brand-logo-img" />
                 </span>
                 <div>
                   <div style={{ fontSize: '1.125rem' }}>GYM OS</div>

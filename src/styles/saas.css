@@ -2668,7 +2668,7 @@ dialog.mobile-drawer[open][data-closing]::backdrop {
   }
 
   .sa-main-content {
-    padding: 0.9rem 0.75rem 4.75rem;
+    padding: 0.9rem 0.75rem 5rem;
   }
 
   .sa-bars-chart {
@@ -2720,10 +2720,15 @@ dialog.mobile-drawer[open][data-closing]::backdrop {
   display: flex;
   flex-direction: column;
   gap: 0.1rem;
+  transition: background-color 140ms ease, transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .sa-search-hit:hover {
   background: var(--bg-subtle);
+}
+
+.sa-search-hit:active {
+  transform: scale(0.99);
 }
 
 .sa-search-hit span {
@@ -2733,6 +2738,14 @@ dialog.mobile-drawer[open][data-closing]::backdrop {
 
 .sa-icon-btn {
   position: relative;
+}
+
+.sa-bell-anchor {
+  anchor-name: --sa-bell-trigger;
+}
+
+.sa-profile-anchor {
+  anchor-name: --sa-profile-trigger;
 }
 
 .sa-badge-count {
@@ -2759,11 +2772,21 @@ dialog.mobile-drawer[open][data-closing]::backdrop {
   cursor: pointer;
   font-weight: 600;
   font-size: 0.84rem;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 140ms ease;
 }
 
 .sa-avatar-chip:hover {
   background: var(--bg-subtle);
   border-color: var(--border-strong);
+  box-shadow: var(--shadow-sm);
+}
+
+.sa-avatar-chip:active {
+  transform: scale(0.975);
 }
 
 .sa-avatar-dot {
@@ -2792,7 +2815,7 @@ dialog.mobile-drawer[open][data-closing]::backdrop {
   box-shadow: var(--shadow-md);
   transform-origin: top right;
   opacity: 0;
-  transition-property: opacity, transform, filter, display, overlay;
+  transition-property: opacity, transform, display, overlay;
   transition-duration: 210ms;
   transition-timing-function: ease-out;
   transition-timing-function: linear(0, 0.45 15%, 1.04 42%, 0.99 72%, 1);
@@ -2802,7 +2825,6 @@ dialog.mobile-drawer[open][data-closing]::backdrop {
 @media (prefers-reduced-motion: no-preference) {
   .sa-popover-card {
     transform: translateY(-8px) scale(0.95);
-    filter: blur(8px);
   }
 }
 
@@ -2819,13 +2841,11 @@ dialog.mobile-drawer[open][data-closing]::backdrop {
 @media (prefers-reduced-motion: no-preference) {
   .sa-popover-card:is(:popover-open, .\:popover-open) {
     transform: translateY(0) scale(1);
-    filter: blur(0px);
   }
 
   @starting-style {
     .sa-popover-card:is(:popover-open, .\:popover-open) {
       transform: translateY(-8px) scale(0.95);
-      filter: blur(8px);
     }
   }
 }
@@ -2858,6 +2878,24 @@ dialog.mobile-drawer[open][data-closing]::backdrop {
   }
 }
 
+@supports (position-area: block-end) {
+  .sa-bell-popover {
+    position-anchor: --sa-bell-trigger;
+    inset: auto;
+    margin: 0.5rem 0 0;
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+
+  .sa-profile-popover {
+    position-anchor: --sa-profile-trigger;
+    inset: auto;
+    margin: 0.5rem 0 0;
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+}
+
 .sa-popover-head {
   display: flex;
   justify-content: space-between;
@@ -2881,6 +2919,19 @@ dialog.mobile-drawer[open][data-closing]::backdrop {
   flex-direction: column;
   gap: 0.15rem;
   font-size: 0.82rem;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sa-popover-item:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
+}
+
+.sa-popover-item:active {
+  transform: scale(0.985);
 }
 
 .sa-popover-item span {
@@ -2889,7 +2940,7 @@ dialog.mobile-drawer[open][data-closing]::backdrop {
 }
 
 .sa-main-content {
-  padding: 1.45rem;
+  padding: 1.45rem 1.45rem 5rem;
   max-inline-size: 1380px;
   inline-size: 100%;
   margin-inline: auto;
@@ -3047,6 +3098,7 @@ dialog.mobile-drawer[open][data-closing]::backdrop {
   block-size: 100%;
   background: var(--accent);
   border-radius: 4px;
+  transition: inline-size 300ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .sa-activity-list {
@@ -3065,6 +3117,11 @@ dialog.mobile-drawer[open][data-closing]::backdrop {
   border: 1px solid var(--border-subtle);
   background: var(--bg-canvas);
   text-align: start;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 140ms ease;
 }
 
 .sa-activity-row {
@@ -3074,6 +3131,12 @@ dialog.mobile-drawer[open][data-closing]::backdrop {
 .sa-activity-row:hover {
   border-color: var(--border-strong);
   background: var(--bg-hover);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-1px);
+}
+
+.sa-activity-row:active {
+  transform: scale(0.99);
 }
 
 .sa-activity-row strong,
@@ -3116,8 +3179,8 @@ dialog.mobile-drawer[open][data-closing]::backdrop {
 
 .sa-filters-row .field-select {
   inline-size: auto;
-  min-inline-size: 145px;
-  flex: 0 1 auto;
+  min-inline-size: min(100%, 145px);
+  flex: 1 1 145px;
 }
 
 .sa-plans-grid {
