@@ -630,16 +630,11 @@ export function LandingPage({
           </div>
         ) : null}
 
-        {/* HERO: Human-Crafted Typography, Cobalt Ambient Light & Interactive Desk */}
+        {/* HERO: Editorial Copy + Attractive Gym Equipment Photography */}
         <section className="lp-hero" aria-labelledby="hero-heading">
           <div className="lp-hero-glow" aria-hidden="true" />
           <div className="lp-container lp-hero-grid">
             <div className="lp-hero-copy">
-              <div className="lp-live-pill">
-                <span className="lp-pulse-dot" aria-hidden="true" />
-                <span>Fitsync Gym Desk · Built for Indian clubs</span>
-              </div>
-
               <h1 id="hero-heading" className="lp-hero-title">
                 Run your gym floor, renewals, and INR desk—in rhythm.
               </h1>
@@ -682,32 +677,25 @@ export function LandingPage({
               </dl>
             </div>
 
-            {/* Right Hero Column: Dedicated FIT SYNC Brand Logo Stage */}
-            <div className="lp-hero-logo-stage" aria-label={`${brandName} official brand mark`}>
-              <div className="lp-logo-stage-aura" aria-hidden="true" />
-              <div className="lp-logo-medallion">
-                <img
-                  src="/images/fitsync-logo.png"
-                  alt="FIT SYNC gym management logo"
-                  width={260}
-                  height={260}
-                  loading="eager"
-                  decoding="async"
-                />
-              </div>
-              <div className="lp-logo-stage-footer">
-                <div>
-                  <strong>{brandName}</strong>
-                  <span>Reception · Renewals · INR Ledger</span>
-                </div>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => handleNavClick('/', 'section-desk-preview')}
-                >
-                  Live Desk ↓
-                </button>
-              </div>
+            {/* Right Hero Column: Attractive Architectural Gym Equipment Photography */}
+            <div className="lp-hero-photo-stage">
+              <img
+                src="/images/hero-gym-equipment.jpg"
+                alt="Modern strength rack, barbell lifting platform, and kettlebells inside a contemporary fitness studio"
+                width={960}
+                height={540}
+                loading="eager"
+                decoding="async"
+                className="lp-hero-photo-img"
+              />
+              <div className="lp-hero-photo-scrim" aria-hidden="true" />
+              <button
+                type="button"
+                className="lp-hero-photo-jump"
+                onClick={() => handleNavClick('/', 'section-desk-preview')}
+              >
+                <span>Live Desk Preview ↓</span>
+              </button>
             </div>
           </div>
         </section>

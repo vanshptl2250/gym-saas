@@ -2,7 +2,6 @@ import { useEffect, useId, useState, type FormEvent } from 'react';
 import type { SchemaHealth, WorkspaceSetupPrompt } from '../services/gymService';
 import { gymService, ServiceError } from '../services/serviceManager';
 import type { SessionContext } from '../types/domain';
-import { IconCheck, IconShield } from './Icons';
 import { PasswordInput } from './PasswordInput';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -172,72 +171,18 @@ export function LoginView({
     <div className="auth-page">
       <main className="auth-main">
         <div className="auth-shell">
-          <aside className="auth-hero" aria-label="Gym OS overview">
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBlockEnd: '1.75rem' }}>
-                <span
-                  className="brand-badge"
-                  style={{ boxShadow: 'none', border: '1px solid rgba(255,255,255,0.12)' }}
-                  aria-hidden="true"
-                >
-                  <img src="/images/fitsync-logo.png" alt="" className="brand-logo-img" />
-                </span>
-                <div>
-                  <div style={{ fontSize: '1.15rem', fontWeight: 700, fontFamily: 'var(--font-display)' }}>GYM OS</div>
-                  <div style={{ fontSize: '0.78rem', color: 'rgba(243,244,246,0.68)' }}>
-                    Reception &amp; INR Ledger
-                  </div>
-                </div>
-              </div>
-
-              <h2
-                style={{
-                  margin: 0,
-                  fontFamily: 'var(--font-display)',
-                  fontSize: 'clamp(1.45rem, 1.2rem + 0.8vw, 1.9rem)',
-                  lineHeight: 1.15,
-                  letterSpacing: '-0.025em',
-                  fontWeight: 700,
-                }}
-              >
-                Dependable desk software built for daily gym check-ins.
-              </h2>
-
-              <ul className="auth-hero-list">
-                <li>
-                  <IconCheck />
-                  <span>
-                    <strong>Exact INR paise ledger:</strong> Zero floating-point rounding drift,
-                    manual receipts, and auditable reversals.
-                  </span>
-                </li>
-                <li>
-                  <IconCheck />
-                  <span>
-                    <strong>Separate validity &amp; dues:</strong> Track active plans with pending
-                    dues or expired paid plans cleanly.
-                  </span>
-                </li>
-                <li>
-                  <IconCheck />
-                  <span>
-                    <strong>Fast morning desk check-in:</strong> Search by name, code, or mobile
-                    digits with once-per-day attendance protection &amp; previous-day logging.
-                  </span>
-                </li>
-                <li>
-                  <IconShield />
-                  <span>
-                    <strong>Isolated tenant security:</strong> Enforced by database Row Level
-                    Security &amp; staff role permissions.
-                  </span>
-                </li>
-              </ul>
+          <aside className="auth-hero" aria-label="FitSync Gym OS">
+            <div className="auth-hero-upper-logo">
+              <span className="auth-hero-logo-box">
+                <img src="/images/fitsync-logo.png" alt="FIT SYNC" className="auth-hero-logo-img" />
+              </span>
             </div>
 
-            <div style={{ fontSize: '0.8125rem', opacity: 0.8, paddingBlockStart: '1.25rem', borderBlockStart: '1px solid rgba(255,255,255,0.18)' }}>
-              Built for Indian fitness studios • INR (₹) • IST (Asia/Kolkata)
-            </div>
+            <h2 className="auth-hero-bottom-headline">
+              {authTab === 'signup'
+                ? 'Launch your gym workspace and front desk in minutes.'
+                : 'Dependable desk software for daily check-ins, renewals & INR receipts.'}
+            </h2>
           </aside>
 
           <section className="auth-card" aria-labelledby="auth-heading">
