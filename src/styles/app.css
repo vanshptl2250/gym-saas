@@ -210,17 +210,23 @@ textarea {
 }
 
 .brand-badge:has(.brand-logo-img) {
+  display: block;
+  inline-size: 4rem;
+  block-size: 2.3rem;
   background: #ffffff;
-  padding: 4px;
+  color: #101319;
+  color-scheme: only light;
+  padding: 0;
   overflow: hidden;
   border: 1px solid var(--border-subtle);
-  box-shadow: var(--shadow-xs);
+  box-shadow: 0 4px 12px -4px rgba(17, 82, 212, 0.22);
 }
 
 .brand-logo-img {
   inline-size: 100%;
   block-size: 100%;
-  object-fit: contain;
+  object-fit: cover;
+  object-position: 50% 60%;
   display: block;
 }
 
@@ -2509,57 +2515,108 @@ dialog.modal-dialog[open][data-closing]::backdrop {
 
 @media (min-width: 880px) {
   .auth-shell {
-    grid-template-columns: 1.02fr 1fr;
+    grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr);
   }
 
   .auth-hero {
+    position: relative;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    background-color: #0d1118;
-    background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px);
-    background-size: 20px 20px;
-    color: #f3f4f6;
+    color-scheme: only dark;
+    background-color: #0b101b;
+    background-image:
+      radial-gradient(ellipse 85% 60% at 32% 24%, rgba(37, 99, 235, 0.34), transparent 68%),
+      radial-gradient(circle at 82% 88%, rgba(56, 189, 248, 0.14), transparent 55%),
+      radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+      linear-gradient(155deg, #0b101b 0%, #10192d 54%, #090d16 100%);
+    background-size: auto, auto, 20px 20px, auto;
+    color: #f8fafc;
     border-radius: 0;
-    padding: 2.35rem 2.25rem;
+    padding: 2.5rem 2.35rem;
     box-shadow: none;
-    border-inline-end: 1px solid rgba(255, 255, 255, 0.08);
+    border-inline-end: 1px solid rgba(255, 255, 255, 0.09);
   }
 }
 
 .auth-hero-upper-logo {
+  position: relative;
   display: flex;
   align-items: flex-start;
+  padding-block-start: 0.35rem;
+}
+
+.auth-hero-logo-stage {
+  position: relative;
+  display: inline-block;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  padding: 10px;
+  border-radius: 24px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.04));
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    0 28px 56px -14px rgba(17, 82, 212, 0.45),
+    0 14px 32px -12px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 240ms ease;
+}
+
+.auth-hero-logo-stage:hover {
+  transform: translateY(-2px) scale(1.015);
+  box-shadow:
+    0 32px 64px -14px rgba(37, 99, 235, 0.56),
+    0 16px 36px -12px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
 }
 
 .auth-hero-logo-box {
-  inline-size: 96px;
-  block-size: 96px;
-  border-radius: 20px;
+  display: block;
+  inline-size: 268px;
+  max-inline-size: 100%;
+  block-size: 152px;
+  border-radius: 17px;
+  color-scheme: only light;
   background: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  padding: 10px;
-  display: grid;
-  place-items: center;
-  box-shadow: 0 18px 36px -12px rgba(0, 0, 0, 0.55);
+  color: #101319;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  padding: 0;
+  overflow: hidden;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.24);
 }
 
 .auth-hero-logo-img {
   inline-size: 100%;
   block-size: 100%;
-  object-fit: contain;
+  object-fit: cover;
+  object-position: 50% 60%;
   display: block;
 }
 
 .auth-hero-bottom-headline {
+  position: relative;
   margin: 0;
   margin-block-start: auto;
+  padding-block-start: 1.35rem;
   font-family: var(--font-display);
-  font-size: clamp(1.5rem, 1.2rem + 0.9vw, 2rem);
-  line-height: 1.15;
+  font-size: clamp(1.55rem, 1.24rem + 0.92vw, 2.05rem);
+  line-height: 1.14;
   letter-spacing: -0.028em;
   font-weight: 800;
   color: #ffffff;
+  max-inline-size: 20ch;
+}
+
+.auth-hero-bottom-headline::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: 46px;
+  block-size: 3px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #60a5fa, #3b82f6);
 }
 
 .auth-hero-list {
@@ -2601,6 +2658,14 @@ dialog.modal-dialog[open][data-closing]::backdrop {
   border-radius: 0;
   box-shadow: none;
   padding: clamp(1.35rem, 3vw, 2.25rem);
+}
+
+@media (max-width: 879px) {
+  .auth-card .brand-badge:has(.brand-logo-img) {
+    inline-size: 4.55rem;
+    block-size: 2.55rem;
+    border-radius: 12px;
+  }
 }
 
 .password-wrap {
@@ -4011,23 +4076,79 @@ progress.import-progress::-moz-progress-bar {
 }
 
 @media print {
-  body * {
-    visibility: hidden;
+  @page {
+    size: auto;
+    margin: 14mm;
   }
 
-  .receipt-print-area,
-  .receipt-print-area * {
-    visibility: visible;
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    color-scheme: only light !important;
+    block-size: auto !important;
+    min-block-size: 0 !important;
+    overflow: visible !important;
+  }
+
+  body:has(.receipt-print-area)
+    *:not(.receipt-print-area):not(.receipt-print-area *):not(:has(.receipt-print-area)) {
+    display: none !important;
+  }
+
+  #root :is(div, main, section, dialog):has(.receipt-print-area) {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    inline-size: 100% !important;
+    max-inline-size: none !important;
+    block-size: auto !important;
+    max-block-size: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    transform: none !important;
+    filter: none !important;
+    opacity: 1 !important;
+    overflow: visible !important;
+  }
+
+  dialog.modal-dialog:has(.receipt-print-area)::backdrop {
+    display: none !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
   }
 
   .receipt-print-area {
-    position: fixed;
-    inset: 0;
-    inline-size: 100%;
-    padding: 1.25rem;
-    border: 0;
-    background: #ffffff;
-    color: #0f172a;
+    --bg-surface: #ffffff;
+    --bg-subtle: #f1f5f9;
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+    --border-subtle: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --warning-soft: #fef3c7;
+    --warning-border: #fcd34d;
+    --alert-warn-ink: #78350f;
+    --success-soft: #dcfce7;
+    --success: #047857;
+    --danger-soft: #fee2e2;
+    --danger: #dc2626;
+    color-scheme: only light !important;
+    position: static !important;
+    inline-size: 100% !important;
+    max-inline-size: 100% !important;
+    padding: 1.25rem !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 12px !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    break-inside: avoid;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 
   .no-print {

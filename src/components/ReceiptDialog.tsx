@@ -1,8 +1,11 @@
-import { formatIndiaDate, formatIndiaDateTime } from '../lib/date';
-import { formatInrFromPaise } from '../lib/money';
-import { formatPhoneDisplay } from '../lib/phone';
-import { formatPaymentMethod } from '../lib/paymentMethod';
+import { useState } from 'react';
+import {
+  buildReceiptDocumentData,
+  downloadReceiptPdf,
+  printReceiptInCleanFrame,
+} from '../lib/receiptPdf';
 import type { GymTenant, PaymentView } from '../types/domain';
+import { IconDownload, IconPrinter } from './Icons';
 import { ModalDialog } from './ModalDialog';
 
 interface ReceiptDialogProps {
@@ -12,98 +15,116 @@ interface ReceiptDialogProps {
 }
 
 export function ReceiptDialog({ payment, gym, onClose }: ReceiptDialogProps) {
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
+
+  const docData = payment ? buildReceiptDocumentData(payment, gym) : null;
+
+  async function handleDownloadPdf() {
+    if (!payment) return;
+    setPdfError(null);
+    setDownloadingPdf(true);
+    try {
+      await downloadReceiptPdf(payment, gym);
+    } catch (err) {
+      setPdfError(err instanceof Error ? err.message : 'Unable to generate PDF receipt right now.');
+    } finally {
+      setDownloadingPdf(false);
+    }
+  }
+
+  function handlePrintReceipt() {
+    if (!payment) return;
+    setPdfError(null);
+    const printedInFrame = printReceiptInCleanFrame(payment, gym);
+    if (!printedInFrame) {
+      window.print();
+    }
+  }
+
   return (
     <ModalDialog
       open={Boolean(payment)}
-      title={payment?.entry_type === 'reversal' ? 'Audit Reversal Voucher' : 'Payment Receipt'}
+      title={docData?.title ?? 'Payment Receipt'}
       onClose={onClose}
       footer={
         <>
           <button type="button" className="btn btn-secondary" onClick={onClose}>
             Close
           </button>
-          <button type="button" className="btn btn-primary" onClick={() => window.print()}>
-            Print Receipt
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={!payment || downloadingPdf}
+            onClick={() => void handleDownloadPdf()}
+          >
+            <IconDownload />
+            <span>{downloadingPdf ? 'Generating PDF…' : 'Download PDF'}</span>
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={!payment}
+            onClick={handlePrintReceipt}
+          >
+            <IconPrinter />
+            <span>Print / Save PDF</span>
           </button>
         </>
       }
     >
-      {payment ? (
-        <div className="receipt-sheet receipt-print-area">
-          <div className="receipt-head">
-            <div>
-              <div style={{ fontSize: '1.125rem', fontWeight: 800 }}>{gym.name}</div>
-              <div style={{ fontSize: '0.84375rem', color: 'var(--text-secondary)' }}>
-                {gym.city} • {formatPhoneDisplay(gym.phone, gym.phone_country_code)}
-              </div>
+      {docData ? (
+        <div className="form-stack">
+          {pdfError ? (
+            <div className="alert alert-error no-print" role="alert">
+              <span>{pdfError}</span>
             </div>
-            <div style={{ textAlign: 'end' }}>
-              <span
-                className={`badge ${payment.entry_type === 'reversal' ? 'badge-danger' : 'badge-success'}`}
-                style={{ marginBlockEnd: '0.25rem' }}
-              >
-                {payment.entry_type === 'reversal' ? 'Audit Reversal' : 'Manual Receipt'}
-              </span>
-              <div className="mono" style={{ fontWeight: 700, fontSize: '0.92rem' }}>
-                {payment.receipt_number}
-              </div>
-              <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
-                {formatIndiaDate(payment.payment_date)}
-              </div>
-            </div>
-          </div>
+          ) : null}
 
-          <dl className="receipt-rows">
-            <div className="receipt-row">
-              <dt>Member</dt>
-              <dd>
-                {payment.member_name} ({payment.member_code})
-              </dd>
-            </div>
-            {payment.member_phone ? (
-              <div className="receipt-row">
-                <dt>Mobile</dt>
-                <dd className="tabular-nums">
-                  {formatPhoneDisplay(payment.member_phone, payment.member_phone_country_code)}
-                </dd>
+          <div className="receipt-sheet receipt-print-area">
+            <div className="receipt-head">
+              <div>
+                <div style={{ fontSize: '1.125rem', fontWeight: 800 }}>{docData.gymName}</div>
+                <div style={{ fontSize: '0.84375rem', color: 'var(--text-secondary)' }}>
+                  {docData.gymSubline}
+                </div>
               </div>
-            ) : null}
-            <div className="receipt-row">
-              <dt>Membership Plan</dt>
-              <dd>{payment.plan_name ?? 'General account payment'}</dd>
-            </div>
-            <div className="receipt-row">
-              <dt>Payment Mode</dt>
-              <dd>{formatPaymentMethod(payment.method, 'long')}</dd>
-            </div>
-            <div className="receipt-row">
-              <dt>Reference / UTR</dt>
-              <dd className="mono">{payment.reference || '—'}</dd>
-            </div>
-            <div className="receipt-row">
-              <dt>Recorded By</dt>
-              <dd>{payment.recorded_by_name}</dd>
-            </div>
-            <div className="receipt-row">
-              <dt>Recorded At (IST)</dt>
-              <dd className="tabular-nums">{formatIndiaDateTime(payment.created_at)}</dd>
-            </div>
-            {payment.notes ? (
-              <div className="receipt-row">
-                <dt>Notes</dt>
-                <dd style={{ fontWeight: 400 }}>{payment.notes}</dd>
+              <div style={{ textAlign: 'end' }}>
+                <span
+                  className={`badge ${docData.isReversal ? 'badge-danger' : 'badge-success'}`}
+                  style={{ marginBlockEnd: '0.25rem' }}
+                >
+                  {docData.badgeText}
+                </span>
+                <div className="mono" style={{ fontWeight: 700, fontSize: '0.92rem' }}>
+                  {docData.receiptNumber}
+                </div>
+                <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
+                  {docData.dateLabel}
+                </div>
               </div>
-            ) : null}
-          </dl>
+            </div>
 
-          <div className="receipt-total tabular-nums">
-            <span>{payment.entry_type === 'reversal' ? 'Reversed Amount' : 'Amount Received'}</span>
-            <span>{formatInrFromPaise(payment.amount_paise, { showDecimals: 'always' })}</span>
-          </div>
+            <dl className="receipt-rows">
+              {docData.rows.map((row) => (
+                <div key={row.label} className="receipt-row">
+                  <dt>{row.label}</dt>
+                  <dd
+                    className={row.mono ? 'mono' : 'tabular-nums'}
+                    style={row.label === 'Notes' ? { fontWeight: 400 } : undefined}
+                  >
+                    {row.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
 
-          <div className="receipt-disclaimer">
-            Manual reception entry only — not payment gateway verified. Keep this receipt for desk
-            reconciliation.
+            <div className="receipt-total tabular-nums">
+              <span>{docData.totalLabel}</span>
+              <span>{docData.totalAmount}</span>
+            </div>
+
+            <div className="receipt-disclaimer">{docData.disclaimer}</div>
           </div>
         </div>
       ) : null}

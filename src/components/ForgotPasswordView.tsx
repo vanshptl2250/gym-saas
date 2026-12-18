@@ -172,7 +172,12 @@ export function ForgotPasswordView({
               >
                 <span className="brand-mark">
                   <span className="brand-badge" aria-hidden="true">
-                    <img src="/images/fitsync-logo.png" alt="" className="brand-logo-img" />
+                    <img
+                      src="/images/fitsync-logo.png"
+                      alt=""
+                      fetchPriority="high"
+                      className="brand-logo-img"
+                    />
                   </span>
                   <span style={{ fontWeight: 800 }}>GYM OS</span>
                 </span>

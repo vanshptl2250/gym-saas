@@ -173,9 +173,16 @@ export function LoginView({
         <div className="auth-shell">
           <aside className="auth-hero" aria-label="FitSync Gym OS">
             <div className="auth-hero-upper-logo">
-              <span className="auth-hero-logo-box">
-                <img src="/images/fitsync-logo.png" alt="FIT SYNC" className="auth-hero-logo-img" />
-              </span>
+              <div className="auth-hero-logo-stage">
+                <span className="auth-hero-logo-box">
+                  <img
+                    src="/images/fitsync-logo.png"
+                    alt="FIT SYNC"
+                    fetchPriority="high"
+                    className="auth-hero-logo-img"
+                  />
+                </span>
+              </div>
             </div>
 
             <h2 className="auth-hero-bottom-headline">
@@ -189,7 +196,12 @@ export function LoginView({
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', marginBlockEnd: '1rem', flexWrap: 'wrap' }}>
               <div className="brand-mark">
                 <span className="brand-badge" aria-hidden="true">
-                  <img src="/images/fitsync-logo.png" alt="" className="brand-logo-img" />
+                  <img
+                    src="/images/fitsync-logo.png"
+                    alt=""
+                    fetchPriority="high"
+                    className="brand-logo-img"
+                  />
                 </span>
                 <div>
                   <div style={{ fontSize: '1.125rem' }}>GYM OS</div>
