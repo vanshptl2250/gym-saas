@@ -1,13 +1,21 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { IconMoon, IconSun } from './Icons';
 
 const STORAGE_KEY = 'color-scheme';
 
+interface ViewTransitionLike {
+  ready: Promise<void>;
+}
+
+type DocumentWithViewTransition = Document & {
+  startViewTransition?: (updateCallback: () => void) => ViewTransitionLike;
+};
+
 function getRenderedTheme(): 'light' | 'dark' {
   if (typeof document === 'undefined') return 'light';
   const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
-  const content = meta?.content;
-  if (content === 'dark') {
+  if (meta?.content === 'dark') {
     return 'dark';
   }
   return 'light';
@@ -30,6 +38,8 @@ interface ThemeToggleProps {
 
 export function ThemeToggle({ compact = false }: ThemeToggleProps) {
   const [isDark, setIsDark] = useState(() => getRenderedTheme() === 'dark');
+  const [isPulsing, setIsPulsing] = useState(false);
+  const pulseTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     try {
@@ -62,11 +72,13 @@ export function ThemeToggle({ compact = false }: ThemeToggleProps) {
     return () => {
       window.removeEventListener('storage', onStorage);
       observer?.disconnect();
+      if (pulseTimerRef.current !== null) {
+        window.clearTimeout(pulseTimerRef.current);
+      }
     };
   }, []);
 
-  function handleToggle() {
-    const next = getRenderedTheme() === 'dark' ? 'light' : 'dark';
+  function commitTheme(next: 'light' | 'dark') {
     try {
       if (next === 'light') {
         localStorage.removeItem(STORAGE_KEY);
@@ -80,18 +92,82 @@ export function ThemeToggle({ compact = false }: ThemeToggleProps) {
     setIsDark(next === 'dark');
   }
 
+  function handleToggle(event: MouseEvent<HTMLButtonElement>) {
+    const next: 'light' | 'dark' = getRenderedTheme() === 'dark' ? 'light' : 'dark';
+
+    setIsPulsing(true);
+    if (pulseTimerRef.current !== null) {
+      window.clearTimeout(pulseTimerRef.current);
+    }
+    pulseTimerRef.current = window.setTimeout(() => {
+      setIsPulsing(false);
+    }, 460);
+
+    const doc = document as DocumentWithViewTransition;
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    if (typeof doc.startViewTransition !== 'function' || prefersReducedMotion) {
+      commitTheme(next);
+      return;
+    }
+
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = event.clientX > 0 ? event.clientX : rect.left + rect.width / 2;
+    const y = event.clientY > 0 ? event.clientY : rect.top + rect.height / 2;
+    const endRadius = Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y),
+    );
+
+    try {
+      const transition = doc.startViewTransition(() => {
+        flushSync(() => {
+          commitTheme(next);
+        });
+      });
+
+      void transition.ready.then(() => {
+        document.documentElement.animate(
+          {
+            clipPath: [
+              `circle(0px at ${x}px ${y}px)`,
+              `circle(${endRadius}px at ${x}px ${y}px)`,
+            ],
+          },
+          {
+            duration: 460,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            pseudoElement: '::view-transition-new(root)',
+          },
+        );
+      }).catch(() => {
+        // Ignore cancelled transitions on rapid consecutive clicks.
+      });
+    } catch {
+      commitTheme(next);
+    }
+  }
+
   return (
     <button
       type="button"
       role="switch"
       aria-checked={isDark}
       aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-      className={compact ? 'theme-switch-btn theme-switch-compact' : 'theme-switch-btn'}
+      className={`${compact ? 'theme-switch-btn theme-switch-compact' : 'theme-switch-btn'}${isPulsing ? ' is-pulsing' : ''}`}
       data-theme={isDark ? 'dark' : 'light'}
       onClick={handleToggle}
-      title={isDark ? 'Dark mode active — switch to Light' : 'Light mode active — switch to Dark'}
+      title={isDark ? 'Night mode active — click for Daylight' : 'Daylight mode active — click for Night'}
     >
       <span className="theme-track" aria-hidden="true">
+        <span className="theme-sky-cloud" />
+        <span className="theme-sky-stars">
+          <i />
+          <i />
+          <i />
+        </span>
         <span className="theme-thumb">
           <span className="theme-thumb-sun">
             <IconSun width="14" height="14" />
@@ -101,7 +177,7 @@ export function ThemeToggle({ compact = false }: ThemeToggleProps) {
           </span>
         </span>
       </span>
-      {!compact ? <span className="theme-mode-name">{isDark ? 'Dark' : 'Light'}</span> : null}
+      {!compact ? <span className="theme-mode-name">{isDark ? 'Night' : 'Day'}</span> : null}
     </button>
   );
 }
