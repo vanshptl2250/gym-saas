@@ -153,28 +153,24 @@ export function ThemeToggle({ compact = false }: ThemeToggleProps) {
   return (
     <button
       type="button"
-      role="switch"
-      aria-checked={isDark}
+      aria-pressed={isDark}
       aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
       className={`${compact ? 'theme-switch-btn theme-switch-compact' : 'theme-switch-btn'}${isPulsing ? ' is-pulsing' : ''}`}
       data-theme={isDark ? 'dark' : 'light'}
       onClick={handleToggle}
       title={isDark ? 'Night mode active — click for Daylight' : 'Daylight mode active — click for Night'}
     >
-      <span className="theme-track" aria-hidden="true">
-        <span className="theme-sky-cloud" />
+      <span className="theme-orb" aria-hidden="true">
         <span className="theme-sky-stars">
           <i />
           <i />
           <i />
         </span>
-        <span className="theme-thumb">
-          <span className="theme-thumb-sun">
-            <IconSun width="14" height="14" />
-          </span>
-          <span className="theme-thumb-moon">
-            <IconMoon width="14" height="14" />
-          </span>
+        <span className="theme-thumb-sun">
+          <IconSun width="19" height="19" />
+        </span>
+        <span className="theme-thumb-moon">
+          <IconMoon width="18" height="18" />
         </span>
       </span>
       {!compact ? <span className="theme-mode-name">{isDark ? 'Night' : 'Day'}</span> : null}
