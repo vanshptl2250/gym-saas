@@ -225,7 +225,7 @@
 .lp-nav-trigger[aria-expanded='true'] {
   background: var(--bg-popover-glass);
   background-image: radial-gradient(
-    90px circle at var(--gx, 50%) var(--gy, 50%),
+    90px circle at 50% 50%,
     rgba(59, 130, 246, 0.14),
     transparent 74%
   );
@@ -359,7 +359,7 @@
 .lp-mega-item:hover {
   background: var(--bg-popover-glass);
   background-image: radial-gradient(
-    180px circle at var(--gx, 50%) var(--gy, 50%),
+    180px circle at 50% 50%,
     rgba(59, 130, 246, 0.14),
     transparent 74%
   );
@@ -539,7 +539,7 @@
 .lp-nav-links a:hover {
   background: var(--bg-popover-glass);
   background-image: radial-gradient(
-    90px circle at var(--gx, 50%) var(--gy, 50%),
+    90px circle at 50% 50%,
     rgba(59, 130, 246, 0.14),
     transparent 74%
   );
@@ -2473,7 +2473,7 @@
 .sa-nav-btn:hover {
   background: var(--bg-popover-glass);
   background-image: radial-gradient(
-    140px circle at var(--gx, 50%) var(--gy, 50%),
+    140px circle at 50% 50%,
     rgba(59, 130, 246, 0.14),
     transparent 74%
   );
@@ -3008,7 +3008,7 @@ dialog.mobile-drawer[open][data-closing]::backdrop {
 .sa-popover-item:hover {
   background: var(--bg-popover-glass);
   background-image: radial-gradient(
-    180px circle at var(--gx, 50%) var(--gy, 50%),
+    180px circle at 50% 50%,
     rgba(59, 130, 246, 0.14),
     transparent 74%
   );
