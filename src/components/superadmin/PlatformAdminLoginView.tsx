@@ -234,7 +234,7 @@ export function PlatformAdminLoginView({
                       fontWeight: 500,
                     }}
                   >
-                    Platform Admin
+                    FitSync · Platform Admin
                   </div>
                 </div>
               </div>

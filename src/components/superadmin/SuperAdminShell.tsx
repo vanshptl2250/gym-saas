@@ -224,6 +224,7 @@ export function SuperAdminShell({
     };
   }, [closeMobileDrawer]);
 
+  const appName = snapshot?.settings.platform_name || 'GYM OS';
   const pageTitle =
     activeSection === 'gym-detail' && selectedGymName
       ? selectedGymName
@@ -247,9 +248,9 @@ export function SuperAdminShell({
                   <img src="/images/fitsync-logo.png" alt="" className="brand-logo-img" />
                 </span>
                 <span>
-                  <span style={{ display: 'block', fontSize: '1rem', fontWeight: 800 }}>GYM OS</span>
+                  <span style={{ display: 'block', fontSize: '1rem', fontWeight: 800 }}>{appName}</span>
                   <span style={{ display: 'block', fontSize: '0.72rem', color: 'var(--accent-text)', fontWeight: 700 }}>
-                    Super Admin
+                    FitSync · Super Admin
                   </span>
                 </span>
               </span>
@@ -350,6 +351,12 @@ export function SuperAdminShell({
             </button>
 
             <div>
+              <div className="sa-topbar-brand">
+                <span className="brand-badge" aria-hidden="true">
+                  <img src="/images/fitsync-logo.png" alt="" className="brand-logo-img" />
+                </span>
+                <span>{appName}</span>
+              </div>
               <nav aria-label="Breadcrumbs" className="sa-breadcrumbs">
                 <ol>
                   <li>
@@ -360,7 +367,7 @@ export function SuperAdminShell({
                         onNavigateSection('overview');
                       }}
                     >
-                      Platform Admin
+                      {appName} · FitSync
                     </a>
                   </li>
                   {activeSection === 'gym-detail' ? (

@@ -432,14 +432,40 @@ textarea {
   transition:
     background-color 180ms ease,
     border-color 180ms ease,
-    box-shadow 220ms ease,
+    box-shadow 240ms ease,
+    backdrop-filter 220ms ease,
     transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.theme-switch-btn::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 999px;
+  background: radial-gradient(
+    circle at var(--gx, 50%) var(--gy, 50%),
+    rgba(59, 130, 246, 0.45),
+    rgba(14, 165, 233, 0.18) 60%,
+    transparent 80%
+  );
+  filter: blur(11px);
+  opacity: 0;
+  pointer-events: none;
+  z-index: -1;
+  transition: opacity 220ms ease;
 }
 
 .theme-switch-btn:hover {
   border-color: var(--accent);
-  box-shadow: 0 8px 22px -4px rgba(19, 102, 241, 0.34);
-  transform: translateY(-2px) scale(1.04);
+  backdrop-filter: blur(26px) saturate(190%);
+  box-shadow:
+    0 8px 24px -4px rgba(19, 102, 241, 0.38),
+    0 0 18px rgba(59, 130, 246, 0.24);
+  transform: translateY(-2px) scale(1.05);
+}
+
+.theme-switch-btn:hover::before {
+  opacity: 0.95;
 }
 
 .theme-switch-btn:active {
@@ -882,9 +908,16 @@ textarea {
 }
 
 .nav-link:hover {
-  background: var(--bg-subtle);
+  background: var(--bg-popover-glass);
+  background-image: radial-gradient(
+    140px circle at var(--gx, 50%) var(--gy, 50%),
+    rgba(59, 130, 246, 0.14),
+    transparent 74%
+  );
+  backdrop-filter: blur(14px) saturate(175%);
+  box-shadow: 0 6px 18px -6px rgba(17, 82, 212, 0.22);
   color: var(--text-primary);
-  transform: translateX(2px);
+  transform: translateX(3px);
 }
 
 .nav-link:active {
@@ -1647,11 +1680,27 @@ dialog.modal-dialog[open][data-closing]::backdrop {
   font-size: 0.825rem;
   font-weight: 600;
   cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    backdrop-filter 180ms ease,
+    box-shadow 180ms ease,
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .filter-pill:hover {
-  background: var(--bg-subtle);
+  background: var(--bg-popover-glass);
+  background-image: radial-gradient(
+    90px circle at var(--gx, 50%) var(--gy, 50%),
+    rgba(59, 130, 246, 0.16),
+    transparent 72%
+  );
+  backdrop-filter: blur(12px) saturate(165%);
+  border-color: var(--accent-border);
+  box-shadow: 0 6px 16px -4px rgba(19, 102, 241, 0.24);
   color: var(--text-primary);
+  transform: translateY(-1px);
 }
 
 .filter-pill[aria-pressed='true'] {
@@ -1758,16 +1807,24 @@ dialog.modal-dialog[open][data-closing]::backdrop {
   min-block-size: 44px;
   padding: 0.5rem 1rem;
   border: 0;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
   background: transparent;
   color: var(--text-secondary);
   font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
   scroll-snap-align: start;
-  transition: color 150ms ease, background-color 150ms ease;
+  transition:
+    color 150ms ease,
+    background-color 160ms ease,
+    backdrop-filter 160ms ease,
+    box-shadow 180ms ease;
 }
 
 .tab-btn:hover {
+  background: var(--bg-popover-glass);
+  backdrop-filter: blur(10px) saturate(160%);
+  box-shadow: 0 -2px 14px -4px rgba(17, 82, 212, 0.2);
   color: var(--text-primary);
 }
 
@@ -2544,7 +2601,7 @@ dialog.modal-dialog[open][data-closing]::backdrop {
   position: relative;
   display: flex;
   align-items: flex-start;
-  padding-block-start: 0.35rem;
+  padding-block-start: 0.25rem;
 }
 
 .auth-hero-logo-stage {
@@ -2552,46 +2609,54 @@ dialog.modal-dialog[open][data-closing]::backdrop {
   display: inline-block;
   inline-size: fit-content;
   max-inline-size: 100%;
-  padding: 10px;
-  border-radius: 24px;
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.04));
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  padding: 12px;
+  border-radius: 26px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.05));
+  border: 1px solid rgba(255, 255, 255, 0.24);
   box-shadow:
-    0 28px 56px -14px rgba(17, 82, 212, 0.45),
-    0 14px 32px -12px rgba(0, 0, 0, 0.65),
-    inset 0 1px 0 rgba(255, 255, 255, 0.24);
-  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 240ms ease;
+    0 30px 64px -14px rgba(17, 82, 212, 0.52),
+    0 16px 36px -12px rgba(0, 0, 0, 0.68),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 260ms ease, border-color 220ms ease;
 }
 
 .auth-hero-logo-stage:hover {
-  transform: translateY(-2px) scale(1.015);
+  transform: translateY(-3px) scale(1.02);
+  border-color: rgba(147, 197, 253, 0.45);
   box-shadow:
-    0 32px 64px -14px rgba(37, 99, 235, 0.56),
-    0 16px 36px -12px rgba(0, 0, 0, 0.72),
-    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+    0 36px 72px -12px rgba(37, 99, 235, 0.64),
+    0 18px 40px -12px rgba(0, 0, 0, 0.74),
+    inset 0 1px 0 rgba(255, 255, 255, 0.36);
 }
 
 .auth-hero-logo-box {
   display: block;
-  inline-size: 268px;
+  inline-size: 316px;
   max-inline-size: 100%;
-  block-size: 152px;
-  border-radius: 17px;
+  block-size: 180px;
+  border-radius: 18px;
   color-scheme: only light;
   background: #ffffff;
   color: #101319;
-  border: 1px solid rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.92);
   padding: 0;
   overflow: hidden;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.24);
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.26);
 }
 
 .auth-hero-logo-img {
   inline-size: 100%;
   block-size: 100%;
   object-fit: cover;
-  object-position: 50% 60%;
+  object-position: 50% 58%;
+  transform: scale(1.08);
+  transform-origin: 50% 56%;
   display: block;
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.auth-hero-logo-stage:hover .auth-hero-logo-img {
+  transform: scale(1.115);
 }
 
 .auth-hero-bottom-headline {
@@ -2660,10 +2725,26 @@ dialog.modal-dialog[open][data-closing]::backdrop {
   padding: clamp(1.35rem, 3vw, 2.25rem);
 }
 
+.auth-card .brand-badge:has(.brand-logo-img) {
+  inline-size: 4.45rem;
+  block-size: 2.5rem;
+  border-radius: 12px;
+}
+
+.auth-card .brand-logo-img {
+  transform: scale(1.06);
+  transform-origin: 50% 56%;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.auth-card .brand-mark:hover .brand-logo-img {
+  transform: scale(1.1);
+}
+
 @media (max-width: 879px) {
   .auth-card .brand-badge:has(.brand-logo-img) {
-    inline-size: 4.55rem;
-    block-size: 2.55rem;
+    inline-size: 4.85rem;
+    block-size: 2.75rem;
     border-radius: 12px;
   }
 }
@@ -4153,5 +4234,132 @@ progress.import-progress::-moz-progress-bar {
 
   .no-print {
     display: none !important;
+  }
+}
+
+/* Google-Developers-Inspired Interactive Cursor Aura & Card Spotlight */
+.cursor-fx-layer {
+  position: fixed;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+  z-index: 95;
+}
+
+.cursor-fx-glow {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: 360px;
+  block-size: 360px;
+  border-radius: 999px;
+  background: radial-gradient(
+    circle,
+    rgba(37, 99, 235, 0.18) 0%,
+    rgba(14, 165, 233, 0.11) 38%,
+    rgba(99, 102, 241, 0.06) 64%,
+    transparent 74%
+  );
+  filter: blur(44px);
+  opacity: 0;
+  transition: opacity 240ms ease, filter 220ms ease;
+  will-change: transform;
+}
+
+.cursor-fx-glow.is-visible {
+  opacity: 0.85;
+}
+
+.cursor-fx-glow.is-hover-control {
+  opacity: 1;
+  filter: blur(36px);
+}
+
+.cursor-fx-halo {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: 38px;
+  block-size: 38px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(59, 130, 246, 0.42);
+  background: radial-gradient(
+    circle,
+    transparent 56%,
+    rgba(59, 130, 246, 0.1) 100%
+  );
+  box-shadow: 0 0 18px rgba(37, 99, 235, 0.2);
+  opacity: 0;
+  transition:
+    opacity 200ms ease,
+    border-color 180ms ease,
+    background 180ms ease,
+    box-shadow 220ms ease;
+  will-change: transform;
+}
+
+.cursor-fx-halo.is-visible {
+  opacity: 0.9;
+}
+
+.cursor-fx-halo.is-hover-control {
+  border-color: rgba(96, 165, 250, 0.82);
+  background: radial-gradient(
+    circle,
+    transparent 60%,
+    rgba(59, 130, 246, 0.18) 100%
+  );
+  box-shadow:
+    0 0 24px rgba(59, 130, 246, 0.38),
+    inset 0 0 12px rgba(96, 165, 250, 0.16);
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :is(
+      .card,
+      .kpi-card,
+      .auth-hero,
+      .lp-bento-cell,
+      .lp-plan-card,
+      .lp-lab-card,
+      .lp-contact-card,
+      .lp-final-cta-card,
+      .lp-preview-subcard,
+      .sa-plan-card,
+      .sa-quick-actions-bar,
+      .sa-activity-row
+    ) {
+    position: relative;
+  }
+
+  :is(
+      .card,
+      .kpi-card,
+      .lp-bento-cell,
+      .lp-plan-card,
+      .lp-lab-card,
+      .lp-contact-card,
+      .lp-final-cta-card,
+      .lp-preview-subcard,
+      .sa-plan-card,
+      .sa-quick-actions-bar,
+      .sa-activity-row
+    )[data-cursor-active='true'] {
+    background-image: radial-gradient(
+      340px circle at var(--gx, 50%) var(--gy, 50%),
+      rgba(59, 130, 246, 0.12),
+      rgba(14, 165, 233, 0.05) 42%,
+      transparent 72%
+    );
+    border-color: var(--accent-border);
+  }
+
+  .auth-hero[data-cursor-active='true'] {
+    background-image:
+      radial-gradient(360px circle at var(--gx, 50%) var(--gy, 50%), rgba(59, 130, 246, 0.24), transparent 62%),
+      radial-gradient(ellipse 85% 60% at 32% 24%, rgba(37, 99, 235, 0.34), transparent 68%),
+      radial-gradient(circle at 82% 88%, rgba(56, 189, 248, 0.14), transparent 55%),
+      radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+      linear-gradient(155deg, #0b101b 0%, #10192d 54%, #090d16 100%);
   }
 }

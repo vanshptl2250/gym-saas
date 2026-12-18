@@ -179,16 +179,18 @@ export function SuperAdminApp() {
   }, [admin, loadAdminSnapshot]);
 
   useEffect(() => {
+    const appName = snapshot?.settings.platform_name || 'GYM OS';
     if (recoveryMode || locationState.section === 'forgot-password') {
-      document.title = SECTION_TITLES['forgot-password'];
+      document.title = `Reset Password | ${appName} · FitSync Platform Admin`;
       return;
     }
     if (!admin) {
-      document.title = 'Platform Admin Sign In | GYM OS';
+      document.title = `Platform Admin Sign In | ${appName} · FitSync`;
       return;
     }
-    document.title = SECTION_TITLES[locationState.section];
-  }, [admin, recoveryMode, locationState.section]);
+    const baseLabel = SECTION_TITLES[locationState.section].split('|')[0]?.trim() || 'Platform Admin';
+    document.title = `${baseLabel} | ${appName} · FitSync Platform Admin`;
+  }, [admin, recoveryMode, locationState.section, snapshot?.settings.platform_name]);
 
   async function handleSignOut() {
     superAdminService.clearRecoveryPending();
@@ -276,7 +278,7 @@ export function SuperAdminApp() {
               <span className="brand-badge" aria-hidden="true">
                 <img src="/images/fitsync-logo.png" alt="" className="brand-logo-img" />
               </span>
-              <span style={{ fontWeight: 800 }}>GYM OS · Platform Admin Security Gate</span>
+              <span style={{ fontWeight: 800 }}>GYM OS · FitSync — Platform Admin Security Gate</span>
             </div>
 
             <div className="alert alert-error" role="alert" style={{ marginBlockEnd: '1rem' }}>
