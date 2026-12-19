@@ -208,6 +208,49 @@ function escapeCsvCell(value: string): string {
   return clean;
 }
 
+export function formatPlatformLabel(raw: string): string {
+  const map: Record<string, string> = {
+    super_admin: 'Super Admin',
+    platform_staff: 'Platform Staff',
+    owner: 'Gym Owner',
+    manager: 'Manager',
+    receptionist: 'Receptionist',
+    trainer: 'Trainer',
+    active: 'Active',
+    suspended: 'Suspended',
+    trialing: 'Trial',
+    past_due: 'Past Due',
+    cancelled: 'Cancelled',
+    succeeded: 'Succeeded',
+    pending: 'Pending',
+    failed: 'Failed',
+    refunded: 'Refunded',
+    open: 'Open',
+    in_progress: 'In Progress',
+    waiting: 'Waiting',
+    resolved: 'Resolved',
+    manual_upi: 'Manual UPI',
+    bank_transfer: 'Bank Transfer',
+    upi: 'UPI',
+    cash: 'Cash',
+    card: 'Card',
+    all_gyms: 'All Gyms',
+    plan_tier: 'Specific Plan',
+    selected_gyms: 'Selected Gyms',
+    announcement: 'Announcement',
+    payment_alert: 'Payment Alert',
+    renewal_reminder: 'Renewal Reminder',
+    registration_alert: 'Registration Alert',
+    maintenance: 'Maintenance',
+  };
+  const key = raw.trim().toLowerCase();
+  if (map[key]) return map[key];
+  return raw
+    .trim()
+    .replace(/[_-]+/g, ' ')
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
 export function serializeTransactionsCsv(transactions: PlatformTransaction[]): string {
   const headers = [
     'Transaction ID',

@@ -269,35 +269,42 @@ export function SuperAdminApp() {
   if (!admin) {
     return (
       <div className="auth-page">
-        <main className="auth-main">
-          <section className="card" style={{ maxInlineSize: '540px', width: '100%' }}>
-            <div className="brand-mark" style={{ marginBlockEnd: '1rem' }}>
+        <header className="auth-topbar">
+          <div className="auth-topbar-inner">
+            <span className="auth-brand-link">
               <span className="brand-badge" aria-hidden="true">
                 <img src="/images/fitsync-logo.png" alt="" className="brand-logo-img" />
               </span>
-              <span style={{ fontWeight: 800 }}>GYM OS Admin</span>
-            </div>
+              <span>GYM OS</span>
+            </span>
+            <span className="auth-role-badge">Platform Admin</span>
+          </div>
+        </header>
 
-            <div className="alert alert-error" role="alert" style={{ marginBlockEnd: '1rem' }}>
-              <IconShield />
-              <div>
-                <strong>{schemaMissing ? 'Setup required' : 'Access Denied'}</strong>
-                <div style={{ marginBlockStart: '0.25rem' }}>
-                  {schemaMissing
-                    ? 'Platform admin setup is not completed for this database.'
-                    : `Signed in as ${signedInEmail}, which is not authorized as an administrator.`}
+        <main className="auth-main">
+          <div className="auth-stage">
+            <section className="auth-card">
+              <div className="alert alert-error" role="alert" style={{ marginBlockEnd: '1rem' }}>
+                <IconShield />
+                <div>
+                  <strong>{schemaMissing ? 'Setup required' : 'Access denied'}</strong>
+                  <div style={{ marginBlockStart: '0.25rem' }}>
+                    {schemaMissing
+                      ? 'Platform admin setup is not completed.'
+                      : `Signed in as ${signedInEmail}, which is not authorized as an administrator.`}
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => void handleSignOut()}
-            >
-              Sign out
-            </button>
-          </section>
+              <button
+                type="button"
+                className="btn btn-primary auth-submit-btn"
+                onClick={() => void handleSignOut()}
+              >
+                Sign out
+              </button>
+            </section>
+          </div>
         </main>
         <div className="theme-floating-bottom-right">
           <ThemeToggle compact />

@@ -8,6 +8,7 @@ import { ThemeToggle } from './ThemeToggle';
 interface LoginViewProps {
   initialTab?: 'signin' | 'signup';
   selectedPlanSlug?: string;
+  onSwitchMode?: (mode: 'signin' | 'signup') => void;
   onBackHome?: () => void;
   onForgotPassword?: () => void;
   onSignedIn: (session: SessionContext) => void;
@@ -17,6 +18,7 @@ interface LoginViewProps {
 export function LoginView({
   initialTab = 'signin',
   selectedPlanSlug,
+  onSwitchMode,
   onBackHome,
   onForgotPassword,
   onSignedIn,
@@ -26,30 +28,29 @@ export function LoginView({
 
   useEffect(() => {
     setAuthTab(initialTab);
+    setTouched({});
+    setErrorMessage(null);
   }, [initialTab]);
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [touched, setTouched] = useState<{
     fullName?: boolean;
     email?: boolean;
     password?: boolean;
-    confirmPassword?: boolean;
   }>({});
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [schemaHealth, setSchemaHealth] = useState<SchemaHealth>({ ready: true });
   const [checkingSchema, setCheckingSchema] = useState(false);
+  const [liveAnnouncement, setLiveAnnouncement] = useState('');
 
   const fullNameErrorId = useId();
   const emailErrorId = useId();
   const passwordErrorId = useId();
   const passwordHintId = useId();
-  const confirmPasswordErrorId = useId();
-  const confirmPasswordHintId = useId();
 
   async function checkSchema() {
     setCheckingSchema(true);
@@ -71,10 +72,18 @@ export function LoginView({
     Boolean(touched.email) && (!emailTrimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrimmed));
   const minPasswordLen = authTab === 'signup' ? 6 : 4;
   const passwordInvalid = Boolean(touched.password) && password.trim().length < minPasswordLen;
-  const confirmPasswordInvalid =
-    authTab === 'signup' &&
-    Boolean(touched.confirmPassword) &&
-    (!confirmPassword || confirmPassword !== password);
+
+  function switchAuthMode(next: 'signin' | 'signup') {
+    setTouched({});
+    setErrorMessage(null);
+    setInfoMessage(null);
+    setLiveAnnouncement('');
+    if (onSwitchMode) {
+      onSwitchMode(next);
+    } else {
+      setAuthTab(next);
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -82,7 +91,6 @@ export function LoginView({
       fullName: authTab === 'signup',
       email: true,
       password: true,
-      confirmPassword: authTab === 'signup',
     });
     setErrorMessage(null);
     setInfoMessage(null);
@@ -99,10 +107,6 @@ export function LoginView({
       document.getElementById('login-password')?.focus();
       return;
     }
-    if (authTab === 'signup' && (!confirmPassword || confirmPassword !== password)) {
-      document.getElementById('login-confirm-password')?.focus();
-      return;
-    }
 
     setSubmitting(true);
     try {
@@ -115,9 +119,9 @@ export function LoginView({
         if (!res) return;
         if (res.needsEmailConfirmation) {
           setInfoMessage(
-            'Account created. Check your inbox to confirm your email address, then sign in here to set up your gym workspace.',
+            'Account created. Confirm the link in your inbox, then sign in to finish setup.',
           );
-          setAuthTab('signin');
+          switchAuthMode('signin');
           return;
         }
         if (res.session) {
@@ -144,9 +148,7 @@ export function LoginView({
             }
             if (gymStatus === 'user_disabled') {
               await gymService.signOut();
-              setErrorMessage(
-                'Your staff account has been disabled by your Gym Owner.',
-              );
+              setErrorMessage('Your staff account has been disabled by your Gym Owner.');
               return;
             }
             const pending = await gymService.getPendingWorkspaceSetup?.();
@@ -169,54 +171,73 @@ export function LoginView({
 
   return (
     <div className="auth-page">
-      <main className="auth-main">
-        <div className="auth-shell">
-          <aside className="auth-hero" aria-label="FitSync Gym OS">
-            <div className="auth-hero-upper-logo">
-              <div className="auth-hero-logo-stage">
-                <span className="auth-hero-logo-box">
-                  <img
-                    src="/images/fitsync-logo.png"
-                    alt="FIT SYNC"
-                    fetchPriority="high"
-                    className="auth-hero-logo-img"
-                  />
-                </span>
-              </div>
+      <header className="auth-topbar">
+        <div className="auth-topbar-inner">
+          {onBackHome ? (
+            <a
+              href="/"
+              className="auth-brand-link"
+              onClick={(e) => {
+                e.preventDefault();
+                onBackHome();
+              }}
+            >
+              <span className="brand-badge" aria-hidden="true">
+                <img
+                  src="/images/fitsync-logo.png"
+                  alt=""
+                  fetchPriority="high"
+                  className="brand-logo-img"
+                />
+              </span>
+              <span>GYM OS</span>
+            </a>
+          ) : (
+            <span className="auth-brand-link">
+              <span className="brand-badge" aria-hidden="true">
+                <img
+                  src="/images/fitsync-logo.png"
+                  alt=""
+                  fetchPriority="high"
+                  className="brand-logo-img"
+                />
+              </span>
+              <span>GYM OS</span>
+            </span>
+          )}
+
+          {onBackHome ? (
+            <div className="auth-topbar-actions">
+              <button type="button" className="btn btn-ghost btn-sm" onClick={onBackHome}>
+                ← Back to Home
+              </button>
             </div>
+          ) : null}
+        </div>
+      </header>
 
-            <h2 className="auth-hero-bottom-headline">
-              {authTab === 'signup'
-                ? 'Set up your gym workspace in minutes.'
-                : 'Simple tools for daily check-ins, renewals, and billing.'}
-            </h2>
-          </aside>
+      <main className="auth-main">
+        <div aria-live="polite" className="visually-hidden">
+          {liveAnnouncement}
+        </div>
 
+        <div className="auth-stage">
           <section className="auth-card" aria-labelledby="auth-heading">
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', marginBlockEnd: '1rem', flexWrap: 'wrap' }}>
-              <div className="brand-mark">
-                <span className="brand-badge" aria-hidden="true">
-                  <img
-                    src="/images/fitsync-logo.png"
-                    alt=""
-                    fetchPriority="high"
-                    className="brand-logo-img"
-                  />
-                </span>
-                <div style={{ fontSize: '1.125rem', fontWeight: 800 }}>GYM OS</div>
-              </div>
-              {onBackHome ? (
-                <button type="button" className="btn btn-ghost btn-sm" onClick={onBackHome}>
-                  ← Back to Home
-                </button>
-              ) : null}
+            <div className="auth-card-head">
+              <h1 id="auth-heading" className="auth-card-title">
+                {authTab === 'signup' ? 'Create your gym account' : 'Sign in to your gym'}
+              </h1>
+              <p className="auth-card-subtitle">
+                {authTab === 'signup'
+                  ? 'Start with your owner login, then add your gym branch.'
+                  : 'Enter your Gym Owner or staff credentials.'}
+              </p>
             </div>
 
             {selectedPlanSlug && authTab === 'signup' ? (
-              <div className="alert alert-info" style={{ marginBlockEnd: '0.85rem' }}>
-                <span>
-                  Selected plan: <strong style={{ textTransform: 'capitalize' }}>{selectedPlanSlug}</strong>
-                </span>
+              <div className="auth-plan-chip">
+                <span>Selected plan</span>
+                <strong style={{ textTransform: 'capitalize' }}>{selectedPlanSlug}</strong>
               </div>
             ) : null}
 
@@ -224,7 +245,7 @@ export function LoginView({
               <div className="alert alert-error" role="alert" style={{ marginBlockEnd: '1rem' }}>
                 <div>
                   <strong>Unable to connect right now. Please try again.</strong>
-                  <div style={{ marginBlockStart: '0.5rem', display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <div style={{ marginBlockStart: '0.5rem' }}>
                     <button
                       type="button"
                       className="btn btn-secondary btn-sm"
@@ -237,41 +258,6 @@ export function LoginView({
                 </div>
               </div>
             ) : null}
-
-            <h1 id="auth-heading" className="page-title" style={{ marginBlockEnd: '0.75rem' }}>
-              {authTab === 'signup' ? 'Create account' : 'Sign in'}
-            </h1>
-
-            <div className="tablist" role="tablist" aria-label="Authentication mode">
-              <button
-                type="button"
-                role="tab"
-                className="tab-btn"
-                aria-selected={authTab === 'signin'}
-                onClick={() => {
-                  setAuthTab('signin');
-                  setConfirmPassword('');
-                  setTouched({});
-                  setErrorMessage(null);
-                }}
-              >
-                Sign in
-              </button>
-              <button
-                type="button"
-                role="tab"
-                className="tab-btn"
-                aria-selected={authTab === 'signup'}
-                onClick={() => {
-                  setAuthTab('signup');
-                  setConfirmPassword('');
-                  setTouched({});
-                  setErrorMessage(null);
-                }}
-              >
-                Register New Gym Owner
-              </button>
-            </div>
 
             {infoMessage ? (
               <div className="alert alert-success" role="status" style={{ marginBlockEnd: '1rem' }}>
@@ -289,7 +275,7 @@ export function LoginView({
               {authTab === 'signup' ? (
                 <div className="field">
                   <label htmlFor="login-fullname" className="field-label">
-                    Owner full name <span aria-hidden="true">*</span>
+                    Full name <span aria-hidden="true">*</span>
                   </label>
                   <input
                     id="login-fullname"
@@ -297,10 +283,22 @@ export function LoginView({
                     type="text"
                     className="field-input"
                     autoComplete="name"
+                    enterKeyHint="next"
                     required
                     value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    onBlur={() => setTouched((t) => ({ ...t, fullName: true }))}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setFullName(next);
+                      if (fullNameInvalid && next.trim().length >= 2) {
+                        setLiveAnnouncement('');
+                      }
+                    }}
+                    onBlur={() => {
+                      setTouched((t) => ({ ...t, fullName: true }));
+                      if (fullName.trim().length < 2) {
+                        setLiveAnnouncement('Full name: Enter your full name (minimum 2 characters).');
+                      }
+                    }}
                     aria-invalid={fullNameInvalid ? 'true' : 'false'}
                     aria-describedby={fullNameInvalid ? fullNameErrorId : undefined}
                   />
@@ -326,8 +324,19 @@ export function LoginView({
                   enterKeyHint="next"
                   required
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  onBlur={() => setTouched((t) => ({ ...t, email: true }))}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setEmail(next);
+                    if (emailInvalid && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(next.trim())) {
+                      setLiveAnnouncement('');
+                    }
+                  }}
+                  onBlur={() => {
+                    setTouched((t) => ({ ...t, email: true }));
+                    if (!emailTrimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrimmed)) {
+                      setLiveAnnouncement('Email: Enter a valid email address.');
+                    }
+                  }}
                   aria-invalid={emailInvalid ? 'true' : 'false'}
                   aria-describedby={emailInvalid ? emailErrorId : undefined}
                 />
@@ -339,24 +348,50 @@ export function LoginView({
               </div>
 
               <div className="field">
-                <label htmlFor="login-password" className="field-label">
-                  Password <span aria-hidden="true">*</span>
-                </label>
+                <div className="auth-label-row">
+                  <label htmlFor="login-password" className="field-label">
+                    Password <span aria-hidden="true">*</span>
+                  </label>
+                  {authTab === 'signin' && onForgotPassword ? (
+                    <button
+                      type="button"
+                      className="auth-text-link"
+                      onClick={onForgotPassword}
+                    >
+                      Forgot password?
+                    </button>
+                  ) : null}
+                </div>
+
                 {authTab === 'signup' ? (
                   <span id={passwordHintId} className="field-hint">
                     Minimum 6 characters.
                   </span>
                 ) : null}
+
                 <PasswordInput
                   id="login-password"
                   name="password"
                   autoComplete={authTab === 'signup' ? 'new-password' : 'current-password'}
-                  enterKeyHint={authTab === 'signup' ? 'next' : 'done'}
+                  enterKeyHint="done"
                   required
                   minLength={minPasswordLen}
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  onBlur={() => setTouched((t) => ({ ...t, password: true }))}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setPassword(next);
+                    if (passwordInvalid && next.trim().length >= minPasswordLen) {
+                      setLiveAnnouncement('');
+                    }
+                  }}
+                  onBlur={() => {
+                    setTouched((t) => ({ ...t, password: true }));
+                    if (password.trim().length < minPasswordLen) {
+                      setLiveAnnouncement(
+                        `Password: Must be at least ${minPasswordLen} characters.`,
+                      );
+                    }
+                  }}
                   aria-invalid={passwordInvalid ? 'true' : 'false'}
                   aria-describedby={
                     passwordInvalid
@@ -375,56 +410,9 @@ export function LoginView({
                 ) : null}
               </div>
 
-              {authTab === 'signup' ? (
-                <div className="field">
-                  <label htmlFor="login-confirm-password" className="field-label">
-                    Confirm password <span aria-hidden="true">*</span>
-                  </label>
-                  <span id={confirmPasswordHintId} className="field-hint">
-                    Re-enter your password.
-                  </span>
-                  <PasswordInput
-                    id="login-confirm-password"
-                    name="confirm_password"
-                    autoComplete="new-password"
-                    enterKeyHint="done"
-                    required
-                    minLength={minPasswordLen}
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    onBlur={() => setTouched((t) => ({ ...t, confirmPassword: true }))}
-                    aria-invalid={confirmPasswordInvalid ? 'true' : 'false'}
-                    aria-describedby={
-                      confirmPasswordInvalid
-                        ? `${confirmPasswordHintId} ${confirmPasswordErrorId}`
-                        : confirmPasswordHintId
-                    }
-                  />
-                  {confirmPasswordInvalid ? (
-                    <div id={confirmPasswordErrorId} className="field-error">
-                      {confirmPassword
-                        ? 'Error: Passwords do not match. Re-enter the same password.'
-                        : 'Error: Confirm your password.'}
-                    </div>
-                  ) : null}
-                </div>
-              ) : null}
-
-              {authTab === 'signin' && onForgotPassword ? (
-                <div style={{ display: 'flex', justifyContent: 'flex-end', marginBlockStart: '-0.25rem' }}>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={onForgotPassword}
-                  >
-                    Forgot password?
-                  </button>
-                </div>
-              ) : null}
-
               <button
                 type="submit"
-                className="btn btn-primary"
+                className="btn btn-primary auth-submit-btn"
                 disabled={submitting || !schemaHealth.ready}
               >
                 {submitting
@@ -432,13 +420,40 @@ export function LoginView({
                     ? 'Creating account…'
                     : 'Signing in…'
                   : authTab === 'signup'
-                    ? 'Create Account'
+                    ? 'Create account'
                     : 'Sign in'}
               </button>
             </form>
           </section>
+
+          <div className="auth-switch-bar">
+            {authTab === 'signin' ? (
+              <>
+                <span>New gym workspace?</span>
+                <button
+                  type="button"
+                  className="auth-switch-btn"
+                  onClick={() => switchAuthMode('signup')}
+                >
+                  Create an account
+                </button>
+              </>
+            ) : (
+              <>
+                <span>Already have a workspace?</span>
+                <button
+                  type="button"
+                  className="auth-switch-btn"
+                  onClick={() => switchAuthMode('signin')}
+                >
+                  Sign in
+                </button>
+              </>
+            )}
+          </div>
         </div>
       </main>
+
       <div className="theme-floating-bottom-right">
         <ThemeToggle compact />
       </div>

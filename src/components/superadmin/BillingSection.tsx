@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { formatIndiaDate } from '../../lib/date';
 import { formatInrFromPaise, parseInrToPaise } from '../../lib/money';
-import { computeSaasOverviewKpis, serializeTransactionsCsv } from '../../lib/platformAnalytics';
+import { computeSaasOverviewKpis, formatPlatformLabel, serializeTransactionsCsv } from '../../lib/platformAnalytics';
 import { superAdminService } from '../../services/superAdminService';
 import type {
   BillingCycle,
@@ -11,7 +11,15 @@ import type {
   SaasPlan,
   SuperAdminSnapshot,
 } from '../../types/platform';
-import { IconDownload, IconPlus, IconSearch } from '../Icons';
+import {
+  IconCalendarClock,
+  IconCheck,
+  IconDownload,
+  IconPayments,
+  IconPlus,
+  IconReports,
+  IconSearch,
+} from '../Icons';
 import { ModalDialog } from '../ModalDialog';
 
 interface BillingSectionProps {
@@ -119,34 +127,65 @@ export function BillingSection({
 
   return (
     <div className="sa-stack">
-      <div className="sa-kpi-grid-6">
-        <div className="kpi-card">
-          <span className="kpi-label">Total Revenue</span>
-          <span className="kpi-value tabular-nums">{formatInrFromPaise(kpis.totalRevenuePaise)}</span>
-        </div>
-        <div className="kpi-card kpi-card-accent">
-          <span className="kpi-label">MRR</span>
-          <span className="kpi-value tabular-nums">{formatInrFromPaise(kpis.mrrPaise)}</span>
-        </div>
-        <div className="kpi-card">
-          <span className="kpi-label">ARR</span>
-          <span className="kpi-value tabular-nums">{formatInrFromPaise(kpis.arrPaise)}</span>
-        </div>
-        <div className="kpi-card">
-          <span className="kpi-label">Succeeded</span>
-          <span className="kpi-value tabular-nums" style={{ color: 'var(--success)' }}>
-            {kpis.succeededCount}
+      <div className="sa-kpi-grid-4">
+        <div className="kpi-float-card" style={{ cursor: 'default' }}>
+          <span className="kpi-icon-tile kpi-tile-blue" aria-hidden="true">
+            <IconPayments />
           </span>
+          <div className="kpi-float-body">
+            <span className="kpi-float-label">Total Revenue</span>
+            <div className="kpi-float-row">
+              <strong className="kpi-float-value tabular-nums">
+                {formatInrFromPaise(kpis.totalRevenuePaise)}
+              </strong>
+              <span className="kpi-float-delta delta-neutral">Collected</span>
+            </div>
+          </div>
         </div>
-        <div className="kpi-card">
-          <span className="kpi-label">Pending / Failed</span>
-          <span className="kpi-value tabular-nums" style={{ color: 'var(--warning)' }}>
-            {kpis.pendingCount} / {kpis.failedCount}
+
+        <div className="kpi-float-card" style={{ cursor: 'default' }}>
+          <span className="kpi-icon-tile kpi-tile-purple" aria-hidden="true">
+            <IconReports />
           </span>
+          <div className="kpi-float-body">
+            <span className="kpi-float-label">Monthly (MRR)</span>
+            <div className="kpi-float-row">
+              <strong className="kpi-float-value tabular-nums">
+                {formatInrFromPaise(kpis.mrrPaise)}
+              </strong>
+              <span className="kpi-float-delta delta-neutral tabular-nums">
+                {formatInrFromPaise(kpis.arrPaise)} ARR
+              </span>
+            </div>
+          </div>
         </div>
-        <div className="kpi-card">
-          <span className="kpi-label">Refunds</span>
-          <span className="kpi-value tabular-nums">{kpis.refundedCount}</span>
+
+        <div className="kpi-float-card" style={{ cursor: 'default' }}>
+          <span className="kpi-icon-tile kpi-tile-green" aria-hidden="true">
+            <IconCheck />
+          </span>
+          <div className="kpi-float-body">
+            <span className="kpi-float-label">Succeeded</span>
+            <div className="kpi-float-row">
+              <strong className="kpi-float-value tabular-nums">{kpis.succeededCount}</strong>
+              <span className="kpi-float-delta delta-positive">Paid entries</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="kpi-float-card" style={{ cursor: 'default' }}>
+          <span className="kpi-icon-tile kpi-tile-orange" aria-hidden="true">
+            <IconCalendarClock />
+          </span>
+          <div className="kpi-float-body">
+            <span className="kpi-float-label">Pending / Refunds</span>
+            <div className="kpi-float-row">
+              <strong className="kpi-float-value tabular-nums">
+                {kpis.pendingCount} / {kpis.refundedCount}
+              </strong>
+              <span className="kpi-float-delta delta-warn">{kpis.failedCount} failed</span>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -227,9 +266,6 @@ export function BillingSection({
                 <tr key={tx.id}>
                   <th scope="row" className="mono">
                     {tx.transaction_ref}
-                    <div style={{ fontSize: '0.72rem', fontWeight: 500, color: 'var(--text-muted)' }}>
-                      {tx.is_gateway_verified ? 'Gateway verified' : 'Manual / Unverified'}
-                    </div>
                   </th>
                   <td data-label="Gym">
                     <strong>{tx.gym_name}</strong>
@@ -239,8 +275,8 @@ export function BillingSection({
                     {formatInrFromPaise(tx.amount_paise)}
                   </td>
                   <td data-label="Date">{formatIndiaDate(tx.paid_at.slice(0, 10))}</td>
-                  <td data-label="Method" style={{ textTransform: 'uppercase', fontSize: '0.8rem' }}>
-                    {tx.payment_method}
+                  <td data-label="Method" style={{ fontSize: '0.84rem' }}>
+                    {formatPlatformLabel(tx.payment_method)}
                   </td>
                   <td data-label="Status">
                     {isSuperAdmin ? (
@@ -258,7 +294,7 @@ export function BillingSection({
                         <option value="refunded">Refunded</option>
                       </select>
                     ) : (
-                      <span className="badge badge-info">{tx.status}</span>
+                      <span className="badge badge-info">{formatPlatformLabel(tx.status)}</span>
                     )}
                   </td>
                   <td data-label="Invoice" className="num-col">
@@ -439,12 +475,12 @@ export function BillingSection({
               <dd className="tabular-nums">{formatInrFromPaise(invoiceTarget.amount_paise)}</dd>
             </div>
             <div>
-              <dt>Gateway Verification</dt>
-              <dd>{invoiceTarget.is_gateway_verified ? 'Verified by Payment Gateway' : 'Manual / Offline Entry (Unverified)'}</dd>
+              <dt>Entry Type</dt>
+              <dd>{invoiceTarget.is_gateway_verified ? 'Online Payment' : 'Manual Entry'}</dd>
             </div>
             <div>
               <dt>Status</dt>
-              <dd style={{ textTransform: 'capitalize' }}>{invoiceTarget.status}</dd>
+              <dd>{formatPlatformLabel(invoiceTarget.status)}</dd>
             </div>
           </dl>
         ) : null}

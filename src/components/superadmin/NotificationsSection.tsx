@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { formatIndiaDate } from '../../lib/date';
+import { formatPlatformLabel } from '../../lib/platformAnalytics';
 import { superAdminService } from '../../services/superAdminService';
 import type {
   NotificationAudience,
@@ -189,13 +190,13 @@ export function NotificationsSection({
               <div key={n.id} className="card" style={{ padding: '0.75rem 0.9rem', background: 'var(--bg-subtle)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
                   <strong>{n.title}</strong>
-                  <span className="lp-pill-blue">{n.category.replace('_', ' ')}</span>
+                  <span className="lp-pill-blue">{formatPlatformLabel(n.category)}</span>
                 </div>
                 <p style={{ margin: '0.35rem 0', fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
                   {n.body}
                 </p>
                 <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                  Audience: {n.audience_type.replace('_', ' ')} · {formatIndiaDate(n.created_at.slice(0, 10))}
+                  Audience: {formatPlatformLabel(n.audience_type)} · {formatIndiaDate(n.created_at.slice(0, 10))}
                 </div>
               </div>
             ))}

@@ -4,10 +4,18 @@ import {
   buildMonthlyTrendSeries,
   buildPlanDistribution,
   computeSaasOverviewKpis,
+  formatPlatformLabel,
 } from '../../lib/platformAnalytics';
 import type { SuperAdminSection } from '../../lib/adminRouter';
 import type { SuperAdminSnapshot } from '../../types/platform';
-import { IconPayments, IconPlans, IconPlus, IconShield } from '../Icons';
+import {
+  IconCalendarClock,
+  IconDumbbell,
+  IconMembers,
+  IconPayments,
+  IconPlans,
+  IconPlus,
+} from '../Icons';
 
 interface OverviewSectionProps {
   snapshot: SuperAdminSnapshot;
@@ -31,88 +39,112 @@ export function OverviewSection({
 
   return (
     <div className="sa-stack">
-      <div className="sa-quick-actions-bar">
-        <div className="sa-quick-actions-left">
-          <strong style={{ fontSize: '0.92rem' }}>Platform Summary</strong>
-          <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-            {snapshot.gyms.length} gyms · {kpis.totalMembers} members
-          </span>
+      <div className="dash-minimal-header">
+        <div>
+          <h1 className="dash-hero-title">Platform Overview</h1>
+          <p className="dash-hero-sub">
+            {kpis.totalGyms} registered gyms · {kpis.activeGyms} active
+          </p>
         </div>
-        <div className="sa-quick-actions-btns">
+        <div className="header-actions">
           <button type="button" className="btn btn-primary btn-sm" onClick={onQuickAddGym}>
             <IconPlus /> <span>Add Gym</span>
           </button>
           <button type="button" className="btn btn-secondary btn-sm" onClick={onQuickCreatePlan}>
             <IconPlans /> <span>Create Plan</span>
           </button>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => onNavigateSection('billing')}
-          >
-            <IconPayments /> <span>View Payments</span>
-          </button>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => onNavigateSection('users')}
-          >
-            <IconShield /> <span>Manage Administrators</span>
-          </button>
         </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="sa-kpi-grid-6">
-        <div className="kpi-card kpi-card-accent">
-          <span className="kpi-label">Registered Gyms</span>
-          <span className="kpi-value tabular-nums">{kpis.totalGyms}</span>
-          <span className="kpi-meta">{kpis.suspendedGyms} suspended</span>
-        </div>
-        <div className="kpi-card kpi-card-info">
-          <span className="kpi-label">Active Gyms</span>
-          <span className="kpi-value tabular-nums" style={{ color: 'var(--success)' }}>
-            {kpis.activeGyms}
+      {/* Balanced 4-Card KPI Deck Matching Desk */}
+      <div className="sa-kpi-grid-4">
+        <button
+          type="button"
+          className="kpi-float-card"
+          onClick={() => onNavigateSection('gyms')}
+        >
+          <span className="kpi-icon-tile kpi-tile-blue" aria-hidden="true">
+            <IconDumbbell />
           </span>
-        </div>
-        <div className="kpi-card kpi-card-accent">
-          <span className="kpi-label">Total Members</span>
-          <span className="kpi-value tabular-nums">{kpis.totalMembers}</span>
-        </div>
-        <div className="kpi-card kpi-card-accent">
-          <span className="kpi-label">Monthly Revenue</span>
-          <span className="kpi-value tabular-nums">{formatInrFromPaise(kpis.mrrPaise)}</span>
-          <span className="kpi-meta">{kpis.paidConversionPct}% paid</span>
-        </div>
-        <div className="kpi-card kpi-card-info">
-          <span className="kpi-label">Total Revenue</span>
-          <span className="kpi-value tabular-nums">{formatInrFromPaise(kpis.totalRevenuePaise)}</span>
-        </div>
-        <div className="kpi-card kpi-card-warning">
-          <span className="kpi-label">Pending Payments</span>
-          <span className="kpi-value tabular-nums" style={{ color: 'var(--warning)' }}>
-            {formatInrFromPaise(kpis.pendingPaymentsPaise)}
+          <div className="kpi-float-body">
+            <span className="kpi-float-label">Registered Gyms</span>
+            <div className="kpi-float-row">
+              <strong className="kpi-float-value tabular-nums">{kpis.totalGyms}</strong>
+              <span className="kpi-float-delta delta-positive">{kpis.activeGyms} active</span>
+            </div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          className="kpi-float-card"
+          onClick={() => onNavigateSection('users')}
+        >
+          <span className="kpi-icon-tile kpi-tile-green" aria-hidden="true">
+            <IconMembers />
           </span>
-          <span className="kpi-meta">{kpis.pendingCount} pending</span>
-        </div>
+          <div className="kpi-float-body">
+            <span className="kpi-float-label">Total Members</span>
+            <div className="kpi-float-row">
+              <strong className="kpi-float-value tabular-nums">{kpis.totalMembers}</strong>
+              <span className="kpi-float-delta delta-neutral">{kpis.paidConversionPct}% paid plans</span>
+            </div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          className="kpi-float-card"
+          onClick={() => onNavigateSection('billing')}
+        >
+          <span className="kpi-icon-tile kpi-tile-purple" aria-hidden="true">
+            <IconPayments />
+          </span>
+          <div className="kpi-float-body">
+            <span className="kpi-float-label">Monthly Revenue</span>
+            <div className="kpi-float-row">
+              <strong className="kpi-float-value tabular-nums">
+                {formatInrFromPaise(kpis.mrrPaise)}
+              </strong>
+              <span className="kpi-float-delta delta-neutral tabular-nums">
+                {formatInrFromPaise(kpis.totalRevenuePaise)} total
+              </span>
+            </div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          className="kpi-float-card"
+          onClick={() => onNavigateSection('billing')}
+        >
+          <span className="kpi-icon-tile kpi-tile-orange" aria-hidden="true">
+            <IconCalendarClock />
+          </span>
+          <div className="kpi-float-body">
+            <span className="kpi-float-label">Pending Payments</span>
+            <div className="kpi-float-row">
+              <strong className="kpi-float-value tabular-nums">
+                {formatInrFromPaise(kpis.pendingPaymentsPaise)}
+              </strong>
+              <span className="kpi-float-delta delta-warn">{kpis.pendingCount} pending</span>
+            </div>
+          </div>
+        </button>
       </div>
 
-      <div className="sa-two-col-grid">
-        {/* Revenue Analytics & Growth */}
+      <div className="sa-mid-grid">
         <section className="card" aria-labelledby="sa-rev-heading">
           <div className="sa-card-head">
-            <div>
-              <h2 id="sa-rev-heading" className="card-title">
-                Revenue Analytics &amp; Gym Growth
-              </h2>
-              <p className="card-subtitle">6-month subscription collections and gym registrations</p>
-            </div>
+            <h2 id="sa-rev-heading" className="card-title">
+              Revenue &amp; Gym Growth
+            </h2>
             <button
               type="button"
               className="btn btn-ghost btn-sm"
               onClick={() => onNavigateSection('analytics')}
             >
-              Full Analytics →
+              Analytics →
             </button>
           </div>
 
@@ -136,37 +168,33 @@ export function OverviewSection({
 
           <div className="sa-inline-stats">
             <div>
-              <span>ARR Run Rate</span>
+              <span>Annual Run Rate</span>
               <strong className="tabular-nums">{formatInrFromPaise(kpis.arrPaise)}</strong>
             </div>
             <div>
-              <span>Active vs Inactive Gyms</span>
+              <span>Gym Status</span>
               <strong className="tabular-nums">
-                {kpis.activeGyms} Active / {kpis.suspendedGyms} Suspended
+                {kpis.activeGyms} active / {kpis.suspendedGyms} paused
               </strong>
             </div>
             <div>
-              <span>Paid Plan Share</span>
+              <span>Paid Plans</span>
               <strong className="tabular-nums">{kpis.paidConversionPct}%</strong>
             </div>
           </div>
         </section>
 
-        {/* Subscription Distribution */}
         <section className="card" aria-labelledby="sa-dist-heading">
           <div className="sa-card-head">
-            <div>
-              <h2 id="sa-dist-heading" className="card-title">
-                Subscription Distribution
-              </h2>
-              <p className="card-subtitle">Registered gyms segmented by tier</p>
-            </div>
+            <h2 id="sa-dist-heading" className="card-title">
+              Plans Distribution
+            </h2>
             <button
               type="button"
               className="btn btn-ghost btn-sm"
               onClick={() => onNavigateSection('plans')}
             >
-              Manage Plans →
+              Manage →
             </button>
           </div>
 
@@ -189,21 +217,17 @@ export function OverviewSection({
       </div>
 
       <div className="sa-two-col-grid">
-        {/* Recent Gym Registrations */}
         <section className="card" aria-labelledby="sa-reg-heading">
           <div className="sa-card-head">
-            <div>
-              <h2 id="sa-reg-heading" className="card-title">
-                Recent Gyms
-              </h2>
-              <p className="card-subtitle">Newest registered clubs</p>
-            </div>
+            <h2 id="sa-reg-heading" className="card-title">
+              Recent Gyms
+            </h2>
             <button
               type="button"
               className="btn btn-ghost btn-sm"
               onClick={() => onNavigateSection('gyms')}
             >
-              View All Gyms →
+              View All →
             </button>
           </div>
 
@@ -221,12 +245,12 @@ export function OverviewSection({
                   <div>
                     <strong>{g.name}</strong>
                     <span>
-                      {g.owner_name} ({g.owner_email || g.city}) · {g.plan_name}
+                      {g.owner_name} · {g.plan_name}
                     </span>
                   </div>
                   <div style={{ textAlign: 'end' }}>
                     <span className={`badge ${g.account_status === 'active' ? 'badge-success' : 'badge-danger'}`}>
-                      {g.account_status}
+                      {formatPlatformLabel(g.account_status)}
                     </span>
                     <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBlockStart: '0.2rem' }}>
                       {formatIndiaDate(g.created_at.slice(0, 10))}
@@ -238,15 +262,11 @@ export function OverviewSection({
           )}
         </section>
 
-        {/* Recent Admin Activity / Audit Feed */}
         <section className="card" aria-labelledby="sa-act-heading">
           <div className="sa-card-head">
-            <div>
-              <h2 id="sa-act-heading" className="card-title">
-                Recent Activity
-              </h2>
-              <p className="card-subtitle">Recent admin changes</p>
-            </div>
+            <h2 id="sa-act-heading" className="card-title">
+              Recent Activity
+            </h2>
             <button
               type="button"
               className="btn btn-ghost btn-sm"
@@ -257,18 +277,15 @@ export function OverviewSection({
           </div>
 
           {recentAudit.length === 0 ? (
-            <p className="sa-empty-text">
-              Platform activity events appear here whenever admins create gyms, update plans, or
-              modify accounts.
-            </p>
+            <p className="sa-empty-text">No recent activity yet.</p>
           ) : (
             <div className="sa-activity-list">
               {recentAudit.map((log) => (
                 <div key={log.id} className="sa-activity-static">
                   <div>
-                    <strong>{log.action}</strong>
+                    <strong>{formatPlatformLabel(log.action)}</strong>
                     <span>
-                      {log.target_label || log.target_type} · by {log.admin_name}
+                      {log.target_label || log.target_type} · {log.admin_name}
                     </span>
                   </div>
                   <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>

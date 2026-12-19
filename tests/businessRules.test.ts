@@ -23,6 +23,7 @@ import {
   buildMonthlyTrendSeries,
   buildPlanDistribution,
   computeSaasOverviewKpis,
+  formatPlatformLabel,
   serializeTransactionsCsv,
 } from '../src/lib/platformAnalytics.ts';
 import {
@@ -654,4 +655,9 @@ test('SaaS platform KPIs, MRR/ARR, plan distribution, and billing CSV serializat
   const csv = serializeTransactionsCsv(transactions);
   assert.ok(csv.includes('TXN-001'));
   assert.ok(csv.includes('Manual / Offline'));
+
+  assert.equal(formatPlatformLabel('super_admin'), 'Super Admin');
+  assert.equal(formatPlatformLabel('past_due'), 'Past Due');
+  assert.equal(formatPlatformLabel('manual_upi'), 'Manual UPI');
+  assert.equal(formatPlatformLabel('create_gym_plan'), 'Create Gym Plan');
 });

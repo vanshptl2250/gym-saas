@@ -8,6 +8,7 @@ import {
   type AnalyticsRangeKey,
 } from '../../lib/platformAnalytics';
 import type { SuperAdminSnapshot } from '../../types/platform';
+import { IconCalendarClock, IconDumbbell, IconPayments, IconReports } from '../Icons';
 
 interface AnalyticsSectionProps {
   snapshot: SuperAdminSnapshot;
@@ -89,38 +90,69 @@ export function AnalyticsSection({ snapshot }: AnalyticsSectionProps) {
         ) : null}
       </div>
 
-      <div className="sa-kpi-grid-6">
-        <div className="kpi-card">
-          <span className="kpi-label">New Gyms (Period)</span>
-          <span className="kpi-value tabular-nums">{scopedGyms.length}</span>
-          <span className="kpi-meta">{overallKpis.totalGyms} total registered</span>
-        </div>
-        <div className="kpi-card">
-          <span className="kpi-label">Total Members</span>
-          <span className="kpi-value tabular-nums">{overallKpis.totalMembers}</span>
-          <span className="kpi-meta">Platform-wide member count</span>
-        </div>
-        <div className="kpi-card kpi-card-accent">
-          <span className="kpi-label">Subscription Conversion</span>
-          <span className="kpi-value tabular-nums">{overallKpis.paidConversionPct}%</span>
-          <span className="kpi-meta">Paid plans vs total gyms</span>
-        </div>
-        <div className="kpi-card">
-          <span className="kpi-label">Revenue (Period)</span>
-          <span className="kpi-value tabular-nums">{formatInrFromPaise(scopedRevenuePaise)}</span>
-          <span className="kpi-meta">MRR: {formatInrFromPaise(overallKpis.mrrPaise)}</span>
-        </div>
-        <div className="kpi-card">
-          <span className="kpi-label">Churn Rate</span>
-          <span className="kpi-value tabular-nums">{overallKpis.churnPct}%</span>
-          <span className="kpi-meta">Cancelled gym subscriptions</span>
-        </div>
-        <div className="kpi-card">
-          <span className="kpi-label">Active vs Inactive</span>
-          <span className="kpi-value tabular-nums">
-            {overallKpis.activeGyms} / {overallKpis.suspendedGyms}
+      <div className="sa-kpi-grid-4">
+        <div className="kpi-float-card" style={{ cursor: 'default' }}>
+          <span className="kpi-icon-tile kpi-tile-blue" aria-hidden="true">
+            <IconDumbbell />
           </span>
-          <span className="kpi-meta">Active vs suspended</span>
+          <div className="kpi-float-body">
+            <span className="kpi-float-label">New Gyms</span>
+            <div className="kpi-float-row">
+              <strong className="kpi-float-value tabular-nums">{scopedGyms.length}</strong>
+              <span className="kpi-float-delta delta-neutral">
+                {overallKpis.totalGyms} total
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="kpi-float-card" style={{ cursor: 'default' }}>
+          <span className="kpi-icon-tile kpi-tile-purple" aria-hidden="true">
+            <IconPayments />
+          </span>
+          <div className="kpi-float-body">
+            <span className="kpi-float-label">Period Revenue</span>
+            <div className="kpi-float-row">
+              <strong className="kpi-float-value tabular-nums">
+                {formatInrFromPaise(scopedRevenuePaise)}
+              </strong>
+              <span className="kpi-float-delta delta-neutral tabular-nums">
+                {formatInrFromPaise(overallKpis.mrrPaise)} MRR
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="kpi-float-card" style={{ cursor: 'default' }}>
+          <span className="kpi-icon-tile kpi-tile-green" aria-hidden="true">
+            <IconReports />
+          </span>
+          <div className="kpi-float-body">
+            <span className="kpi-float-label">Paid Conversion</span>
+            <div className="kpi-float-row">
+              <strong className="kpi-float-value tabular-nums">
+                {overallKpis.paidConversionPct}%
+              </strong>
+              <span className="kpi-float-delta delta-positive">
+                {overallKpis.totalMembers} members
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="kpi-float-card" style={{ cursor: 'default' }}>
+          <span className="kpi-icon-tile kpi-tile-orange" aria-hidden="true">
+            <IconCalendarClock />
+          </span>
+          <div className="kpi-float-body">
+            <span className="kpi-float-label">Churn Rate</span>
+            <div className="kpi-float-row">
+              <strong className="kpi-float-value tabular-nums">{overallKpis.churnPct}%</strong>
+              <span className="kpi-float-delta delta-neutral">
+                {overallKpis.activeGyms} active / {overallKpis.suspendedGyms} paused
+              </span>
+            </div>
+          </div>
         </div>
       </div>
 

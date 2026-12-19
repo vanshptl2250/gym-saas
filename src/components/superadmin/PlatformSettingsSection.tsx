@@ -154,14 +154,19 @@ export function PlatformSettingsSection({
                 />
               </div>
             </div>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <label className="sa-toggle-row">
+              <div className="sa-toggle-row-text">
+                <strong>Automatic renewals</strong>
+                <span>Track active plan renewals automatically</span>
+              </div>
               <input
                 type="checkbox"
+                role="switch"
+                className="cobalt-switch"
                 disabled={!isSuperAdmin}
                 checked={autoRenew}
                 onChange={(e) => setAutoRenew(e.target.checked)}
               />
-              <span>Enable automatic subscription renewal tracking</span>
             </label>
           </div>
         </section>
@@ -185,23 +190,33 @@ export function PlatformSettingsSection({
                 onChange={(e) => setSessionMins(e.target.value)}
               />
             </div>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <label className="sa-toggle-row">
+              <div className="sa-toggle-row-text">
+                <strong>Strong staff passwords</strong>
+                <span>Require stronger passwords across staff logins</span>
+              </div>
               <input
                 type="checkbox"
+                role="switch"
+                className="cobalt-switch"
                 disabled={!isSuperAdmin}
                 checked={strongPass}
                 onChange={(e) => setStrongPass(e.target.checked)}
               />
-              <span>Require strong passwords for staff accounts</span>
             </label>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <label className="sa-toggle-row">
+              <div className="sa-toggle-row-text">
+                <strong>Admin two-factor check</strong>
+                <span>Require verification for admin logins</span>
+              </div>
               <input
                 type="checkbox"
+                role="switch"
+                className="cobalt-switch"
                 disabled={!isSuperAdmin}
                 checked={require2fa}
                 onChange={(e) => setRequire2fa(e.target.checked)}
               />
-              <span>Require two-factor verification for admins</span>
             </label>
           </div>
         </section>
@@ -229,14 +244,19 @@ export function PlatformSettingsSection({
                 <option value="maintenance">Scheduled Maintenance</option>
               </select>
             </div>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <label className="sa-toggle-row">
+              <div className="sa-toggle-row-text">
+                <strong>Maintenance mode</strong>
+                <span>Pause public changes during maintenance</span>
+              </div>
               <input
                 type="checkbox"
+                role="switch"
+                className="cobalt-switch"
                 disabled={!isSuperAdmin}
                 checked={maintenanceMode}
                 onChange={(e) => setMaintenanceMode(e.target.checked)}
               />
-              <span>Maintenance mode</span>
             </label>
             <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
               Last updated {formatIndiaDate(settings.updated_at.slice(0, 10))}

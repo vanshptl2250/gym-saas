@@ -47,6 +47,7 @@ export function PlatformAdminLoginView({
   const [passwordUpdated, setPasswordUpdated] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(() => readAuthErrorFromUrl());
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const [liveAnnouncement, setLiveAnnouncement] = useState('');
 
   const emailErrorId = useId();
   const passwordErrorId = useId();
@@ -58,6 +59,7 @@ export function PlatformAdminLoginView({
     setErrorMessage(readAuthErrorFromUrl());
     setInfoMessage(null);
     setTouched({});
+    setLiveAnnouncement('');
   }, [initialMode]);
 
   useEffect(() => {
@@ -106,7 +108,7 @@ export function PlatformAdminLoginView({
       const msg =
         err instanceof ServiceError
           ? err.message
-          : 'Unable to sign in to Platform Admin right now.';
+          : 'Unable to sign in right now. Please try again.';
       setErrorMessage(msg);
     } finally {
       setSubmitting(false);
@@ -129,10 +131,10 @@ export function PlatformAdminLoginView({
       const redirectTo = `${window.location.origin}${buildPlatformAdminPath('forgot-password', undefined, basePath)}`;
       await superAdminService.sendAdminPasswordReset(cleanEmail, redirectTo);
       setInfoMessage(
-        `If an administrator account exists for ${cleanEmail.toLowerCase()}, a recovery email has been dispatched. Open the Reset Password link in your inbox to set a new password.`,
+        `If an administrator account exists for ${cleanEmail.toLowerCase()}, a recovery email has been sent. Open the Reset Password link in your inbox to set a new password.`,
       );
     } catch (err) {
-      setErrorMessage(err instanceof ServiceError ? err.message : 'Unable to dispatch recovery link.');
+      setErrorMessage(err instanceof ServiceError ? err.message : 'Unable to send recovery link.');
     } finally {
       setSubmitting(false);
     }
@@ -178,90 +180,72 @@ export function PlatformAdminLoginView({
     setTouched({});
     setErrorMessage(null);
     setInfoMessage(null);
+    setLiveAnnouncement('');
   }
 
   return (
     <div className="auth-page">
+      <header className="auth-topbar">
+        <div className="auth-topbar-inner">
+          <span className="auth-brand-link">
+            <span className="brand-badge" aria-hidden="true">
+              <img
+                src="/images/fitsync-logo.png"
+                alt=""
+                fetchPriority="high"
+                className="brand-logo-img"
+              />
+            </span>
+            <span>GYM OS</span>
+          </span>
+
+          <div className="auth-topbar-actions">
+            {mode !== 'signin' ? (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={handleBackToSignInClick}
+              >
+                ← Back to Sign in
+              </button>
+            ) : (
+              <span className="auth-role-badge">Platform Admin</span>
+            )}
+          </div>
+        </div>
+      </header>
+
       <main className="auth-main">
-        <div className="auth-shell">
-          <aside className="auth-hero" aria-label="Platform Admin overview">
-            <div className="auth-hero-upper-logo">
-              <div className="auth-hero-logo-stage">
-                <span className="auth-hero-logo-box">
-                  <img
-                    src="/images/fitsync-logo.png"
-                    alt="FIT SYNC"
-                    fetchPriority="high"
-                    className="auth-hero-logo-img"
-                  />
-                </span>
-              </div>
-            </div>
+        <div aria-live="polite" className="visually-hidden">
+          {liveAnnouncement}
+        </div>
 
-            <h2 className="auth-hero-bottom-headline">
-              {mode === 'forgot' || mode === 'recovery'
-                ? 'Reset administrator access securely.'
-                : 'Manage gyms, plans, and billing from one console.'}
-            </h2>
-          </aside>
-
+        <div className="auth-stage">
           <section className="auth-card" aria-labelledby="pa-auth-heading">
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '0.75rem',
-                flexWrap: 'wrap',
-                marginBlockEnd: '1.1rem',
-              }}
-            >
-              <div className="brand-mark">
-                <span className="brand-badge" aria-hidden="true">
-                  <img
-                    src="/images/fitsync-logo.png"
-                    alt=""
-                    fetchPriority="high"
-                    className="brand-logo-img"
-                  />
-                </span>
-                <div>
-                  <div style={{ fontSize: '1.125rem', fontWeight: 800 }}>GYM OS</div>
-                  <div
-                    style={{
-                      fontSize: '0.8125rem',
-                      color: 'var(--text-secondary)',
-                      fontWeight: 500,
-                    }}
-                  >
-                    Admin Console
-                  </div>
-                </div>
-              </div>
+            <div className="auth-card-head">
+              <h1 id="pa-auth-heading" className="auth-card-title">
+                {mode === 'forgot'
+                  ? 'Reset admin password'
+                  : mode === 'recovery'
+                    ? 'Set new password'
+                    : 'Admin sign in'}
+              </h1>
+              <p className="auth-card-subtitle">
+                {mode === 'forgot'
+                  ? 'Enter your administrator email for a recovery link.'
+                  : mode === 'recovery'
+                    ? 'Choose a new password (minimum 6 characters).'
+                    : 'Manage registered gyms, plans, and platform billing.'}
+              </p>
             </div>
 
             {!isConfigured ? (
               <div className="alert alert-error" role="alert" style={{ marginBlockEnd: '1rem' }}>
                 <div>
-                  <strong>Configuration missing.</strong> Contact your administrator to verify environment setup.
+                  <strong>Unable to connect right now.</strong> Verify service configuration before signing in.
                 </div>
               </div>
             ) : null}
-
-            <h1 id="pa-auth-heading" className="page-title" style={{ marginBlockEnd: '0.25rem' }}>
-              {mode === 'forgot'
-                ? 'Reset Password'
-                : mode === 'recovery'
-                  ? 'Set New Password'
-                  : 'Admin Sign In'}
-            </h1>
-            <p className="page-subtitle" style={{ marginBlockEnd: '1.1rem' }}>
-              {mode === 'forgot'
-                ? 'Enter your email to receive a password reset link.'
-                : mode === 'recovery'
-                  ? 'Enter a new password (at least 6 characters).'
-                  : 'Sign in to manage registered gyms, plans, and platform billing.'}
-            </p>
 
             {infoMessage ? (
               <div className="alert alert-success" role="status" style={{ marginBlockEnd: '1rem' }}>
@@ -280,11 +264,11 @@ export function PlatformAdminLoginView({
               <div className="form-stack">
                 <div className="alert alert-success" role="status">
                   <IconCheck />
-                  <span>Password updated successfully. You can now open the Control Center.</span>
+                  <span>Password updated. You can now open the admin console.</span>
                 </div>
                 <button
                   type="button"
-                  className="btn btn-primary"
+                  className="btn btn-primary auth-submit-btn"
                   onClick={() => {
                     superAdminService.clearRecoveryPending();
                     if (onRecoveredPassword) {
@@ -294,14 +278,14 @@ export function PlatformAdminLoginView({
                     }
                   }}
                 >
-                  Continue to Control Center →
+                  Open Console →
                 </button>
               </div>
             ) : mode === 'signin' ? (
               <form className="form-stack" onSubmit={handleSignInSubmit} noValidate>
                 <div className="field">
                   <label htmlFor="pa-login-email" className="field-label">
-                    Administrator email <span aria-hidden="true">*</span>
+                    Email <span aria-hidden="true">*</span>
                   </label>
                   <input
                     id="pa-login-email"
@@ -312,12 +296,22 @@ export function PlatformAdminLoginView({
                     autoCapitalize="none"
                     autoCorrect="off"
                     spellCheck={false}
-                    placeholder="admin@yourplatform.com"
                     enterKeyHint="next"
                     required
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    onBlur={() => setTouched((t) => ({ ...t, email: true }))}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setEmail(next);
+                      if (emailInvalid && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(next.trim())) {
+                        setLiveAnnouncement('');
+                      }
+                    }}
+                    onBlur={() => {
+                      setTouched((t) => ({ ...t, email: true }));
+                      if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+                        setLiveAnnouncement('Email: Enter a valid administrator email address.');
+                      }
+                    }}
                     aria-invalid={emailInvalid ? 'true' : 'false'}
                     aria-describedby={emailInvalid ? emailErrorId : undefined}
                   />
@@ -329,9 +323,28 @@ export function PlatformAdminLoginView({
                 </div>
 
                 <div className="field">
-                  <label htmlFor="pa-login-password" className="field-label">
-                    Password <span aria-hidden="true">*</span>
-                  </label>
+                  <div className="auth-label-row">
+                    <label htmlFor="pa-login-password" className="field-label">
+                      Password <span aria-hidden="true">*</span>
+                    </label>
+                    <button
+                      type="button"
+                      className="auth-text-link"
+                      onClick={() => {
+                        if (onOpenForgotPassword) {
+                          onOpenForgotPassword();
+                        } else {
+                          setMode('forgot');
+                        }
+                        setTouched({});
+                        setErrorMessage(null);
+                        setInfoMessage(null);
+                        setLiveAnnouncement('');
+                      }}
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
                   <PasswordInput
                     id="pa-login-password"
                     name="password"
@@ -340,8 +353,19 @@ export function PlatformAdminLoginView({
                     required
                     minLength={4}
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    onBlur={() => setTouched((t) => ({ ...t, password: true }))}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setPassword(next);
+                      if (passwordInvalid && next.trim().length >= 4) {
+                        setLiveAnnouncement('');
+                      }
+                    }}
+                    onBlur={() => {
+                      setTouched((t) => ({ ...t, password: true }));
+                      if (password.trim().length < 4) {
+                        setLiveAnnouncement('Password: Enter your account password.');
+                      }
+                    }}
                     aria-invalid={passwordInvalid ? 'true' : 'false'}
                     aria-describedby={passwordInvalid ? passwordErrorId : undefined}
                   />
@@ -352,38 +376,19 @@ export function PlatformAdminLoginView({
                   ) : null}
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'flex-end', marginBlockStart: '-0.25rem' }}>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => {
-                      if (onOpenForgotPassword) {
-                        onOpenForgotPassword();
-                      } else {
-                        setMode('forgot');
-                      }
-                      setTouched({});
-                      setErrorMessage(null);
-                      setInfoMessage(null);
-                    }}
-                  >
-                    Forgot password?
-                  </button>
-                </div>
-
                 <button
                   type="submit"
-                  className="btn btn-primary"
+                  className="btn btn-primary auth-submit-btn"
                   disabled={submitting || !isConfigured}
                 >
-                  {submitting ? 'Signing in…' : 'Sign In'}
+                  {submitting ? 'Signing in…' : 'Sign in'}
                 </button>
               </form>
             ) : mode === 'forgot' ? (
               <form className="form-stack" onSubmit={handleForgotSubmit} noValidate>
                 <div className="field">
                   <label htmlFor="pa-forgot-email" className="field-label">
-                    Administrator email <span aria-hidden="true">*</span>
+                    Email <span aria-hidden="true">*</span>
                   </label>
                   <input
                     id="pa-forgot-email"
@@ -394,11 +399,22 @@ export function PlatformAdminLoginView({
                     autoCapitalize="none"
                     autoCorrect="off"
                     spellCheck={false}
-                    placeholder="admin@yourplatform.com"
+                    enterKeyHint="done"
                     required
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    onBlur={() => setTouched((t) => ({ ...t, email: true }))}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setEmail(next);
+                      if (emailInvalid && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(next.trim())) {
+                        setLiveAnnouncement('');
+                      }
+                    }}
+                    onBlur={() => {
+                      setTouched((t) => ({ ...t, email: true }));
+                      if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+                        setLiveAnnouncement('Email: Enter a valid administrator email address.');
+                      }
+                    }}
                     aria-invalid={emailInvalid ? 'true' : 'false'}
                     aria-describedby={emailInvalid ? emailErrorId : undefined}
                   />
@@ -409,14 +425,13 @@ export function PlatformAdminLoginView({
                   ) : null}
                 </div>
 
-                <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
-                  <button type="submit" className="btn btn-primary" disabled={submitting || !isConfigured}>
-                    {submitting ? 'Sending link…' : 'Send Recovery Link'}
-                  </button>
-                  <button type="button" className="btn btn-ghost" onClick={handleBackToSignInClick}>
-                    ← Back to Sign in
-                  </button>
-                </div>
+                <button
+                  type="submit"
+                  className="btn btn-primary auth-submit-btn"
+                  disabled={submitting || !isConfigured}
+                >
+                  {submitting ? 'Sending link…' : 'Send Recovery Link'}
+                </button>
               </form>
             ) : (
               <form className="form-stack" onSubmit={handleRecoverySubmit} noValidate>
@@ -428,6 +443,7 @@ export function PlatformAdminLoginView({
                     id="pa-new-password"
                     name="password"
                     autoComplete="new-password"
+                    enterKeyHint="next"
                     required
                     minLength={6}
                     value={password}
@@ -451,6 +467,7 @@ export function PlatformAdminLoginView({
                     id="pa-confirm-password"
                     name="confirm_password"
                     autoComplete="new-password"
+                    enterKeyHint="done"
                     required
                     minLength={6}
                     value={confirmPassword}
@@ -466,14 +483,9 @@ export function PlatformAdminLoginView({
                   ) : null}
                 </div>
 
-                <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
-                  <button type="submit" className="btn btn-primary" disabled={submitting}>
-                    {submitting ? 'Saving password…' : 'Save New Password'}
-                  </button>
-                  <button type="button" className="btn btn-ghost" onClick={handleBackToSignInClick}>
-                    ← Back to Sign in
-                  </button>
-                </div>
+                <button type="submit" className="btn btn-primary auth-submit-btn" disabled={submitting}>
+                  {submitting ? 'Saving password…' : 'Save New Password'}
+                </button>
               </form>
             )}
           </section>

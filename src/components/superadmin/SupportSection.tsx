@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { formatIndiaDate } from '../../lib/date';
+import { formatPlatformLabel } from '../../lib/platformAnalytics';
 import { superAdminService } from '../../services/superAdminService';
 import type {
   PlatformAdminProfile,
@@ -142,7 +143,7 @@ export function SupportSection({
             {filtered.length === 0 ? (
               <tr>
                 <td colSpan={7} style={{ textAlign: 'center', padding: '1.5rem' }}>
-                  No support tickets yet. Inquiries from /contact appear here automatically.
+                  No support tickets right now.
                 </td>
               </tr>
             ) : (
@@ -161,12 +162,12 @@ export function SupportSection({
                   </td>
                   <td data-label="Priority">
                     <span className={`badge ${t.priority === 'urgent' || t.priority === 'high' ? 'badge-danger' : 'badge-neutral'}`}>
-                      {t.priority}
+                      {formatPlatformLabel(t.priority)}
                     </span>
                   </td>
                   <td data-label="Status">
                     <span className={`badge ${t.status === 'resolved' ? 'badge-success' : t.status === 'open' ? 'badge-warning' : 'badge-info'}`}>
-                      {t.status.replace('_', ' ')}
+                      {formatPlatformLabel(t.status)}
                     </span>
                   </td>
                   <td data-label="Updated">{formatIndiaDate(t.updated_at.slice(0, 10))}</td>

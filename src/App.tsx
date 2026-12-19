@@ -431,6 +431,10 @@ export function App() {
       document.title = 'Set Up Gym Workspace | GYM OS';
       return;
     }
+    if (!session && locationState.area === 'register') {
+      document.title = 'Create Account | GYM OS';
+      return;
+    }
     document.title = session ? ROUTE_TITLES[effectiveRoute] : 'Sign in | GYM OS';
   }, [qrGymId, recoveryMode, locationState, session, workspacePrompt, effectiveRoute]);
 
@@ -577,37 +581,42 @@ export function App() {
   if (gymSuspended) {
     return (
       <div className="auth-page">
-        <main className="auth-main">
-          <section className="card" style={{ maxInlineSize: '540px', width: '100%' }}>
-            <div className="brand-mark" style={{ marginBlockEnd: '1rem' }}>
-              <span className="brand-badge brand-badge-lime" aria-hidden="true">
+        <header className="auth-topbar">
+          <div className="auth-topbar-inner">
+            <span className="auth-brand-link">
+              <span className="brand-badge" aria-hidden="true">
                 <img src="/images/fitsync-logo.png" alt="" className="brand-logo-img" />
               </span>
-              <span style={{ fontWeight: 800 }}>GYM OS</span>
-            </div>
-            <div className="alert alert-error" role="alert" style={{ marginBlockEnd: '1rem' }}>
-              <IconShield />
-              <div>
-                <strong>Workspace Suspended</strong>
-                <div style={{ marginBlockStart: '0.25rem' }}>
-                  Your gym workspace has been suspended by the platform administrator. Contact
-                  support to review your subscription or account status.
+              <span>GYM OS</span>
+            </span>
+          </div>
+        </header>
+        <main className="auth-main">
+          <div className="auth-stage">
+            <section className="auth-card">
+              <div className="alert alert-error" role="alert" style={{ marginBlockEnd: '1rem' }}>
+                <IconShield />
+                <div>
+                  <strong>Workspace Suspended</strong>
+                  <div style={{ marginBlockStart: '0.25rem' }}>
+                    Your gym workspace has been suspended. Contact support to review your account status.
+                  </div>
                 </div>
               </div>
-            </div>
-            <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => navigateToPath('/contact')}
-              >
-                Contact Support
-              </button>
-              <button type="button" className="btn btn-secondary" onClick={handleSignOut}>
-                Sign out
-              </button>
-            </div>
-          </section>
+              <div className="auth-action-row">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => navigateToPath('/contact')}
+                >
+                  Contact Support
+                </button>
+                <button type="button" className="btn btn-secondary" onClick={handleSignOut}>
+                  Sign out
+                </button>
+              </div>
+            </section>
+          </div>
         </main>
       </div>
     );
@@ -637,6 +646,7 @@ export function App() {
         <LoginView
           initialTab={locationState.area === 'register' ? 'signup' : 'signin'}
           selectedPlanSlug={selectedPlanSlug}
+          onSwitchMode={(nextMode) => navigateToPath(nextMode === 'signup' ? '/register' : '/login')}
           onBackHome={() => navigateToPath('/')}
           onForgotPassword={() => navigateToPath('/forgot-password')}
           onSignedIn={(nextSession) => {

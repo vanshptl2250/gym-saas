@@ -78,54 +78,39 @@ export function WorkspaceSetupView({
 
   return (
     <div className="auth-page">
+      <header className="auth-topbar">
+        <div className="auth-topbar-inner">
+          <span className="auth-brand-link">
+            <span className="brand-badge" aria-hidden="true">
+              <img
+                src="/images/fitsync-logo.png"
+                alt=""
+                fetchPriority="high"
+                className="brand-logo-img"
+              />
+            </span>
+            <span>GYM OS</span>
+          </span>
+
+          <div className="auth-topbar-actions">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={onSignOut}>
+              Sign out
+            </button>
+          </div>
+        </div>
+      </header>
+
       <main className="auth-main">
-        <div className="auth-shell">
-          <aside className="auth-hero" aria-label="Workspace setup">
-            <div className="auth-hero-upper-logo">
-              <div className="auth-hero-logo-stage">
-                <span className="auth-hero-logo-box">
-                  <img
-                    src="/images/fitsync-logo.png"
-                    alt="FIT SYNC"
-                    fetchPriority="high"
-                    className="auth-hero-logo-img"
-                  />
-                </span>
-              </div>
-            </div>
-
-            <h2 className="auth-hero-bottom-headline">
-              Almost done. Add your gym details to get started.
-            </h2>
-          </aside>
-
+        <div className="auth-stage auth-stage-wide">
           <section className="auth-card" aria-labelledby="ws-heading">
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '0.75rem',
-                flexWrap: 'wrap',
-                marginBlockEnd: '1rem',
-              }}
-            >
-              <div className="brand-mark">
-                <span className="brand-badge" aria-hidden="true">
-                  <img src="/images/fitsync-logo.png" alt="" className="brand-logo-img" />
-                </span>
-                <div style={{ fontSize: '1.125rem', fontWeight: 800 }}>GYM OS</div>
-              </div>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={onSignOut}>
-                Sign out
-              </button>
+            <div className="auth-card-head">
+              <h1 id="ws-heading" className="auth-card-title">
+                Gym workspace details
+              </h1>
+              <p className="auth-card-subtitle">
+                Add your club name, location, and reception number to open the desk.
+              </p>
             </div>
-            <h1 id="ws-heading" className="page-title" style={{ marginBlockEnd: '0.25rem' }}>
-              Gym Details
-            </h1>
-            <p className="page-subtitle" style={{ marginBlockEnd: '1.25rem' }}>
-              Add your club name, location, and contact number.
-            </p>
 
             {error ? (
               <div className="alert alert-error" role="alert" style={{ marginBlockEnd: '1rem' }}>
@@ -194,13 +179,14 @@ export function WorkspaceSetupView({
                 onPhoneBlur={() => setPhoneTouched(true)}
               />
 
-              <button type="submit" className="btn btn-primary" disabled={saving}>
+              <button type="submit" className="btn btn-primary auth-submit-btn" disabled={saving}>
                 {saving ? 'Creating workspace…' : 'Create Gym Workspace'}
               </button>
             </form>
           </section>
         </div>
       </main>
+
       <div className="theme-floating-bottom-right">
         <ThemeToggle compact />
       </div>

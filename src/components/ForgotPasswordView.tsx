@@ -146,62 +146,56 @@ export function ForgotPasswordView({
 
   return (
     <div className="auth-page">
-      <main className="auth-main">
-        <div
-          className="auth-shell"
-          style={{ maxInlineSize: '520px', gridTemplateColumns: 'minmax(0, 1fr)' }}
-        >
-          <section className="auth-card" aria-labelledby="forgot-heading">
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginBlockEnd: '1rem',
-                gap: '0.5rem',
-                flexWrap: 'wrap',
+      <header className="auth-topbar">
+        <div className="auth-topbar-inner">
+          <a
+            href="/"
+            className="auth-brand-link"
+            onClick={(e) => {
+              e.preventDefault();
+              clearUserRecoveryPending();
+              onBackHome();
+            }}
+          >
+            <span className="brand-badge" aria-hidden="true">
+              <img
+                src="/images/fitsync-logo.png"
+                alt=""
+                fetchPriority="high"
+                className="brand-logo-img"
+              />
+            </span>
+            <span>GYM OS</span>
+          </a>
+
+          <div className="auth-topbar-actions">
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => {
+                clearUserRecoveryPending();
+                onBackToLogin();
               }}
             >
-              <button
-                type="button"
-                className="brand-logo-btn"
-                onClick={() => {
-                  clearUserRecoveryPending();
-                  onBackHome();
-                }}
-              >
-                <span className="brand-mark">
-                  <span className="brand-badge" aria-hidden="true">
-                    <img
-                      src="/images/fitsync-logo.png"
-                      alt=""
-                      fetchPriority="high"
-                      className="brand-logo-img"
-                    />
-                  </span>
-                  <span style={{ fontWeight: 800 }}>GYM OS</span>
-                </span>
-              </button>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={() => {
-                  clearUserRecoveryPending();
-                  onBackToLogin();
-                }}
-              >
-                ← Back to Sign in
-              </button>
-            </div>
+              ← Back to Sign in
+            </button>
+          </div>
+        </div>
+      </header>
 
-            <h1 id="forgot-heading" className="page-title" style={{ marginBlockEnd: '0.25rem' }}>
-              {mode === 'recovery' ? 'Set a new password' : 'Reset password'}
-            </h1>
-            <p className="page-subtitle" style={{ marginBlockEnd: '1rem' }}>
-              {mode === 'recovery'
-                ? 'Choose a new password (at least 6 characters).'
-                : 'Enter your email to receive a password reset link.'}
-            </p>
+      <main className="auth-main">
+        <div className="auth-stage">
+          <section className="auth-card" aria-labelledby="forgot-heading">
+            <div className="auth-card-head">
+              <h1 id="forgot-heading" className="auth-card-title">
+                {mode === 'recovery' ? 'Set a new password' : 'Reset password'}
+              </h1>
+              <p className="auth-card-subtitle">
+                {mode === 'recovery'
+                  ? 'Choose a new password (minimum 6 characters).'
+                  : 'Enter your email and we will send a recovery link.'}
+              </p>
+            </div>
 
             {errorMessage ? (
               <div className="alert alert-error" role="alert" style={{ marginBlockEnd: '1rem' }}>
@@ -213,11 +207,11 @@ export function ForgotPasswordView({
               <div className="form-stack">
                 <div className="alert alert-success" role="status">
                   <IconCheck />
-                  <span>Password updated successfully. You can now access your gym workspace.</span>
+                  <span>Password updated successfully. You can now open your workspace.</span>
                 </div>
                 <button
                   type="button"
-                  className="btn btn-primary"
+                  className="btn btn-primary auth-submit-btn"
                   onClick={() => {
                     clearUserRecoveryPending();
                     if (onContinueAfterReset) {
@@ -240,6 +234,7 @@ export function ForgotPasswordView({
                     id="forgot-new-password"
                     name="password"
                     autoComplete="new-password"
+                    enterKeyHint="next"
                     required
                     minLength={6}
                     value={newPassword}
@@ -263,6 +258,7 @@ export function ForgotPasswordView({
                     id="forgot-confirm-password"
                     name="confirm_password"
                     autoComplete="new-password"
+                    enterKeyHint="done"
                     required
                     minLength={6}
                     value={confirmPassword}
@@ -278,7 +274,7 @@ export function ForgotPasswordView({
                   ) : null}
                 </div>
 
-                <button type="submit" className="btn btn-primary" disabled={submitting}>
+                <button type="submit" className="btn btn-primary auth-submit-btn" disabled={submitting}>
                   {submitting ? 'Updating password…' : 'Save New Password'}
                 </button>
               </form>
@@ -305,7 +301,7 @@ export function ForgotPasswordView({
                     autoCapitalize="none"
                     autoCorrect="off"
                     spellCheck={false}
-                    placeholder="owner@yourgym.com"
+                    enterKeyHint="done"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -320,7 +316,7 @@ export function ForgotPasswordView({
                   ) : null}
                 </div>
 
-                <button type="submit" className="btn btn-primary" disabled={submitting}>
+                <button type="submit" className="btn btn-primary auth-submit-btn" disabled={submitting}>
                   {submitting ? 'Sending recovery link…' : 'Send Recovery Link'}
                 </button>
               </form>
@@ -328,6 +324,7 @@ export function ForgotPasswordView({
           </section>
         </div>
       </main>
+
       <div className="theme-floating-bottom-right">
         <ThemeToggle compact />
       </div>

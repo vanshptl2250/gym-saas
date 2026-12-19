@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { formatIndiaDate } from '../../lib/date';
+import { formatPlatformLabel } from '../../lib/platformAnalytics';
 import type { PlatformAuditLog } from '../../types/platform';
 import { IconSearch } from '../Icons';
 import { ModalDialog } from '../ModalDialog';
@@ -32,13 +33,6 @@ export function AuditLogsSection({ logs }: AuditLogsSectionProps) {
 
   return (
     <div className="sa-stack">
-      <div className="alert alert-info">
-        <span>
-          <strong>Append-Only Protection:</strong> Audit log triggers prevent updates and deletions
-          at the PostgreSQL layer so sensitive administrative actions stay immutable.
-        </span>
-      </div>
-
       <div className="sa-section-bar">
         <search>
           <form className="sa-filters-row" onSubmit={(e) => e.preventDefault()}>
@@ -64,7 +58,7 @@ export function AuditLogsSection({ logs }: AuditLogsSectionProps) {
               <option value="all">All actions</option>
               {uniqueActions.map((act) => (
                 <option key={act} value={act}>
-                  {act}
+                  {formatPlatformLabel(act)}
                 </option>
               ))}
             </select>
@@ -106,7 +100,7 @@ export function AuditLogsSection({ logs }: AuditLogsSectionProps) {
                     </div>
                   </td>
                   <td data-label="Action">
-                    <span className="lp-pill-blue mono">{log.action}</span>
+                    <span className="badge badge-neutral">{formatPlatformLabel(log.action)}</span>
                   </td>
                   <td data-label="Target">
                     <strong>{log.target_label || log.target_type}</strong>

@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { formatIndiaDate } from '../../lib/date';
+import { formatPlatformLabel } from '../../lib/platformAnalytics';
 import { superAdminService } from '../../services/superAdminService';
 import type { PlatformAdminProfile, PlatformAdminRole, PlatformGymUser } from '../../types/platform';
 import { IconPlus, IconSearch } from '../Icons';
@@ -262,7 +263,7 @@ export function UsersSection({
                     <td data-label="Email" className="staff-email-cell">{row.email}</td>
                     <td data-label="Role">
                       <span className={`badge ${row.kind === 'platform_admin' ? 'badge-info' : 'badge-neutral'}`}>
-                        {row.role}
+                        {formatPlatformLabel(row.role)}
                       </span>
                     </td>
                     <td data-label="Workspace">{row.workspace}</td>

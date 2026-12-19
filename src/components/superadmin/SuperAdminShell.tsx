@@ -4,6 +4,7 @@ import {
   type AdminBasePath,
   type SuperAdminSection,
 } from '../../lib/adminRouter';
+import { formatPlatformLabel } from '../../lib/platformAnalytics';
 import { closeTopLayerDialog } from '../../lib/topLayer';
 import type { PlatformAdminProfile, SuperAdminSnapshot } from '../../types/platform';
 import {
@@ -36,32 +37,42 @@ interface SuperAdminShellProps {
   children: ReactNode;
 }
 
-const SECTION_META: Record<SuperAdminShellSection, { label: string; title: string }> = {
-  overview: { label: 'Overview', title: 'Platform Overview' },
-  gyms: { label: 'Gym Management', title: 'Gym Management' },
-  'gym-detail': { label: 'Gym Details', title: 'Gym Workspace Details' },
-  plans: { label: 'Subscription Plans', title: 'Subscription Plans' },
-  billing: { label: 'Billing & Revenue', title: 'Billing & Revenue' },
-  users: { label: 'User Management', title: 'User Management' },
-  analytics: { label: 'Platform Analytics', title: 'Platform Analytics' },
-  support: { label: 'Support & Tickets', title: 'Support & Tickets' },
-  notifications: { label: 'Notifications', title: 'Notifications' },
-  'audit-logs': { label: 'Audit Logs', title: 'Audit Logs' },
-  settings: { label: 'Platform Settings', title: 'Platform Settings' },
+const SECTION_META: Record<SuperAdminShellSection, { title: string }> = {
+  overview: { title: 'Platform Overview' },
+  gyms: { title: 'Gyms' },
+  'gym-detail': { title: 'Gym Details' },
+  plans: { title: 'Subscription Plans' },
+  billing: { title: 'Billing & Revenue' },
+  users: { title: 'Users & Access' },
+  analytics: { title: 'Analytics' },
+  support: { title: 'Support Tickets' },
+  notifications: { title: 'Announcements' },
+  'audit-logs': { title: 'Audit Logs' },
+  settings: { title: 'Platform Settings' },
 };
 
-const SIDEBAR_ITEMS: { id: SuperAdminSection; label: string; icon: ReactNode }[] = [
+const PRIMARY_ITEMS: { id: SuperAdminSection; label: string; icon: ReactNode }[] = [
   { id: 'overview', label: 'Overview', icon: <IconDashboard /> },
-  { id: 'gyms', label: 'Gym Management', icon: <IconDumbbell /> },
-  { id: 'plans', label: 'Subscription Plans', icon: <IconPlans /> },
-  { id: 'billing', label: 'Billing & Revenue', icon: <IconPayments /> },
-  { id: 'users', label: 'User Management', icon: <IconMembers /> },
-  { id: 'analytics', label: 'Platform Analytics', icon: <IconReports /> },
-  { id: 'support', label: 'Support & Tickets', icon: <IconHeadset /> },
-  { id: 'notifications', label: 'Notifications', icon: <IconBell /> },
-  { id: 'audit-logs', label: 'Audit Logs', icon: <IconAttendance /> },
-  { id: 'settings', label: 'Platform Settings', icon: <IconSettings /> },
+  { id: 'gyms', label: 'Gyms', icon: <IconDumbbell /> },
+  { id: 'plans', label: 'Plans', icon: <IconPlans /> },
+  { id: 'billing', label: 'Billing', icon: <IconPayments /> },
+  { id: 'users', label: 'Users', icon: <IconMembers /> },
 ];
+
+const OPS_ITEMS: { id: SuperAdminSection; label: string; icon: ReactNode }[] = [
+  { id: 'analytics', label: 'Analytics', icon: <IconReports /> },
+  { id: 'support', label: 'Support', icon: <IconHeadset /> },
+  { id: 'notifications', label: 'Announcements', icon: <IconBell /> },
+  { id: 'audit-logs', label: 'Audit Logs', icon: <IconAttendance /> },
+  { id: 'settings', label: 'Settings', icon: <IconSettings /> },
+];
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'A';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
 
 export function SuperAdminShell({
   admin,
@@ -86,13 +97,27 @@ export function SuperAdminShell({
     }
   });
   const drawerRef = useRef<HTMLDialogElement>(null);
-  const searchPopoverRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const bellTriggerRef = useRef<HTMLButtonElement>(null);
   const bellPopoverRef = useRef<HTMLDivElement>(null);
   const profileTriggerRef = useRef<HTMLButtonElement>(null);
   const profilePopoverRef = useRef<HTMLDivElement>(null);
   const bellPopoverId = useId();
   const profilePopoverId = useId();
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      } else if (e.key === 'Escape' && document.activeElement === searchInputRef.current) {
+        setGlobalQuery('');
+        searchInputRef.current?.blur();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   useEffect(() => {
     const bindFallbackPosition = (
@@ -149,7 +174,7 @@ export function SuperAdminShell({
         hits.push({
           id: `tkt-${t.id}`,
           label: `${t.ticket_number}: ${t.subject}`,
-          meta: `Ticket · ${t.status}`,
+          meta: `Ticket · ${formatPlatformLabel(t.status)}`,
           section: 'support',
         });
       }
@@ -225,10 +250,34 @@ export function SuperAdminShell({
   }, [closeMobileDrawer]);
 
   const appName = snapshot?.settings.platform_name || 'GYM OS';
+  const roleLabel = admin.role === 'super_admin' ? 'Super Admin' : 'Platform Staff';
   const pageTitle =
     activeSection === 'gym-detail' && selectedGymName
       ? selectedGymName
       : SECTION_META[activeSection].title;
+
+  function renderNavButtons(items: { id: SuperAdminSection; label: string; icon: ReactNode }[], isDrawer: boolean) {
+    return items.map((item) => {
+      const active =
+        activeSection === item.id ||
+        (activeSection === 'gym-detail' && item.id === 'gyms');
+      return (
+        <button
+          key={item.id}
+          type="button"
+          className="sa-nav-btn"
+          aria-current={active ? 'page' : undefined}
+          onClick={() => {
+            onNavigateSection(item.id);
+            if (isDrawer) closeMobileDrawer();
+          }}
+        >
+          {item.icon}
+          <span>{item.label}</span>
+        </button>
+      );
+    });
+  }
 
   function renderSidebarBody(isDrawer = false) {
     return (
@@ -237,21 +286,21 @@ export function SuperAdminShell({
           <div className="sa-brand-row">
             <button
               type="button"
-              className="brand-logo-btn"
+              className="brand-mark brand-logo-btn"
               onClick={() => {
                 onNavigateSection('overview');
                 if (isDrawer) closeMobileDrawer();
               }}
             >
-              <span className="brand-mark">
-                <span className="brand-badge" aria-hidden="true">
-                  <img src="/images/fitsync-logo.png" alt="" className="brand-logo-img" />
+              <span className="brand-badge" aria-hidden="true">
+                <img src="/images/fitsync-logo.png" alt="" className="brand-logo-img" />
+              </span>
+              <span style={{ textAlign: 'start' }}>
+                <span style={{ display: 'block', fontSize: '1.12rem', fontWeight: 800, lineHeight: 1.15 }}>
+                  {appName}
                 </span>
-                <span>
-                  <span style={{ display: 'block', fontSize: '1rem', fontWeight: 800 }}>{appName}</span>
-                  <span style={{ display: 'block', fontSize: '0.72rem', color: 'var(--accent-text)', fontWeight: 700 }}>
-                    FitSync · Super Admin
-                  </span>
+                <span style={{ display: 'block', fontSize: '0.74rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
+                  Platform Admin
                 </span>
               </span>
             </button>
@@ -267,47 +316,35 @@ export function SuperAdminShell({
             ) : null}
           </div>
 
-          <nav className="sa-nav" aria-label="Super Admin sections">
-            {SIDEBAR_ITEMS.map((item) => {
-              const active =
-                activeSection === item.id ||
-                (activeSection === 'gym-detail' && item.id === 'gyms');
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  className="sa-nav-btn"
-                  aria-current={active ? 'page' : undefined}
-                  onClick={() => {
-                    onNavigateSection(item.id);
-                    if (isDrawer) closeMobileDrawer();
-                  }}
-                >
-                  {item.icon}
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
+          <nav className="sa-nav" aria-label="Platform Admin sections">
+            {renderNavButtons(PRIMARY_ITEMS, isDrawer)}
+            <div className="sa-nav-group-label" aria-hidden="true">
+              Operations
+            </div>
+            {renderNavButtons(OPS_ITEMS, isDrawer)}
           </nav>
         </div>
 
         <div className="sa-sidebar-bottom">
-          <div className="sa-profile-box">
-            <div style={{ minInlineSize: 0 }}>
-              <div className="truncate-line" style={{ fontWeight: 700, fontSize: '0.86rem' }}>
+          <div className="sidebar-account-row">
+            <span className="avatar-circle" aria-hidden="true">
+              {getInitials(admin.full_name)}
+            </span>
+            <div style={{ minInlineSize: 0, flex: 1 }}>
+              <div className="truncate-line" style={{ fontWeight: 700, fontSize: '0.84rem' }}>
                 {admin.full_name}
               </div>
               <div className="truncate-line" style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
-                {admin.role === 'super_admin' ? 'Super Admin' : 'Platform Staff'} · {admin.email}
+                {roleLabel}
               </div>
             </div>
             <button
               type="button"
-              className="btn btn-secondary btn-sm"
-              style={{ width: '100%' }}
+              className="btn btn-ghost btn-sm"
+              style={{ paddingInline: '0.5rem', minBlockSize: '32px' }}
               onClick={() => void onSignOut()}
             >
-              Logout
+              Sign out
             </button>
           </div>
         </div>
@@ -327,7 +364,7 @@ export function SuperAdminShell({
         ref={drawerRef}
         id="sa-mobile-nav-drawer"
         className="mobile-drawer"
-        aria-label="Super Admin navigation"
+        aria-label="Platform Admin navigation"
         onClose={() => {
           drawerRef.current?.removeAttribute('data-closing');
           setDrawerOpen(false);
@@ -348,49 +385,28 @@ export function SuperAdminShell({
               onClick={openMobileDrawer}
             >
               <IconMenu />
+              <span>Menu</span>
             </button>
 
-            <div>
-              {activeSection === 'gym-detail' ? (
-                <nav aria-label="Breadcrumbs" className="sa-breadcrumbs">
-                  <ol>
-                    <li>
-                      <a
-                        href={buildPlatformAdminPath('gyms', undefined, basePath)}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          onNavigateSection('gyms');
-                        }}
-                      >
-                        Gyms
-                      </a>
-                    </li>
-                    <li>
-                      <a
-                        href="#current-gym"
-                        aria-current="page"
-                        onClick={(e) => e.preventDefault()}
-                      >
-                        {selectedGymName || 'Details'}
-                      </a>
-                    </li>
-                  </ol>
-                </nav>
-              ) : null}
-              <h1 className="sa-topbar-title">{pageTitle}</h1>
-            </div>
+            <span className="sa-topbar-brand">
+              <span className="brand-badge" aria-hidden="true">
+                <img src="/images/fitsync-logo.png" alt="" className="brand-logo-img" />
+              </span>
+              <span>{appName} Admin</span>
+            </span>
           </div>
 
-          <div className="sa-topbar-right">
-            <div ref={searchPopoverRef} className="sa-global-search-wrap">
+          <div className="sa-topbar-search-desktop">
+            <div className="sa-global-search-wrap">
               <span className="sa-search-icon" aria-hidden="true">
                 <IconSearch />
               </span>
               <input
+                ref={searchInputRef}
                 type="search"
                 className="field-input sa-global-search-input"
-                aria-label="Global search across gyms, users, and tickets"
-                placeholder="Search gyms, users, tickets…"
+                aria-label="Search gyms, users, and tickets"
+                placeholder="Search gyms, owners, tickets…  Ctrl+K"
                 spellCheck={false}
                 value={globalQuery}
                 onChange={(e) => setGlobalQuery(e.target.value)}
@@ -414,17 +430,19 @@ export function SuperAdminShell({
                 </div>
               ) : null}
             </div>
+          </div>
 
+          <div className="sa-topbar-right">
             <button
               ref={bellTriggerRef}
               type="button"
-              className="btn btn-secondary btn-sm sa-icon-btn sa-bell-anchor"
-              aria-label="Platform alerts"
+              className="icon-bell-btn sa-bell-anchor"
+              aria-label={`Platform alerts (${openTicketAlerts.length} open)`}
               popoverTarget={bellPopoverId}
             >
               <IconBell />
               {openTicketAlerts.length > 0 ? (
-                <span className="sa-badge-count">{openTicketAlerts.length}</span>
+                <span className="bell-count tabular-nums">{openTicketAlerts.length}</span>
               ) : null}
             </button>
 
@@ -435,20 +453,17 @@ export function SuperAdminShell({
               className="sa-popover-card sa-bell-popover"
             >
               <div className="sa-popover-head">
-                <strong>Platform Alerts</strong>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <span>{openTicketAlerts.length} open</span>
-                  {openTicketAlerts.length > 0 ? (
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      style={{ paddingBlock: '0.15rem', paddingInline: '0.45rem', fontSize: '0.78rem' }}
-                      onClick={handleClearAllAlerts}
-                    >
-                      Clear all
-                    </button>
-                  ) : null}
-                </div>
+                <strong>Alerts ({openTicketAlerts.length})</strong>
+                {openTicketAlerts.length > 0 ? (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    style={{ paddingBlock: '0.15rem', paddingInline: '0.45rem', fontSize: '0.78rem' }}
+                    onClick={handleClearAllAlerts}
+                  >
+                    Clear all
+                  </button>
+                ) : null}
               </div>
               {openTicketAlerts.length === 0 ? (
                 <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
@@ -461,13 +476,16 @@ export function SuperAdminShell({
                       key={t.id}
                       type="button"
                       className="sa-popover-item"
-                      onClick={() => onNavigateSection('support')}
+                      onClick={() => {
+                        bellPopoverRef.current?.hidePopover?.();
+                        onNavigateSection('support');
+                      }}
                     >
                       <strong>
                         {t.ticket_number} · {t.subject}
                       </strong>
                       <span>
-                        {t.requester_email} · {t.priority}
+                        {t.requester_email} · {formatPlatformLabel(t.priority)}
                       </span>
                     </button>
                   ))}
@@ -478,11 +496,18 @@ export function SuperAdminShell({
             <button
               ref={profileTriggerRef}
               type="button"
-              className="sa-avatar-chip sa-profile-anchor"
+              className="user-pill-btn sa-profile-anchor"
               popoverTarget={profilePopoverId}
             >
-              <span className="sa-avatar-dot">{admin.full_name.slice(0, 1).toUpperCase()}</span>
-              <span className="sa-avatar-label">{admin.full_name.split(' ')[0]}</span>
+              <span className="avatar-circle avatar-circle-purple" aria-hidden="true">
+                {getInitials(admin.full_name)}
+              </span>
+              <span style={{ fontWeight: 600, fontSize: '0.875rem' }}>
+                {admin.full_name.split(' ')[0]}
+              </span>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }} aria-hidden="true">
+                ▾
+              </span>
             </button>
 
             <div
@@ -491,27 +516,31 @@ export function SuperAdminShell({
               popover="auto"
               className="sa-popover-card sa-profile-popover"
             >
-              <div style={{ marginBlockEnd: '0.6rem' }}>
+              <div className="popover-account-head">
                 <div style={{ fontWeight: 700 }}>{admin.full_name}</div>
                 <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{admin.email}</div>
-                <div className="lp-pill-blue" style={{ marginBlockStart: '0.35rem', display: 'inline-flex' }}>
-                  {admin.role === 'super_admin' ? 'Super Admin' : 'Platform Staff'}
+                <div style={{ marginBlockStart: '0.35rem', display: 'inline-flex' }}>
+                  <span className="badge badge-neutral">{roleLabel}</span>
                 </div>
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+              <div className="popover-actions">
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
-                  onClick={() => onNavigateSection('settings')}
+                  onClick={() => {
+                    profilePopoverRef.current?.hidePopover?.();
+                    onNavigateSection('settings');
+                  }}
                 >
                   Platform Settings
                 </button>
                 <button
                   type="button"
-                  className="btn btn-danger btn-sm"
+                  className="btn btn-ghost btn-sm"
+                  style={{ color: 'var(--danger)' }}
                   onClick={() => void onSignOut()}
                 >
-                  Logout
+                  Sign out
                 </button>
               </div>
             </div>
@@ -520,6 +549,37 @@ export function SuperAdminShell({
 
         <main id="sa-main" className="sa-main-content">
           <div key={activeSection} className="route-stage">
+            {activeSection !== 'overview' ? (
+              <div className="sa-page-head">
+                {activeSection === 'gym-detail' ? (
+                  <nav aria-label="Breadcrumbs" className="sa-breadcrumbs">
+                    <ol>
+                      <li>
+                        <a
+                          href={buildPlatformAdminPath('gyms', undefined, basePath)}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            onNavigateSection('gyms');
+                          }}
+                        >
+                          Gyms
+                        </a>
+                      </li>
+                      <li>
+                        <a
+                          href="#current-gym"
+                          aria-current="page"
+                          onClick={(e) => e.preventDefault()}
+                        >
+                          {selectedGymName || 'Details'}
+                        </a>
+                      </li>
+                    </ol>
+                  </nav>
+                ) : null}
+                <h1 className="page-title">{pageTitle}</h1>
+              </div>
+            ) : null}
             {children}
           </div>
         </main>

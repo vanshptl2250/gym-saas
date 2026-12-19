@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { formatIndiaDate } from '../../lib/date';
 import { formatInrFromPaise } from '../../lib/money';
 import { formatPhoneDisplay, normalizePhoneInput } from '../../lib/phone';
+import { formatPlatformLabel } from '../../lib/platformAnalytics';
 import { superAdminService } from '../../services/superAdminService';
 import type {
   BillingCycle,
@@ -12,7 +13,14 @@ import type {
   PlatformTransaction,
   SaasPlan,
 } from '../../types/platform';
-import { IconPlus, IconSearch } from '../Icons';
+import {
+  IconCalendarClock,
+  IconMembers,
+  IconPlans,
+  IconPlus,
+  IconSearch,
+  IconShield,
+} from '../Icons';
 import { ModalDialog } from '../ModalDialog';
 import { PasswordInput } from '../PasswordInput';
 import { PhoneNumberField } from '../PhoneNumberField';
@@ -51,7 +59,7 @@ export function GymsSection({
 
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState('');
-  const [newCity, setNewCity] = useState('Surat, Gujarat');
+  const [newCity, setNewCity] = useState('');
   const [newCountryCode, setNewCountryCode] = useState('+91');
   const [newPhone, setNewPhone] = useState('');
   const [newOwnerName, setNewOwnerName] = useState('');
@@ -88,7 +96,7 @@ export function GymsSection({
 
   function openCreateDialog() {
     setNewName('');
-    setNewCity('Surat, Gujarat');
+    setNewCity('');
     setNewCountryCode('+91');
     setNewPhone('');
     setNewOwnerName('');
@@ -280,38 +288,71 @@ export function GymsSection({
             ) : null}
           </div>
 
-          <div className="kpi-grid-4">
-            <div className="kpi-card">
-              <span className="kpi-label">Total Members</span>
-              <span className="kpi-value tabular-nums">{detailGym.member_count}</span>
-              <span className="kpi-meta">{detailGym.active_member_count} active memberships</span>
-            </div>
-            <div className="kpi-card">
-              <span className="kpi-label">Staff Logins</span>
-              <span className="kpi-value tabular-nums">{detailGym.staff_count}</span>
-              <span className="kpi-meta">Owner &amp; desk staff</span>
-            </div>
-            <div className="kpi-card kpi-card-accent">
-              <span className="kpi-label">Subscription Plan</span>
-              <span className="kpi-value">{detailGym.plan_name}</span>
-              <span className="kpi-meta">
-                {detailGym.subscription_status} · {detailGym.billing_cycle}
+          <div className="sa-kpi-grid-4">
+            <div className="kpi-float-card" style={{ cursor: 'default' }}>
+              <span className="kpi-icon-tile kpi-tile-blue" aria-hidden="true">
+                <IconMembers />
               </span>
+              <div className="kpi-float-body">
+                <span className="kpi-float-label">Total Members</span>
+                <div className="kpi-float-row">
+                  <strong className="kpi-float-value tabular-nums">{detailGym.member_count}</strong>
+                  <span className="kpi-float-delta delta-positive">
+                    {detailGym.active_member_count} active
+                  </span>
+                </div>
+              </div>
             </div>
-            <div className="kpi-card">
-              <span className="kpi-label">Account Status</span>
-              <span
-                className="kpi-value"
-                style={{
-                  color: detailGym.account_status === 'active' ? 'var(--success)' : 'var(--danger)',
-                  textTransform: 'capitalize',
-                }}
-              >
-                {detailGym.account_status}
+
+            <div className="kpi-float-card" style={{ cursor: 'default' }}>
+              <span className="kpi-icon-tile kpi-tile-purple" aria-hidden="true">
+                <IconShield />
               </span>
-              <span className="kpi-meta">
-                Joined {formatIndiaDate(detailGym.created_at.slice(0, 10))}
+              <div className="kpi-float-body">
+                <span className="kpi-float-label">Staff Logins</span>
+                <div className="kpi-float-row">
+                  <strong className="kpi-float-value tabular-nums">{detailGym.staff_count}</strong>
+                  <span className="kpi-float-delta delta-neutral">Owner &amp; desk staff</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="kpi-float-card" style={{ cursor: 'default' }}>
+              <span className="kpi-icon-tile kpi-tile-green" aria-hidden="true">
+                <IconPlans />
               </span>
+              <div className="kpi-float-body">
+                <span className="kpi-float-label">Subscription Plan</span>
+                <div className="kpi-float-row">
+                  <strong className="kpi-float-value">{detailGym.plan_name}</strong>
+                  <span className="kpi-float-delta delta-neutral">
+                    {formatPlatformLabel(detailGym.subscription_status)} ·{' '}
+                    {formatPlatformLabel(detailGym.billing_cycle)}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="kpi-float-card" style={{ cursor: 'default' }}>
+              <span className="kpi-icon-tile kpi-tile-orange" aria-hidden="true">
+                <IconCalendarClock />
+              </span>
+              <div className="kpi-float-body">
+                <span className="kpi-float-label">Account Status</span>
+                <div className="kpi-float-row">
+                  <strong
+                    className="kpi-float-value"
+                    style={{
+                      color: detailGym.account_status === 'active' ? 'var(--success)' : 'var(--danger)',
+                    }}
+                  >
+                    {formatPlatformLabel(detailGym.account_status)}
+                  </strong>
+                  <span className="kpi-float-delta delta-neutral">
+                    Joined {formatIndiaDate(detailGym.created_at.slice(0, 10))}
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -358,7 +399,7 @@ export function GymsSection({
                     .map((log) => (
                       <div key={log.id} className="sa-activity-static">
                         <div>
-                          <strong>{log.action}</strong>
+                          <strong>{formatPlatformLabel(log.action)}</strong>
                           <span>by {log.admin_name}</span>
                         </div>
                         <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
@@ -402,7 +443,7 @@ export function GymsSection({
                           <td data-label="Date">{formatIndiaDate(t.paid_at.slice(0, 10))}</td>
                           <td data-label="Status">
                             <span className={`badge ${t.status === 'succeeded' ? 'badge-success' : t.status === 'failed' ? 'badge-danger' : 'badge-warning'}`}>
-                              {t.status}
+                              {formatPlatformLabel(t.status)}
                             </span>
                           </td>
                         </tr>
@@ -520,12 +561,12 @@ export function GymsSection({
                       </td>
                       <td data-label="Sub Status">
                         <span className={`badge ${g.subscription_status === 'active' ? 'badge-success' : g.subscription_status === 'trialing' ? 'badge-info' : 'badge-warning'}`}>
-                          {g.subscription_status}
+                          {formatPlatformLabel(g.subscription_status)}
                         </span>
                       </td>
                       <td data-label="Account Status">
                         <span className={`badge ${g.account_status === 'active' ? 'badge-success' : 'badge-danger'}`}>
-                          {g.account_status}
+                          {formatPlatformLabel(g.account_status)}
                         </span>
                       </td>
                       <td data-label="Actions" className="num-col">
@@ -625,6 +666,7 @@ export function GymsSection({
                 id="cg-city"
                 type="text"
                 className="field-input"
+                placeholder="City, State"
                 required
                 value={newCity}
                 onChange={(e) => setNewCity(e.target.value)}
@@ -867,7 +909,7 @@ export function GymsSection({
       >
         <p style={{ margin: 0 }}>
           {confirmToggle?.account_status === 'active'
-            ? `Suspending ${confirmToggle.name} blocks all owner and staff API queries via Row Level Security until reactivated.`
+            ? `Suspending ${confirmToggle.name} pauses workspace sign-in and desk access until reactivated.`
             : `Reactivate ${confirmToggle?.name} so its owners and reception staff can sign back in?`}
         </p>
       </ModalDialog>
