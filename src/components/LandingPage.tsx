@@ -15,8 +15,6 @@ import {
   IconReports,
   IconShield,
 } from './Icons';
-import { InteractiveDashboardPreview } from './InteractiveDashboardPreview';
-import { InteractiveStudioShowcase } from './InteractiveStudioShowcase';
 import { ModalDialog } from './ModalDialog';
 import { RazorpayCheckoutDialog } from './RazorpayCheckoutDialog';
 import { ThemeToggle } from './ThemeToggle';
@@ -684,6 +682,7 @@ export function LandingPage({
                 alt="Modern strength rack, barbell lifting platform, and kettlebells inside a contemporary fitness studio"
                 width={960}
                 height={540}
+                fetchPriority="high"
                 loading="eager"
                 decoding="async"
                 className="lp-hero-photo-img"
@@ -694,7 +693,7 @@ export function LandingPage({
                 className="lp-hero-photo-jump"
                 onClick={() => handleNavClick('/', 'section-desk-preview')}
               >
-                <span>Live Desk Preview ↓</span>
+                <span>App Screenshots ↓</span>
               </button>
             </div>
           </div>
@@ -734,22 +733,98 @@ export function LandingPage({
           </div>
         </section>
 
-        {/* INTERACTIVE ANIMATED WORKFLOW LAB + STUDIO FLOOR PHOTO */}
+        {/* STATIC WORKFLOW APP SCREENSHOTS: ATTENDANCE & PAYMENTS */}
         <section id="lp-compare-section" className="lp-section" aria-labelledby="compare-heading">
           <div className="lp-container">
             <div className="lp-section-head-left" data-reveal>
-              <span className="lp-section-eyebrow">Live Workflow Walkthrough</span>
+              <span className="lp-section-eyebrow">Daily Reception Workflows</span>
               <h2 id="compare-heading" className="lp-section-title">
                 Built for the rush hour between 6 AM and 9 PM.
               </h2>
               <p className="lp-section-sub">
-                Switch any workflow below to test doorway QR scans, WhatsApp expiry reminders, split
-                counter receipts, and staff permission locks.
+                Real screenshots of the GYM OS reception desk—log once-daily IST attendance on the
+                dynamic monthly calendar and reconcile Cash, UPI, Card, and Bank receipts cleanly.
               </p>
             </div>
 
-            <div data-reveal>
-              <InteractiveStudioShowcase />
+            <div className="lp-screenshots-grid" data-reveal>
+              <figure className="lp-shot-card">
+                <div className="lp-shot-chrome" aria-hidden="true">
+                  <span className="lp-shot-dots">
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                  <span className="mono lp-shot-url">gym-os · Attendance Desk</span>
+                </div>
+                <div className="lp-shot-stage">
+                  <img
+                    src="/images/app-attendance-light.png"
+                    alt="GYM OS Attendance Desk web app showing Quick Check-in lookup, date selection, and monthly calendar heatmap"
+                    width={1400}
+                    height={900}
+                    loading="lazy"
+                    decoding="async"
+                    className="lp-shot-img lp-shot-img-light"
+                  />
+                  <img
+                    src="/images/app-attendance-dark.png"
+                    alt="GYM OS Attendance Desk web app in dark mode showing Quick Check-in lookup, date selection, and monthly calendar heatmap"
+                    width={1400}
+                    height={900}
+                    loading="lazy"
+                    decoding="async"
+                    className="lp-shot-img lp-shot-img-dark"
+                  />
+                </div>
+                <figcaption className="lp-shot-caption">
+                  <span className="lp-shot-kicker">Attendance &amp; QR Check-in</span>
+                  <h3>Dynamic monthly IST calendar &amp; instant check-ins</h3>
+                  <p>
+                    Search any member by name, ID, or phone to mark check-ins once per IST day,
+                    inspect calendar footfall counts, and open the printable branch QR code.
+                  </p>
+                </figcaption>
+              </figure>
+
+              <figure className="lp-shot-card">
+                <div className="lp-shot-chrome" aria-hidden="true">
+                  <span className="lp-shot-dots">
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                  <span className="mono lp-shot-url">gym-os · Payments &amp; Receipts</span>
+                </div>
+                <div className="lp-shot-stage">
+                  <img
+                    src="/images/app-payments-light.png"
+                    alt="GYM OS Manual Payments and Receipts screen showing filtered INR collection totals, payment mode pills, and numbered receipts"
+                    width={1400}
+                    height={900}
+                    loading="lazy"
+                    decoding="async"
+                    className="lp-shot-img lp-shot-img-light"
+                  />
+                  <img
+                    src="/images/app-payments-dark.png"
+                    alt="GYM OS Manual Payments and Receipts screen in dark mode showing filtered INR collection totals and numbered receipts"
+                    width={1400}
+                    height={900}
+                    loading="lazy"
+                    decoding="async"
+                    className="lp-shot-img lp-shot-img-dark"
+                  />
+                </div>
+                <figcaption className="lp-shot-caption">
+                  <span className="lp-shot-kicker">Paise-Exact Ledger</span>
+                  <h3>Sequential INR receipts &amp; owner-locked reversals</h3>
+                  <p>
+                    Separate filtered Cash, UPI, Card, and Bank collections in integer paise, open
+                    printable PDF receipts, and preserve full audit trails on reversals.
+                  </p>
+                </figcaption>
+              </figure>
             </div>
           </div>
         </section>
@@ -1073,7 +1148,7 @@ export function LandingPage({
           </div>
         </section>
 
-        {/* BOTTOM SECTION: INTERACTIVE FRONT-DESK WORKBENCH PREVIEW */}
+        {/* BOTTOM SECTION: AUTHENTIC WEB APP WORKSPACE SCREENSHOTS */}
         <section
           id="section-desk-preview"
           className="lp-section lp-section-alt"
@@ -1081,18 +1156,98 @@ export function LandingPage({
         >
           <div className="lp-container">
             <div className="lp-section-head-center" data-reveal>
-              <span className="lp-section-eyebrow">Interactive Front Desk</span>
+              <span className="lp-section-eyebrow">Inside the Web App</span>
               <h2 id="desk-preview-heading" className="lp-section-title">
-                Try the live desk workbench right here.
+                Exactly how your reception desk looks every day.
               </h2>
               <p className="lp-section-sub">
-                Switch workspace views, simulate a member check-in, or log a ₹3,500 UPI receipt to
-                see real-time desk updates in action.
+                Actual screenshots of the GYM OS dashboard and searchable member directory—with KPI
+                totals, 14-day attendance chart, quick actions, and side-by-side dues tracking.
               </p>
             </div>
 
-            <div className="lp-desk-showcase-wrap" data-reveal>
-              <InteractiveDashboardPreview />
+            <div className="lp-desk-showcase-stack" data-reveal>
+              <figure className="lp-shot-card lp-shot-card-featured">
+                <div className="lp-shot-chrome" aria-hidden="true">
+                  <span className="lp-shot-dots">
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                  <span className="mono lp-shot-url">thegymsaas.vercel.app/desk · Dashboard Overview</span>
+                </div>
+                <div className="lp-shot-stage">
+                  <img
+                    src="/images/app-dashboard-light.png"
+                    alt="GYM OS Dashboard overview screenshot showing sidebar navigation, global search bar, four KPI metric cards, 7-day attendance line chart, quick actions panel, check-ins list, and membership status donut"
+                    width={1400}
+                    height={900}
+                    loading="lazy"
+                    decoding="async"
+                    className="lp-shot-img lp-shot-img-light"
+                  />
+                  <img
+                    src="/images/app-dashboard-dark.png"
+                    alt="GYM OS Dashboard overview screenshot in dark mode showing sidebar navigation, KPI metric cards, attendance line chart, quick actions panel, check-ins list, and membership status donut"
+                    width={1400}
+                    height={900}
+                    loading="lazy"
+                    decoding="async"
+                    className="lp-shot-img lp-shot-img-dark"
+                  />
+                </div>
+                <figcaption className="lp-shot-caption lp-shot-caption-split">
+                  <div>
+                    <span className="lp-shot-kicker">Owner &amp; Desk Overview</span>
+                    <h3>Real-time metrics, attendance chart &amp; rapid counter actions</h3>
+                  </div>
+                  <p>
+                    Monitor active members, daily footfall, INR revenue, and 7-day renewals at a
+                    glance with instant Ctrl+K member lookup across every screen.
+                  </p>
+                </figcaption>
+              </figure>
+
+              <figure className="lp-shot-card lp-shot-card-featured">
+                <div className="lp-shot-chrome" aria-hidden="true">
+                  <span className="lp-shot-dots">
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                  <span className="mono lp-shot-url">thegymsaas.vercel.app/desk · Members Directory</span>
+                </div>
+                <div className="lp-shot-stage">
+                  <img
+                    src="/images/app-members-light.png"
+                    alt="GYM OS Members Directory screenshot showing search toolbar, status filter pills, Excel import, WhatsApp broadcast, validity badges, and INR dues balances"
+                    width={1400}
+                    height={900}
+                    loading="lazy"
+                    decoding="async"
+                    className="lp-shot-img lp-shot-img-light"
+                  />
+                  <img
+                    src="/images/app-members-dark.png"
+                    alt="GYM OS Members Directory screenshot in dark mode showing search toolbar, status filter pills, validity badges, and INR dues balances"
+                    width={1400}
+                    height={900}
+                    loading="lazy"
+                    decoding="async"
+                    className="lp-shot-img lp-shot-img-dark"
+                  />
+                </div>
+                <figcaption className="lp-shot-caption lp-shot-caption-split">
+                  <div>
+                    <span className="lp-shot-kicker">Members Directory</span>
+                    <h3>Plan validity, partial dues &amp; one-tap check-in together</h3>
+                  </div>
+                  <p>
+                    Filter active, expiring, expired, and trial visitors instantly, import rosters
+                    from Excel/CSV, or nudge expiring plans via WhatsApp.
+                  </p>
+                </figcaption>
+              </figure>
             </div>
           </div>
         </section>
