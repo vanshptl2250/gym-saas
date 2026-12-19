@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { triggerDesktopShortcutDownload } from '../lib/desktopShortcut';
 import { formatInrFromPaise } from '../lib/money';
 import type { PublicMarketingSection } from '../lib/router';
 import { DEFAULT_PUBLIC_PLANS, publicCatalogService } from '../services/publicCatalogService';
@@ -7,6 +8,7 @@ import {
   IconAttendance,
   IconCheck,
   IconChevronDown,
+  IconDownload,
   IconMembers,
   IconMenu,
   IconPayments,
@@ -29,6 +31,12 @@ interface LandingPageProps {
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+declare global {
+  interface Window {
+    __gymOsDeferredPrompt?: BeforeInstallPromptEvent | null;
+  }
 }
 
 const COMPACT_MODULES = [
@@ -103,12 +111,16 @@ export function LandingPage({
   const [contactError, setContactError] = useState<string | null>(null);
   const [contactTicketNum, setContactTicketNum] = useState<string | null>(null);
   const [checkoutPlan, setCheckoutPlan] = useState<SaasPlan | null>(null);
-  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(() => {
+    if (typeof window === 'undefined') return null;
+    return window.__gymOsDeferredPrompt ?? null;
+  });
   const [appInstalled, setAppInstalled] = useState(() => {
     if (typeof window === 'undefined') return false;
     return window.matchMedia?.('(display-mode: standalone)').matches ?? false;
   });
   const [installHelpOpen, setInstallHelpOpen] = useState(false);
+  const [downloadedShortcutName, setDownloadedShortcutName] = useState<string | null>(null);
 
   const headerRef = useRef<HTMLElement>(null);
   const headerInnerRef = useRef<HTMLDivElement>(null);
@@ -138,12 +150,18 @@ export function LandingPage({
   }, []);
 
   useEffect(() => {
+    if (window.__gymOsDeferredPrompt) {
+      setInstallPrompt(window.__gymOsDeferredPrompt);
+    }
     const onBeforeInstall = (e: Event) => {
       e.preventDefault();
-      setInstallPrompt(e as BeforeInstallPromptEvent);
+      const promptEvt = e as BeforeInstallPromptEvent;
+      window.__gymOsDeferredPrompt = promptEvt;
+      setInstallPrompt(promptEvt);
     };
     const onInstalled = () => {
       setAppInstalled(true);
+      window.__gymOsDeferredPrompt = null;
       setInstallPrompt(null);
       setInstallHelpOpen(false);
     };
@@ -155,16 +173,35 @@ export function LandingPage({
     };
   }, []);
 
+  function downloadShortcutFile(): string {
+    const origin = window.location.origin;
+    const launchPath = hasGymSession ? '/desk' : '/login';
+    const filename = triggerDesktopShortcutDownload({
+      appName: brandName,
+      launchUrl: `${origin}${launchPath}`,
+      iconUrl: `${origin}/icons/icon-192.png`,
+    });
+    setDownloadedShortcutName(filename);
+    return filename;
+  }
+
   async function handleDesktopInstallClick() {
-    if (installPrompt) {
-      await installPrompt.prompt();
-      const choice = await installPrompt.userChoice.catch(() => null);
-      if (choice?.outcome === 'accepted') {
-        setAppInstalled(true);
-      }
-      setInstallPrompt(null);
+    if (appInstalled) {
+      onNavigate(hasGymSession ? '/desk' : '/login');
       return;
     }
+    const pendingPrompt = installPrompt ?? window.__gymOsDeferredPrompt ?? null;
+    if (pendingPrompt) {
+      await pendingPrompt.prompt();
+      const choice = await pendingPrompt.userChoice.catch(() => null);
+      window.__gymOsDeferredPrompt = null;
+      setInstallPrompt(null);
+      if (choice?.outcome === 'accepted') {
+        setAppInstalled(true);
+        return;
+      }
+    }
+    downloadShortcutFile();
     setInstallHelpOpen(true);
   }
 
@@ -655,7 +692,8 @@ export function LandingPage({
                   className="btn btn-secondary btn-lg"
                   onClick={() => void handleDesktopInstallClick()}
                 >
-                  {appInstalled ? 'Desktop App Installed ✓' : 'Desktop App'}
+                  <IconDownload width="18" height="18" />
+                  <span>{appInstalled ? 'Open Desktop App' : 'Desktop App'}</span>
                 </button>
               </div>
 
@@ -1383,32 +1421,40 @@ export function LandingPage({
 
       <ModalDialog
         open={installHelpOpen}
-        title="Install GYM OS Desktop App"
+        title={downloadedShortcutName ? 'Desktop Shortcut Downloaded' : `Install ${brandName} Desktop App`}
         onClose={() => setInstallHelpOpen(false)}
         footer={
-          <button type="button" className="btn btn-primary" onClick={() => setInstallHelpOpen(false)}>
-            Got it
-          </button>
+          <>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => {
+                downloadShortcutFile();
+              }}
+            >
+              <IconDownload width="16" height="16" />
+              <span>Download Shortcut Again</span>
+            </button>
+            <button type="button" className="btn btn-primary" onClick={() => setInstallHelpOpen(false)}>
+              Done
+            </button>
+          </>
         }
       >
         <div className="form-stack">
-          <p style={{ margin: 0 }}>
-            {appInstalled
-              ? 'GYM OS is already installed as a Desktop App on this device. You can launch it directly from your Start Menu, Desktop, or Applications folder.'
-              : 'Install GYM OS as a standalone desktop web app (runs in its own window with live cloud sync):'}
-          </p>
-          {!appInstalled ? (
-            <ul style={{ margin: 0, paddingInlineStart: '1.2rem', display: 'grid', gap: '0.4rem' }}>
-              <li>
-                <strong>Chrome / Edge (Windows &amp; Mac):</strong> Click the{' '}
-                <strong>Install icon</strong> in the right side of the address bar, or open{' '}
-                <strong>Menu (⋮) → Cast, save, and share → Install GYM OS</strong>.
-              </li>
-              <li>
-                <strong>Safari (Mac):</strong> Click <strong>File → Add to Dock…</strong>
-              </li>
-            </ul>
+          {downloadedShortcutName ? (
+            <div className="alert alert-success" role="status">
+              <span>
+                Downloaded <strong className="mono">{downloadedShortcutName}</strong>. Move it to
+                your Desktop and double-click anytime to launch {brandName}.
+              </span>
+            </div>
           ) : null}
+          <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
+            Want {brandName} pinned as a standalone native window with no browser toolbar? Use your
+            browser&apos;s app menu (<strong>Menu (⋮) → Save &amp; share → Install {brandName}</strong>{' '}
+            in Chrome/Edge/Brave, or <strong>File → Add to Dock</strong> in Safari).
+          </p>
         </div>
       </ModalDialog>
     </div>

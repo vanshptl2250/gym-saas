@@ -21,6 +21,11 @@
           document.querySelector('meta[name="color-scheme"]').content = savedScheme;
         }
       } catch (e) {}
+      window.__gymOsDeferredPrompt = null;
+      window.addEventListener('beforeinstallprompt', function (event) {
+        event.preventDefault();
+        window.__gymOsDeferredPrompt = event;
+      });
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', function () {
           navigator.serviceWorker.register('/sw.js').catch(function () {});
