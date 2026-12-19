@@ -248,9 +248,7 @@ export function RazorpayCheckoutDialog({
             <div className="alert alert-info" role="note">
               <IconShield />
               <div style={{ fontSize: '0.84rem' }}>
-                Add <code>VITE_RAZORPAY_KEY_ID=rzp_test_...</code> to <code>.env.local</code> to
-                launch the live Razorpay Checkout popup, or use <strong>Simulate Test Payment</strong>{' '}
-                below to test the flow.
+                Online checkout is in preview mode. Click <strong>Simulate Test Payment</strong> below to continue to gym setup.
               </div>
             </div>
           ) : null}

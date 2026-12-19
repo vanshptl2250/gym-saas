@@ -7,6 +7,7 @@ import type { PaymentMethod, PaymentView, UserRole } from '../types/domain';
 import { LedgerEntryTypeBadge } from './Badges';
 import { IconPayments, IconPlus, IconSearch } from './Icons';
 import { ModalDialog } from './ModalDialog';
+import { PageLoader } from './PageLoader';
 
 interface PaymentsViewProps {
   refreshKey: number;
@@ -118,41 +119,40 @@ export function PaymentsView({
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Manual Payments &amp; Receipts</h1>
+          <h1 className="page-title">Payments &amp; Receipts</h1>
           <p className="page-subtitle">
-            All entries are manual desk records (not gateway-verified). Ledger rows are immutable;
-            owners can post auditable reversals.
+            Record member payments and download printed receipts.
           </p>
         </div>
         <div className="header-actions">
           <button type="button" className="btn btn-primary" onClick={onRecordPayment}>
             <IconPlus />
-            <span>Record Manual Payment</span>
+            <span>Record Payment</span>
           </button>
         </div>
       </div>
 
       {!loading && !error ? (
-        <section className="kpi-grid-4" aria-label="Filtered ledger totals">
+        <section className="kpi-grid-4" aria-label="Payment totals">
           <div className="kpi-card kpi-card-accent">
-            <span className="kpi-label">Filtered Entries</span>
+            <span className="kpi-label">Entries</span>
             <span className="kpi-value tabular-nums">{payments.length}</span>
-            <span className="kpi-meta">Matching current search &amp; mode</span>
+            <span className="kpi-meta">Matching results</span>
           </div>
           <div className="kpi-card kpi-card-info">
-            <span className="kpi-label">Manual Collections</span>
+            <span className="kpi-label">Collected</span>
             <span className="kpi-value tabular-nums">{formatInrFromPaise(totals.gross)}</span>
-            <span className="kpi-meta">Gross recorded receipts</span>
+            <span className="kpi-meta">Total received</span>
           </div>
           <div className="kpi-card kpi-card-warning">
-            <span className="kpi-label">Audit Reversals</span>
+            <span className="kpi-label">Reversed</span>
             <span className="kpi-value tabular-nums">{formatInrFromPaise(totals.reversed)}</span>
-            <span className="kpi-meta">Reversed correction entries</span>
+            <span className="kpi-meta">Refunded entries</span>
           </div>
           <div className="kpi-card kpi-card-accent">
-            <span className="kpi-label">Net Ledger Total</span>
+            <span className="kpi-label">Net Total</span>
             <span className="kpi-value tabular-nums">{formatInrFromPaise(totals.net)}</span>
-            <span className="kpi-meta">Exact paise-summed balance</span>
+            <span className="kpi-meta">Net collected</span>
           </div>
         </section>
       ) : null}
@@ -208,9 +208,7 @@ export function PaymentsView({
       </search>
 
       {loading ? (
-        <div className="loading-state" role="status">
-          <p>Loading payment ledger…</p>
-        </div>
+        <PageLoader label="Loading payments…" />
       ) : error ? (
         <div className="alert alert-error" role="alert">
           <span>{error}</span>
@@ -220,10 +218,10 @@ export function PaymentsView({
           <div className="empty-icon" aria-hidden="true">
             <IconPayments />
           </div>
-          <h3>No payments match this filter</h3>
-          <p>Record a new manual INR payment or clear your search/mode filters.</p>
+          <h3>No payments found</h3>
+          <p>Record a payment or clear your filters.</p>
           <button type="button" className="btn btn-primary btn-sm" onClick={onRecordPayment}>
-            + Record Manual Payment
+            + Record Payment
           </button>
         </div>
       ) : (

@@ -187,8 +187,8 @@ export function LoginView({
 
             <h2 className="auth-hero-bottom-headline">
               {authTab === 'signup'
-                ? 'Launch your gym workspace and front desk in minutes.'
-                : 'Dependable desk software for daily check-ins, renewals & INR receipts.'}
+                ? 'Set up your gym workspace in minutes.'
+                : 'Simple tools for daily check-ins, renewals, and billing.'}
             </h2>
           </aside>
 
@@ -203,12 +203,7 @@ export function LoginView({
                     className="brand-logo-img"
                   />
                 </span>
-                <div>
-                  <div style={{ fontSize: '1.125rem' }}>GYM OS</div>
-                  <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                    Run Your Gym Better
-                  </div>
-                </div>
+                <div style={{ fontSize: '1.125rem', fontWeight: 800 }}>GYM OS</div>
               </div>
               {onBackHome ? (
                 <button type="button" className="btn btn-ghost btn-sm" onClick={onBackHome}>
@@ -220,7 +215,7 @@ export function LoginView({
             {selectedPlanSlug && authTab === 'signup' ? (
               <div className="alert alert-info" style={{ marginBlockEnd: '0.85rem' }}>
                 <span>
-                  Registering with selected plan tier: <strong style={{ textTransform: 'capitalize' }}>{selectedPlanSlug}</strong>
+                  Selected plan: <strong style={{ textTransform: 'capitalize' }}>{selectedPlanSlug}</strong>
                 </span>
               </div>
             ) : null}
@@ -228,7 +223,7 @@ export function LoginView({
             {!schemaHealth.ready ? (
               <div className="alert alert-error" role="alert" style={{ marginBlockEnd: '1rem' }}>
                 <div>
-                  <strong>Live database configuration required:</strong> {schemaHealth.reason}
+                  <strong>Service temporarily unavailable.</strong> {schemaHealth.reason}
                   <div style={{ marginBlockStart: '0.5rem', display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                     <button
                       type="button"
@@ -236,21 +231,16 @@ export function LoginView({
                       disabled={checkingSchema}
                       onClick={checkSchema}
                     >
-                      {checkingSchema ? 'Checking…' : 'Re-check Connection'}
+                      {checkingSchema ? 'Checking…' : 'Retry'}
                     </button>
                   </div>
                 </div>
               </div>
             ) : null}
 
-            <h1 id="auth-heading" className="page-title" style={{ marginBlockEnd: '0.25rem' }}>
-              {authTab === 'signup' ? 'Create owner account' : 'Sign in to your gym'}
+            <h1 id="auth-heading" className="page-title" style={{ marginBlockEnd: '0.75rem' }}>
+              {authTab === 'signup' ? 'Create account' : 'Sign in'}
             </h1>
-            <p className="page-subtitle" style={{ marginBlockEnd: '0.875rem' }}>
-              {authTab === 'signup'
-                ? 'Register a Gym Owner account to create your workspace.'
-                : 'Sign in with your Gym Owner or Receptionist email and password.'}
-            </p>
 
             <div className="tablist" role="tablist" aria-label="Authentication mode">
               <button
@@ -324,7 +314,7 @@ export function LoginView({
 
               <div className="field">
                 <label htmlFor="login-email" className="field-label">
-                  Staff email <span aria-hidden="true">*</span>
+                  Email <span aria-hidden="true">*</span>
                 </label>
                 <input
                   id="login-email"
@@ -352,9 +342,11 @@ export function LoginView({
                 <label htmlFor="login-password" className="field-label">
                   Password <span aria-hidden="true">*</span>
                 </label>
-                <span id={passwordHintId} className="field-hint">
-                  {authTab === 'signup' ? 'Minimum 6 characters.' : 'Enter your account password.'}
-                </span>
+                {authTab === 'signup' ? (
+                  <span id={passwordHintId} className="field-hint">
+                    Minimum 6 characters.
+                  </span>
+                ) : null}
                 <PasswordInput
                   id="login-password"
                   name="password"
@@ -367,7 +359,13 @@ export function LoginView({
                   onBlur={() => setTouched((t) => ({ ...t, password: true }))}
                   aria-invalid={passwordInvalid ? 'true' : 'false'}
                   aria-describedby={
-                    passwordInvalid ? `${passwordHintId} ${passwordErrorId}` : passwordHintId
+                    passwordInvalid
+                      ? authTab === 'signup'
+                        ? `${passwordHintId} ${passwordErrorId}`
+                        : passwordErrorId
+                      : authTab === 'signup'
+                        ? passwordHintId
+                        : undefined
                   }
                 />
                 {passwordInvalid ? (

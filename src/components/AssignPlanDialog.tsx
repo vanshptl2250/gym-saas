@@ -11,6 +11,7 @@ import { getRoleCapabilities } from '../lib/permissions';
 import { gymService, ServiceError } from '../services/serviceManager';
 import type { MemberSummary, MembershipPlan, PaymentMethod, UserRole } from '../types/domain';
 import { ModalDialog } from './ModalDialog';
+import { PageLoader } from './PageLoader';
 
 interface AssignMembershipDialogProps {
   open: boolean;
@@ -185,9 +186,7 @@ export function AssignMembershipDialog({
           ) : null}
 
           {loadingPlans && plans.length === 0 ? (
-            <div className="loading-state" role="status">
-              <p>Loading membership plans…</p>
-            </div>
+            <PageLoader label="Loading plans…" />
           ) : plans.length === 0 ? (
             <div className="empty-state">
               <h3>No active membership plans</h3>

@@ -1,5 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { IconShield } from './components/Icons';
+import { PageLoader } from './components/PageLoader';
 import { ToastRegion, type ToastMessage } from './components/ToastRegion';
 import { canAccessRoute, getRoleCapabilities } from './lib/permissions';
 import { navigateToPath, parseAppLocation, type ParsedLocation } from './lib/router';
@@ -521,15 +522,7 @@ export function App() {
 
   if (qrGymId) {
     return (
-      <Suspense
-        fallback={
-          <main className="auth-main">
-            <div className="loading-state" role="status">
-              <p>Loading Reception QR Check-in…</p>
-            </div>
-          </main>
-        }
-      >
+      <Suspense fallback={<PageLoader fullScreen label="GYM OS" subtitle="Opening check-in…" />}>
         <QrCheckinView gymId={qrGymId} />
       </Suspense>
     );
@@ -537,15 +530,7 @@ export function App() {
 
   if (recoveryMode || locationState.area === 'forgot-password') {
     return (
-      <Suspense
-        fallback={
-          <main className="auth-main">
-            <div className="loading-state" role="status">
-              <p>Loading password recovery…</p>
-            </div>
-          </main>
-        }
-      >
+      <Suspense fallback={<PageLoader fullScreen label="GYM OS" subtitle="Opening password reset…" />}>
         <ForgotPasswordView
           initialMode={recoveryMode ? 'recovery' : 'request'}
           onBackToLogin={() => {
@@ -574,15 +559,7 @@ export function App() {
 
   if (locationState.area === 'public' && !isStandaloneDesktopApp()) {
     return (
-      <Suspense
-        fallback={
-          <main className="auth-main">
-            <div className="loading-state" role="status">
-              <p>Loading GYM OS…</p>
-            </div>
-          </main>
-        }
-      >
+      <Suspense fallback={<PageLoader fullScreen label="GYM OS" />}>
         <LandingPage
           activeSection={locationState.section}
           hasGymSession={Boolean(session)}
@@ -594,13 +571,7 @@ export function App() {
   }
 
   if (booting) {
-    return (
-      <main className="auth-main">
-        <div className="loading-state" role="status">
-          <p>Starting GYM OS…</p>
-        </div>
-      </main>
-    );
+    return <PageLoader fullScreen label="GYM OS" subtitle="Opening your desk…" />;
   }
 
   if (gymSuspended) {
@@ -644,15 +615,7 @@ export function App() {
 
   if (workspacePrompt && !session) {
     return (
-      <Suspense
-        fallback={
-          <main className="auth-main">
-            <div className="loading-state" role="status">
-              <p>Loading workspace setup…</p>
-            </div>
-          </main>
-        }
-      >
+      <Suspense fallback={<PageLoader fullScreen label="GYM OS" subtitle="Opening setup…" />}>
         <WorkspaceSetupView
           prompt={workspacePrompt}
           onCompleted={(nextSession) => {
@@ -670,15 +633,7 @@ export function App() {
 
   if (!session) {
     return (
-      <Suspense
-        fallback={
-          <main className="auth-main">
-            <div className="loading-state" role="status">
-              <p>Loading sign in…</p>
-            </div>
-          </main>
-        }
-      >
+      <Suspense fallback={<PageLoader fullScreen label="GYM OS" subtitle="Opening sign in…" />}>
         <LoginView
           initialTab={locationState.area === 'register' ? 'signup' : 'signin'}
           selectedPlanSlug={selectedPlanSlug}
@@ -700,23 +655,11 @@ export function App() {
     );
   }
 
-  const routeFallback = (
-    <div className="loading-state" role="status">
-      <p>Loading section…</p>
-    </div>
-  );
+  const routeFallback = <PageLoader label="Loading…" />;
 
   return (
     <>
-      <Suspense
-        fallback={
-          <main className="auth-main">
-            <div className="loading-state" role="status">
-              <p>Loading workspace…</p>
-            </div>
-          </main>
-        }
-      >
+      <Suspense fallback={<PageLoader fullScreen label="GYM OS" subtitle="Opening workspace…" />}>
         <AppShell
           session={session}
           activeRoute={effectiveRoute}

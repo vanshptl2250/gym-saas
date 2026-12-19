@@ -98,7 +98,7 @@ export function BillingSection({
       });
       setRecordOpen(false);
       setNotes('');
-      onNotify('success', 'Billing entry recorded (marked Manual / Unverified until gateway webhook confirmation).');
+      onNotify('success', 'Billing payment recorded.');
       onMutated();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to record billing transaction.');
@@ -119,14 +119,6 @@ export function BillingSection({
 
   return (
     <div className="sa-stack">
-      <div className="alert alert-info">
-        <span>
-          <strong>Gateway Notice:</strong> No live payment gateway webhook is connected in this
-          environment. Manually recorded billing entries stay flagged as{' '}
-          <strong>Manual / Unverified</strong> rather than claiming gateway settlement.
-        </span>
-      </div>
-
       <div className="sa-kpi-grid-6">
         <div className="kpi-card">
           <span className="kpi-label">Total Revenue</span>

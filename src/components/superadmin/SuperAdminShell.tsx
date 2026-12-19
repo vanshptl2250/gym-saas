@@ -351,61 +351,32 @@ export function SuperAdminShell({
             </button>
 
             <div>
-              <div className="sa-topbar-brand">
-                <span className="brand-badge" aria-hidden="true">
-                  <img src="/images/fitsync-logo.png" alt="" className="brand-logo-img" />
-                </span>
-                <span>{appName}</span>
-              </div>
-              <nav aria-label="Breadcrumbs" className="sa-breadcrumbs">
-                <ol>
-                  <li>
-                    <a
-                      href={buildPlatformAdminPath('overview', undefined, basePath)}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        onNavigateSection('overview');
-                      }}
-                    >
-                      {appName} · FitSync
-                    </a>
-                  </li>
-                  {activeSection === 'gym-detail' ? (
-                    <>
-                      <li>
-                        <a
-                          href={buildPlatformAdminPath('gyms', undefined, basePath)}
-                          onClick={(e) => {
-                            e.preventDefault();
-                            onNavigateSection('gyms');
-                          }}
-                        >
-                          Gym Management
-                        </a>
-                      </li>
-                      <li>
-                        <a
-                          href="#current-gym"
-                          aria-current="page"
-                          onClick={(e) => e.preventDefault()}
-                        >
-                          {selectedGymName || 'Gym Details'}
-                        </a>
-                      </li>
-                    </>
-                  ) : (
+              {activeSection === 'gym-detail' ? (
+                <nav aria-label="Breadcrumbs" className="sa-breadcrumbs">
+                  <ol>
                     <li>
                       <a
-                        href="#current-section"
+                        href={buildPlatformAdminPath('gyms', undefined, basePath)}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          onNavigateSection('gyms');
+                        }}
+                      >
+                        Gyms
+                      </a>
+                    </li>
+                    <li>
+                      <a
+                        href="#current-gym"
                         aria-current="page"
                         onClick={(e) => e.preventDefault()}
                       >
-                        {SECTION_META[activeSection].label}
+                        {selectedGymName || 'Details'}
                       </a>
                     </li>
-                  )}
-                </ol>
-              </nav>
+                  </ol>
+                </nav>
+              ) : null}
               <h1 className="sa-topbar-title">{pageTitle}</h1>
             </div>
           </div>

@@ -31,7 +31,7 @@ export function PlatformSettingsSection({
 
   const [maintenanceMode, setMaintenanceMode] = useState(settings.maintenance_mode);
   const [platformStatus, setPlatformStatus] = useState(settings.platform_status);
-  const [appVersion, setAppVersion] = useState(settings.app_version);
+  const appVersion = settings.app_version;
 
   const [saving, setSaving] = useState(false);
 
@@ -170,7 +170,7 @@ export function PlatformSettingsSection({
       <div className="sa-two-col-grid">
         <section className="card">
           <h2 className="card-title" style={{ marginBlockEnd: '0.75rem' }}>
-            Security Policies
+            Security
           </h2>
           <div className="form-stack">
             <div className="field">
@@ -192,7 +192,7 @@ export function PlatformSettingsSection({
                 checked={strongPass}
                 onChange={(e) => setStrongPass(e.target.checked)}
               />
-              <span>Enforce password policy across staff &amp; owner provisioning</span>
+              <span>Require strong passwords for staff accounts</span>
             </label>
             <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <input
@@ -201,46 +201,33 @@ export function PlatformSettingsSection({
                 checked={require2fa}
                 onChange={(e) => setRequire2fa(e.target.checked)}
               />
-              <span>Require two-factor verification policy flag for Super Admins</span>
+              <span>Require two-factor verification for admins</span>
             </label>
           </div>
         </section>
 
         <section className="card">
           <h2 className="card-title" style={{ marginBlockEnd: '0.75rem' }}>
-            System &amp; Health
+            Platform Status
           </h2>
           <div className="form-stack">
-            <div className="form-row">
-              <div className="field">
-                <label htmlFor="ps-status" className="field-label">Platform status</label>
-                <select
-                  id="ps-status"
-                  className="field-select"
-                  disabled={!isSuperAdmin}
-                  value={platformStatus}
-                  onChange={(e) =>
-                    setPlatformStatus(
-                      e.target.value as 'operational' | 'degraded' | 'maintenance',
-                    )
-                  }
-                >
-                  <option value="operational">Operational</option>
-                  <option value="degraded">Degraded Performance</option>
-                  <option value="maintenance">Scheduled Maintenance</option>
-                </select>
-              </div>
-              <div className="field">
-                <label htmlFor="ps-ver" className="field-label">Application version</label>
-                <input
-                  id="ps-ver"
-                  type="text"
-                  className="field-input"
-                  disabled={!isSuperAdmin}
-                  value={appVersion}
-                  onChange={(e) => setAppVersion(e.target.value)}
-                />
-              </div>
+            <div className="field">
+              <label htmlFor="ps-status" className="field-label">Service status</label>
+              <select
+                id="ps-status"
+                className="field-select"
+                disabled={!isSuperAdmin}
+                value={platformStatus}
+                onChange={(e) =>
+                  setPlatformStatus(
+                    e.target.value as 'operational' | 'degraded' | 'maintenance',
+                  )
+                }
+              >
+                <option value="operational">Operational</option>
+                <option value="degraded">Degraded Performance</option>
+                <option value="maintenance">Scheduled Maintenance</option>
+              </select>
             </div>
             <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <input
@@ -249,11 +236,10 @@ export function PlatformSettingsSection({
                 checked={maintenanceMode}
                 onChange={(e) => setMaintenanceMode(e.target.checked)}
               />
-              <span>Maintenance mode flag (alerts public catalog visitors)</span>
+              <span>Maintenance mode</span>
             </label>
             <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-              System health: Supabase RPC &amp; RLS active · Last updated{' '}
-              {formatIndiaDate(settings.updated_at.slice(0, 10))}
+              Last updated {formatIndiaDate(settings.updated_at.slice(0, 10))}
             </div>
           </div>
         </section>

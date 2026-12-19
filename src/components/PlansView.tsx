@@ -5,6 +5,7 @@ import { gymService, ServiceError } from '../services/serviceManager';
 import type { MembershipPlan, UserRole } from '../types/domain';
 import { IconPlans, IconPlus } from './Icons';
 import { ModalDialog } from './ModalDialog';
+import { PageLoader } from './PageLoader';
 
 interface PlansViewProps {
   refreshKey: number;
@@ -185,8 +186,7 @@ export function PlansView({ refreshKey, userRole, onNotify, onDataMutated }: Pla
         <div>
           <h1 className="page-title">Membership Plans</h1>
           <p className="page-subtitle">
-            Fixed-duration plans in INR. Expiry is calculated inclusively from start date +
-            duration days.
+            Manage gym membership durations and pricing.
           </p>
         </div>
         <div className="header-actions">
@@ -195,16 +195,12 @@ export function PlansView({ refreshKey, userRole, onNotify, onDataMutated }: Pla
               <IconPlus />
               <span>New Plan</span>
             </button>
-          ) : (
-            <span className="badge badge-neutral">Owner or Manager access required to edit plans</span>
-          )}
+          ) : null}
         </div>
       </div>
 
       {loading ? (
-        <div className="loading-state" role="status">
-          <p>Loading membership plans…</p>
-        </div>
+        <PageLoader label="Loading plans…" />
       ) : error ? (
         <div className="alert alert-error" role="alert">
           <span>{error}</span>

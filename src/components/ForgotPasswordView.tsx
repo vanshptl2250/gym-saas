@@ -195,12 +195,12 @@ export function ForgotPasswordView({
             </div>
 
             <h1 id="forgot-heading" className="page-title" style={{ marginBlockEnd: '0.25rem' }}>
-              {mode === 'recovery' ? 'Set a new password' : 'Reset your password'}
+              {mode === 'recovery' ? 'Set a new password' : 'Reset password'}
             </h1>
             <p className="page-subtitle" style={{ marginBlockEnd: '1rem' }}>
               {mode === 'recovery'
-                ? 'Choose a new password (minimum 6 characters) for your Gym Owner account.'
-                : 'Enter your Gym Owner account email address to receive a recovery link. Note: gym desk staff can also have their password reset directly by their Gym Owner.'}
+                ? 'Choose a new password (at least 6 characters).'
+                : 'Enter your email to receive a password reset link.'}
             </p>
 
             {errorMessage ? (

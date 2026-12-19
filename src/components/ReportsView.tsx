@@ -4,6 +4,7 @@ import { formatInrFromPaise } from '../lib/money';
 import { formatPaymentMethod } from '../lib/paymentMethod';
 import type { ReportsSnapshot } from '../services/gymService';
 import { gymService, ServiceError } from '../services/serviceManager';
+import { PageLoader } from './PageLoader';
 
 interface ReportsViewProps {
   refreshKey: number;
@@ -126,9 +127,7 @@ export function ReportsView({ refreshKey }: ReportsViewProps) {
       </div>
 
       {loading ? (
-        <div className="loading-state" role="status">
-          <p>Calculating report…</p>
-        </div>
+        <PageLoader label="Loading report…" />
       ) : error || !snapshot ? (
         <div className="alert alert-error" role="alert">
           <span>{error ?? 'Report unavailable.'}</span>
@@ -137,7 +136,7 @@ export function ReportsView({ refreshKey }: ReportsViewProps) {
         <div className="form-stack">
           <section className="kpi-grid-4" aria-label="Report summary">
             <div className="kpi-card kpi-card-info">
-              <span className="kpi-label">Gross Collections</span>
+              <span className="kpi-label">Collected</span>
               <span className="kpi-value tabular-nums">
                 {formatInrFromPaise(snapshot.total_collected_paise)}
               </span>
@@ -146,24 +145,24 @@ export function ReportsView({ refreshKey }: ReportsViewProps) {
               </span>
             </div>
             <div className="kpi-card kpi-card-warning">
-              <span className="kpi-label">Audit Reversals</span>
+              <span className="kpi-label">Reversed</span>
               <span className="kpi-value tabular-nums">
                 {formatInrFromPaise(snapshot.total_reversed_paise)}
               </span>
-              <span className="kpi-meta">Reversed receipts in period</span>
+              <span className="kpi-meta">Refunded receipts</span>
             </div>
             <div className="kpi-card kpi-card-accent">
-              <span className="kpi-label">Net Collections</span>
+              <span className="kpi-label">Net Revenue</span>
               <span className="kpi-value tabular-nums">
                 {formatInrFromPaise(snapshot.net_collections_paise)}
               </span>
-              <span className="kpi-meta">Exact paise-summed total</span>
+              <span className="kpi-meta">After reversals</span>
             </div>
             <div className="kpi-card kpi-card-danger">
               <span className="kpi-label">Check-ins &amp; Dues</span>
               <span className="kpi-value tabular-nums">{snapshot.attendance_in_range}</span>
               <span className="kpi-meta tabular-nums">
-                Current dues: {formatInrFromPaise(snapshot.outstanding_dues_paise)}
+                Dues: {formatInrFromPaise(snapshot.outstanding_dues_paise)}
               </span>
             </div>
           </section>

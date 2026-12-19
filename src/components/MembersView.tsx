@@ -9,6 +9,7 @@ import { gymService, ServiceError } from '../services/serviceManager';
 import type { MemberSummary, TrialVisitor, UserRole } from '../types/domain';
 import { PaymentStatusPill, ValidityStatusBadge } from './Badges';
 import { IconMembers, IconPlus, IconSearch, IconUpload, IconWhatsApp } from './Icons';
+import { PageLoader } from './PageLoader';
 
 const ExcelImportDialog = lazy(() =>
   import('./ExcelImportDialog').then((m) => ({ default: m.ExcelImportDialog })),
@@ -131,13 +132,11 @@ export function MembersView({
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Members Directory</h1>
+          <h1 className="page-title">Members</h1>
           <p className="page-subtitle">
             {caps.viewFinancials
-              ? 'Search by name, member ID, or mobile number. Validity and dues status are shown side by side.'
-              : caps.manageMembers
-                ? 'Search by name, member ID, or mobile number to verify plan validity and mark attendance.'
-                : 'Search by name or member ID to inspect active plan validity and mark floor attendance.'}
+              ? 'Search members, check plan validity, and track pending dues.'
+              : 'Search members, verify active plans, and mark attendance.'}
           </p>
         </div>
         {caps.manageMembers ? (
@@ -220,9 +219,7 @@ export function MembersView({
       </search>
 
       {loading ? (
-        <div className="loading-state" role="status">
-          <p>Loading members…</p>
-        </div>
+        <PageLoader label="Loading members…" />
       ) : error ? (
         <div className="alert alert-error" role="alert">
           <span>{error}</span>

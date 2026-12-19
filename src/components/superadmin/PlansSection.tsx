@@ -176,8 +176,7 @@ export function PlansSection({
     <div className="sa-stack">
       <div className="sa-section-bar">
         <p style={{ margin: 0, color: 'var(--text-secondary)' }}>
-          Active plans automatically drive the public Pricing page (`/pricing`) and onboarding
-          selections.
+          Manage subscription plans shown to new gyms.
         </p>
         {isSuperAdmin ? (
           <button type="button" className="btn btn-primary" onClick={openNewPlan}>
@@ -193,12 +192,7 @@ export function PlansSection({
             className={`card sa-plan-card${plan.highlighted ? ' sa-plan-card-hl' : ''}`}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
-              <div>
-                <h2 className="card-title">{plan.name}</h2>
-                <span className="mono" style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                  /{plan.slug}
-                </span>
-              </div>
+              <h2 className="card-title">{plan.name}</h2>
               <span className={`badge ${plan.active ? 'badge-success' : 'badge-neutral'}`}>
                 {plan.active ? 'Active' : 'Inactive'}
               </span>

@@ -200,8 +200,8 @@ export function PlatformAdminLoginView({
 
             <h2 className="auth-hero-bottom-headline">
               {mode === 'forgot' || mode === 'recovery'
-                ? 'Restore platform administrator access without interrupting tenant desks.'
-                : 'Operate every tenant workspace from one central console.'}
+                ? 'Reset administrator access securely.'
+                : 'Manage gyms, plans, and billing from one console.'}
             </h2>
           </aside>
 
@@ -226,7 +226,7 @@ export function PlatformAdminLoginView({
                   />
                 </span>
                 <div>
-                  <div style={{ fontSize: '1.125rem' }}>GYM OS</div>
+                  <div style={{ fontSize: '1.125rem', fontWeight: 800 }}>GYM OS</div>
                   <div
                     style={{
                       fontSize: '0.8125rem',
@@ -234,36 +234,33 @@ export function PlatformAdminLoginView({
                       fontWeight: 500,
                     }}
                   >
-                    FitSync · Platform Admin
+                    Admin Console
                   </div>
                 </div>
               </div>
-              <span className="mono lp-admin-tag">PRIVATE OPERATOR</span>
             </div>
 
             {!isConfigured ? (
               <div className="alert alert-error" role="alert" style={{ marginBlockEnd: '1rem' }}>
                 <div>
-                  <strong>Supabase environment missing:</strong> Configure{' '}
-                  <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> in{' '}
-                  <code>.env.local</code> or your deployment environment.
+                  <strong>Configuration missing.</strong> Contact your administrator to verify environment setup.
                 </div>
               </div>
             ) : null}
 
             <h1 id="pa-auth-heading" className="page-title" style={{ marginBlockEnd: '0.25rem' }}>
               {mode === 'forgot'
-                ? 'Reset Admin Password'
+                ? 'Reset Password'
                 : mode === 'recovery'
-                  ? 'Set New Admin Password'
-                  : 'Platform Admin Sign In'}
+                  ? 'Set New Password'
+                  : 'Admin Sign In'}
             </h1>
             <p className="page-subtitle" style={{ marginBlockEnd: '1.1rem' }}>
               {mode === 'forgot'
-                ? 'Receive a password recovery link back to this dedicated Platform Admin portal.'
+                ? 'Enter your email to receive a password reset link.'
                 : mode === 'recovery'
-                  ? 'Enter a new password (minimum 6 characters) for your administrator account.'
-                  : 'Sign in with an authorized Super Admin or Platform Staff account to manage tenants, plans, billing, and system settings.'}
+                  ? 'Enter a new password (at least 6 characters).'
+                  : 'Sign in to manage registered gyms, plans, and platform billing.'}
             </p>
 
             {infoMessage ? (
@@ -379,7 +376,7 @@ export function PlatformAdminLoginView({
                   className="btn btn-primary"
                   disabled={submitting || !isConfigured}
                 >
-                  {submitting ? 'Verifying administrator…' : 'Sign In to Control Center'}
+                  {submitting ? 'Signing in…' : 'Sign In'}
                 </button>
               </form>
             ) : mode === 'forgot' ? (

@@ -22,6 +22,7 @@ import {
 } from './Icons';
 import { MemberQuickLookup } from './MemberQuickLookup';
 import { ModalDialog } from './ModalDialog';
+import { PageLoader } from './PageLoader';
 
 const WhatsAppBroadcastDialog = lazy(() =>
   import('./WhatsAppBroadcastDialog').then((m) => ({ default: m.WhatsAppBroadcastDialog })),
@@ -155,11 +156,7 @@ export function DashboardView({
   }
 
   if (loading && !summary) {
-    return (
-      <div className="loading-state" role="status">
-        <p>Loading dashboard…</p>
-      </div>
-    );
+    return <PageLoader label="Loading dashboard…" />;
   }
 
   if (error || !summary) {
@@ -255,7 +252,7 @@ export function DashboardView({
                     {formatInrFromPaise(summary.month_collections_paise)}
                   </strong>
                   <span className="kpi-float-delta delta-neutral tabular-nums">
-                    Today: {formatInrFromPaise(summary.today_collections_paise)}
+                    Collected today: {formatInrFromPaise(summary.today_collections_paise)}
                   </span>
                 </div>
               </div>
@@ -291,7 +288,7 @@ export function DashboardView({
             </span>
             <div className="kpi-float-body">
               <span className="kpi-float-label">
-                {caps.manageMembers ? 'Upcoming Renewals' : 'Expired Accounts'}
+                {caps.manageMembers ? 'Expiring Soon' : 'Expired Accounts'}
               </span>
               <div className="kpi-float-row">
                 <strong className="kpi-float-value tabular-nums">
@@ -299,8 +296,8 @@ export function DashboardView({
                 </strong>
                 <span className="kpi-float-delta delta-warn">
                   {caps.manageMembers
-                    ? `Next 7d • ${summary.expired_memberships} expired`
-                    : `${summary.expiring_within_7_days} expiring 7d`}
+                    ? `${summary.expired_memberships} expired`
+                    : `${summary.expiring_within_7_days} expiring`}
                 </span>
               </div>
             </div>

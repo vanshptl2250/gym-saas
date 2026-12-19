@@ -10,6 +10,7 @@ import { ServiceError } from '../../services/projections';
 import { superAdminService } from '../../services/superAdminService';
 import type { PlatformAdminProfile, SuperAdminSnapshot } from '../../types/platform';
 import { IconShield } from '../Icons';
+import { PageLoader } from '../PageLoader';
 import { ThemeToggle } from '../ThemeToggle';
 import { ToastRegion, type ToastMessage } from '../ToastRegion';
 import { AnalyticsSection } from './AnalyticsSection';
@@ -95,7 +96,7 @@ export function SuperAdminApp() {
         setSnapshotError(
           err instanceof ServiceError || err instanceof Error
             ? err.message
-            : 'Unable to load platform telemetry.',
+            : 'Unable to load platform data.',
         );
       }
     } finally {
@@ -181,15 +182,15 @@ export function SuperAdminApp() {
   useEffect(() => {
     const appName = snapshot?.settings.platform_name || 'GYM OS';
     if (recoveryMode || locationState.section === 'forgot-password') {
-      document.title = `Reset Password | ${appName} · FitSync Platform Admin`;
+      document.title = `Reset Password | ${appName}`;
       return;
     }
     if (!admin) {
-      document.title = `Platform Admin Sign In | ${appName} · FitSync`;
+      document.title = `Admin Sign In | ${appName}`;
       return;
     }
-    const baseLabel = SECTION_TITLES[locationState.section].split('|')[0]?.trim() || 'Platform Admin';
-    document.title = `${baseLabel} | ${appName} · FitSync Platform Admin`;
+    const baseLabel = SECTION_TITLES[locationState.section].split('|')[0]?.trim() || 'Admin';
+    document.title = `${baseLabel} | ${appName}`;
   }, [admin, recoveryMode, locationState.section, snapshot?.settings.platform_name]);
 
   async function handleSignOut() {
@@ -208,16 +209,12 @@ export function SuperAdminApp() {
 
   if (checkingAuth) {
     return (
-      <div className="auth-page">
-        <main className="auth-main">
-          <div className="loading-state" role="status">
-            <p>Verifying Platform Admin session…</p>
-          </div>
-        </main>
+      <>
+        <PageLoader fullScreen label="GYM OS Admin" subtitle="Checking access…" />
         <div className="theme-floating-bottom-right">
           <ThemeToggle compact />
         </div>
-      </div>
+      </>
     );
   }
 
@@ -278,17 +275,17 @@ export function SuperAdminApp() {
               <span className="brand-badge" aria-hidden="true">
                 <img src="/images/fitsync-logo.png" alt="" className="brand-logo-img" />
               </span>
-              <span style={{ fontWeight: 800 }}>GYM OS · FitSync — Platform Admin Security Gate</span>
+              <span style={{ fontWeight: 800 }}>GYM OS Admin</span>
             </div>
 
             <div className="alert alert-error" role="alert" style={{ marginBlockEnd: '1rem' }}>
               <IconShield />
               <div>
-                <strong>{schemaMissing ? 'Platform Admin migration required' : 'Access Denied'}</strong>
+                <strong>{schemaMissing ? 'Setup required' : 'Access Denied'}</strong>
                 <div style={{ marginBlockStart: '0.25rem' }}>
                   {schemaMissing
-                    ? 'Run supabase/migrations/012_platform_super_admin.sql in your Supabase SQL Editor first, then grant access to your administrator email.'
-                    : `Signed in as ${signedInEmail}, which does not have active Platform Admin authorization in public.platform_admins.`}
+                    ? 'Platform admin setup is not completed for this database.'
+                    : `Signed in as ${signedInEmail}, which is not authorized as an administrator.`}
                 </div>
               </div>
             </div>
@@ -298,7 +295,7 @@ export function SuperAdminApp() {
               className="btn btn-primary"
               onClick={() => void handleSignOut()}
             >
-              Sign out &amp; Use Administrator Account
+              Sign out
             </button>
           </section>
         </main>
@@ -334,9 +331,7 @@ export function SuperAdminApp() {
         ) : null}
 
         {loadingSnapshot && !snapshot ? (
-          <div className="loading-state" role="status">
-            <p>Loading platform control center…</p>
-          </div>
+          <PageLoader label="Loading overview…" />
         ) : snapshot ? (
           <>
             {section === 'overview' ? (

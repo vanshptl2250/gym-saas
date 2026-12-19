@@ -17,6 +17,7 @@ import { AttendanceCalendarBoard } from './AttendanceCalendarBoard';
 import { ValidityStatusBadge } from './Badges';
 import { IconAttendance, IconQrCode, IconWhatsApp } from './Icons';
 import { MemberQuickLookup } from './MemberQuickLookup';
+import { PageLoader } from './PageLoader';
 import { QrPosterDialog } from './QrPosterDialog';
 
 interface AttendanceViewProps {
@@ -187,9 +188,9 @@ export function AttendanceView({
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Attendance Desk</h1>
+          <h1 className="page-title">Attendance</h1>
           <p className="page-subtitle">
-            Browse any month dynamically on the attendance calendar, mark daily check-ins (IST), or display the reception QR poster.
+            Mark daily check-ins, view monthly history, or print the doorway QR poster.
           </p>
         </div>
         {caps.viewQrPoster ? (
@@ -209,9 +210,7 @@ export function AttendanceView({
       <section className="card" style={{ marginBlockEnd: '1rem' }} aria-labelledby="att-form-h">
         <div className="card-header" style={{ marginBlockEnd: '0.75rem' }}>
           <h2 id="att-form-h" className="card-title">
-            {caps.backfillAttendance
-              ? 'Mark Check-in (Today or Previous Days IST)'
-              : 'Mark Today Check-in (IST)'}
+            Quick Check-in
           </h2>
           {caps.backfillAttendance ? (
             <div className="pill-row" role="group" aria-label="Quick attendance date presets">
@@ -255,7 +254,7 @@ export function AttendanceView({
 
           <div className="field" style={{ flex: '1 1 160px', minInlineSize: 0 }}>
             <label htmlFor="att-mark-date" className="field-label">
-              Check-in date (IST)
+              Date
             </label>
             <input
               id="att-mark-date"
@@ -361,9 +360,7 @@ export function AttendanceView({
       </div>
 
       {loading ? (
-        <div className="loading-state" role="status">
-          <p>Loading attendance log…</p>
-        </div>
+        <PageLoader label="Loading attendance…" />
       ) : error ? (
         <div className="alert alert-error" role="alert">
           <span>{error}</span>

@@ -33,9 +33,9 @@ export function OverviewSection({
     <div className="sa-stack">
       <div className="sa-quick-actions-bar">
         <div className="sa-quick-actions-left">
-          <span className="lp-pill-blue">Live Platform Snapshot</span>
+          <strong style={{ fontSize: '0.92rem' }}>Platform Summary</strong>
           <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-            {snapshot.gyms.length} workspaces · {kpis.totalMembers} total members across tenants
+            {snapshot.gyms.length} gyms · {kpis.totalMembers} members
           </span>
         </div>
         <div className="sa-quick-actions-btns">
@@ -62,41 +62,41 @@ export function OverviewSection({
         </div>
       </div>
 
-      {/* 6 Required KPI Cards */}
+      {/* KPI Cards */}
       <div className="sa-kpi-grid-6">
         <div className="kpi-card kpi-card-accent">
-          <span className="kpi-label">Total Registered Gyms</span>
+          <span className="kpi-label">Registered Gyms</span>
           <span className="kpi-value tabular-nums">{kpis.totalGyms}</span>
-          <span className="kpi-meta">{kpis.suspendedGyms} suspended workspaces</span>
+          <span className="kpi-meta">{kpis.suspendedGyms} suspended</span>
         </div>
         <div className="kpi-card kpi-card-info">
           <span className="kpi-label">Active Gyms</span>
           <span className="kpi-value tabular-nums" style={{ color: 'var(--success)' }}>
             {kpis.activeGyms}
           </span>
-          <span className="kpi-meta">Operational customer tenants</span>
+          <span className="kpi-meta">Active workspaces</span>
         </div>
         <div className="kpi-card kpi-card-accent">
           <span className="kpi-label">Total Members</span>
           <span className="kpi-value tabular-nums">{kpis.totalMembers}</span>
-          <span className="kpi-meta">Across all registered gyms</span>
+          <span className="kpi-meta">Across all gyms</span>
         </div>
         <div className="kpi-card kpi-card-accent">
-          <span className="kpi-label">Monthly Recurring Revenue</span>
+          <span className="kpi-label">Monthly Revenue</span>
           <span className="kpi-value tabular-nums">{formatInrFromPaise(kpis.mrrPaise)}</span>
-          <span className="kpi-meta">{kpis.paidConversionPct}% paid gym conversion</span>
+          <span className="kpi-meta">{kpis.paidConversionPct}% on paid plans</span>
         </div>
         <div className="kpi-card kpi-card-info">
           <span className="kpi-label">Total Revenue</span>
           <span className="kpi-value tabular-nums">{formatInrFromPaise(kpis.totalRevenuePaise)}</span>
-          <span className="kpi-meta">{kpis.succeededCount} settled transactions</span>
+          <span className="kpi-meta">{kpis.succeededCount} settled payments</span>
         </div>
         <div className="kpi-card kpi-card-warning">
           <span className="kpi-label">Pending Payments</span>
           <span className="kpi-value tabular-nums" style={{ color: 'var(--warning)' }}>
             {formatInrFromPaise(kpis.pendingPaymentsPaise)}
           </span>
-          <span className="kpi-meta">{kpis.pendingCount} pending billing records</span>
+          <span className="kpi-meta">{kpis.pendingCount} pending</span>
         </div>
       </div>
 
@@ -197,9 +197,9 @@ export function OverviewSection({
           <div className="sa-card-head">
             <div>
               <h2 id="sa-reg-heading" className="card-title">
-                Recent Gym Registrations
+                Recent Gyms
               </h2>
-              <p className="card-subtitle">Newest multi-tenant workspaces</p>
+              <p className="card-subtitle">Newest registered clubs</p>
             </div>
             <button
               type="button"
@@ -248,7 +248,7 @@ export function OverviewSection({
               <h2 id="sa-act-heading" className="card-title">
                 Recent Activity
               </h2>
-              <p className="card-subtitle">Upgrades, suspensions, and Super Admin actions</p>
+              <p className="card-subtitle">Recent admin changes</p>
             </div>
             <button
               type="button"

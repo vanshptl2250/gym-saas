@@ -7,7 +7,6 @@ import {
 import { getRoleCapabilities } from '../lib/permissions';
 import {
   DEFAULT_COUNTRY_CODE,
-  formatPhoneDisplay,
   normalizePhoneInput,
   sanitizeCountryCode,
 } from '../lib/phone';
@@ -15,6 +14,7 @@ import { gymService, ServiceError } from '../services/serviceManager';
 import type { GymTenant, UserProfile, UserRole } from '../types/domain';
 import { IconShield } from './Icons';
 import { LocationFields } from './LocationFields';
+import { PageLoader } from './PageLoader';
 import { PhoneNumberField } from './PhoneNumberField';
 
 interface SettingsViewProps {
@@ -106,11 +106,7 @@ export function SettingsView({
   }
 
   if (loading) {
-    return (
-      <div className="loading-state" role="status">
-        <p>Loading settings…</p>
-      </div>
-    );
+    return <PageLoader label="Loading settings…" />;
   }
 
   const activeStaffCount = staff.filter((s) => s.active).length;
@@ -119,9 +115,9 @@ export function SettingsView({
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Gym Settings</h1>
+          <h1 className="page-title">Settings</h1>
           <p className="page-subtitle">
-            Manage your gym branch profile, receipt contact information, and workspace configuration.
+            Manage your gym profile and staff access.
           </p>
         </div>
       </div>
@@ -129,7 +125,7 @@ export function SettingsView({
       {!isOwner ? (
         <div className="alert alert-info" style={{ marginBlockEnd: '1rem' }}>
           <span>
-            Only a Gym Owner / Admin can access or modify settings and staff accounts.
+            Only a Gym Owner can edit settings and staff accounts.
           </span>
         </div>
       ) : null}
@@ -207,18 +203,6 @@ export function SettingsView({
               </div>
             ) : null}
           </form>
-
-          <div
-            className="card"
-            style={{ marginBlockStart: '1rem', background: 'var(--bg-subtle)' }}
-          >
-            <div style={{ fontWeight: 700, fontSize: '0.875rem', marginBlockEnd: '0.25rem' }}>
-              Receipt Header Contact
-            </div>
-            <div style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
-              {gym?.name} • {gym ? formatPhoneDisplay(gym.phone, gym.phone_country_code) : '—'}
-            </div>
-          </div>
         </section>
 
         <section className="card" aria-labelledby="staff-shortcut-h">
@@ -228,16 +212,15 @@ export function SettingsView({
                 <IconShield />
               </span>
               <h2 id="staff-shortcut-h" className="card-title">
-                Staff Management
+                Staff Access
               </h2>
             </div>
             <span className="badge badge-success">
-              {activeStaffCount} active login{activeStaffCount === 1 ? '' : 's'}
+              {activeStaffCount} active
             </span>
           </div>
           <p style={{ margin: '0 0 1rem', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
-            Create staff logins with permanent passwords, edit details, reset passwords directly,
-            disable access, or remove team members in the dedicated Staff workspace.
+            Manage manager, receptionist, and trainer logins in Staff.
           </p>
 
           <div className="form-stack" style={{ gap: '0.5rem', marginBlockEnd: '1rem' }}>

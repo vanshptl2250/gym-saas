@@ -8,7 +8,6 @@ import { DEFAULT_COUNTRY_CODE, normalizePhoneInput } from '../lib/phone';
 import type { WorkspaceSetupPrompt } from '../services/gymService';
 import { gymService, ServiceError } from '../services/serviceManager';
 import type { SessionContext } from '../types/domain';
-import { IconCheck } from './Icons';
 import { LocationFields } from './LocationFields';
 import { PhoneNumberField } from './PhoneNumberField';
 import { ThemeToggle } from './ThemeToggle';
@@ -81,32 +80,23 @@ export function WorkspaceSetupView({
     <div className="auth-page">
       <main className="auth-main">
         <div className="auth-shell">
-          <aside className="auth-hero" aria-label="Workspace defaults">
-            <div>
-              <div className="badge badge-success" style={{ marginBlockEnd: '1rem' }}>
-                Account Verified
+          <aside className="auth-hero" aria-label="Workspace setup">
+            <div className="auth-hero-upper-logo">
+              <div className="auth-hero-logo-stage">
+                <span className="auth-hero-logo-box">
+                  <img
+                    src="/images/fitsync-logo.png"
+                    alt="FIT SYNC"
+                    fetchPriority="high"
+                    className="auth-hero-logo-img"
+                  />
+                </span>
               </div>
-              <h2 style={{ margin: 0, fontSize: '1.6rem', lineHeight: 1.2, fontWeight: 800 }}>
-                Configure your isolated gym workspace.
-              </h2>
-              <ul className="auth-hero-list">
-                <li>
-                  <IconCheck />
-                  <span>Private database workspace scoped solely to your gym branch.</span>
-                </li>
-                <li>
-                  <IconCheck />
-                  <span>Owner admin &amp; front-desk receptionist role separation built in.</span>
-                </li>
-                <li>
-                  <IconCheck />
-                  <span>Seeds 4 editable starter plans ready for member registration.</span>
-                </li>
-              </ul>
             </div>
-            <div style={{ fontSize: '0.8125rem', opacity: 0.85 }}>
-              Row Level Security isolates your gym records from all other tenants.
-            </div>
+
+            <h2 className="auth-hero-bottom-headline">
+              Almost done. Add your gym details to get started.
+            </h2>
           </aside>
 
           <section className="auth-card" aria-labelledby="ws-heading">
@@ -124,22 +114,17 @@ export function WorkspaceSetupView({
                 <span className="brand-badge" aria-hidden="true">
                   <img src="/images/fitsync-logo.png" alt="" className="brand-logo-img" />
                 </span>
-                <div>
-                  <div style={{ fontSize: '1.125rem' }}>Gym OS</div>
-                  <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                    Workspace Setup
-                  </div>
-                </div>
+                <div style={{ fontSize: '1.125rem', fontWeight: 800 }}>GYM OS</div>
               </div>
               <button type="button" className="btn btn-secondary btn-sm" onClick={onSignOut}>
                 Sign out
               </button>
             </div>
             <h1 id="ws-heading" className="page-title" style={{ marginBlockEnd: '0.25rem' }}>
-              Set Up Your Gym Workspace
+              Gym Details
             </h1>
             <p className="page-subtitle" style={{ marginBlockEnd: '1.25rem' }}>
-              Enter your gym details to launch your workspace.
+              Add your club name, location, and contact number.
             </p>
 
             {error ? (

@@ -6,67 +6,43 @@ export interface SupportChannel {
   note: string;
 }
 
-export interface FormulaDetail {
+export interface DeskTip {
   id: string;
   title: string;
-  formula: string;
-  example: string;
+  summary: string;
 }
 
 export const SUPPORT_CONTACT_CONFIG = {
-  isExamplePlaceholder: true,
-  bannerNote:
-    'Example contact & formula details are shown below — share your final support details anytime to replace these placeholders.',
   channels: [
     {
-      id: 'phone',
-      label: 'Support Helpline (Example)',
-      value: '+91 98765 43210',
-      href: 'tel:+919876543210',
-      note: 'Mon–Sat, 7:00 AM – 9:00 PM IST',
-    },
-    {
-      id: 'whatsapp',
-      label: 'WhatsApp Desk (Example)',
-      value: '+91 98765 43210',
-      href: 'https://wa.me/919876543210',
-      note: 'Quick reception queries, receipt fixes & staff setup',
-    },
-    {
       id: 'email',
-      label: 'Support Email (Example)',
-      value: 'support@gymos-example.in',
-      href: 'mailto:support@gymos-example.in',
-      note: 'Account escalation & branch onboarding',
+      label: 'Email Support',
+      value: 'support@gymos.in',
+      href: 'mailto:support@gymos.in',
+      note: 'Account help, billing questions & gym setup',
     },
     {
-      id: 'office',
-      label: 'Support Center (Example)',
-      value: 'Sector 18 Fitness Hub, Example City',
-      note: 'Walk-in / remote desk assistance • IST (Asia/Kolkata)',
+      id: 'hours',
+      label: 'Support Hours',
+      value: 'Mon – Sat, 9:00 AM – 7:00 PM',
+      note: 'Standard response within business hours',
     },
   ] satisfies SupportChannel[],
-  formulas: [
+  tips: [
     {
-      id: 'validity',
-      title: 'Membership Validity Dates (IST)',
-      formula: 'End Date = Start Date + (Duration Days − 1)',
-      example:
-        'A 30-day plan starting 01 Dec 2026 runs through 30 Dec 2026 inclusive. Renewing before expiry starts on Existing End Date + 1 Day.',
+      id: 'lookup',
+      title: 'Quick member lookup',
+      summary: 'Press Ctrl+K from anywhere in the desk to find a member by name, ID, or phone.',
     },
     {
-      id: 'dues',
-      title: 'Outstanding Member Dues (INR)',
-      formula: 'Due Balance = Active Plan Fees − (Net Payments − Audit Reversals)',
-      example:
-        '₹2,500 plan fee with ₹1,500 collected shows ₹1,000 due cleanly until cleared or reversed by an owner.',
+      id: 'qr',
+      title: 'Doorway QR check-in',
+      summary: 'Open Attendance and click Reception QR Code to print your branch check-in poster.',
     },
     {
-      id: 'attendance',
-      title: 'Daily Attendance Rule (1 Check-in / Day)',
-      formula: 'Allowed = 1 check-in per member per calendar date (IST)',
-      example:
-        'Duplicate scans on the same date are blocked, while missed previous days can be marked by selecting the past IST date.',
+      id: 'staff',
+      title: 'Staff password resets',
+      summary: 'Gym owners can reset reception or trainer passwords directly in Staff Management.',
     },
-  ] satisfies FormulaDetail[],
+  ] satisfies DeskTip[],
 };

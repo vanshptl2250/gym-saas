@@ -18,6 +18,7 @@ import { AttendanceCalendarBoard } from './AttendanceCalendarBoard';
 import { LedgerEntryTypeBadge, PaymentStatusPill, ValidityStatusBadge } from './Badges';
 import { CopyButton } from './CopyButton';
 import { IconAttendance, IconPayments, IconPlans, IconWhatsApp } from './Icons';
+import { PageLoader } from './PageLoader';
 
 interface MemberDetailViewProps {
   memberId: string;
@@ -235,11 +236,7 @@ export function MemberDetailView({
   }
 
   if (loading) {
-    return (
-      <div className="loading-state" role="status">
-        <p>Loading member profile…</p>
-      </div>
-    );
+    return <PageLoader label="Loading member profile…" />;
   }
 
   if (error || !detail) {
@@ -307,8 +304,7 @@ export function MemberDetailView({
                     {member.email ? ` • ${member.email}` : ''} •{' '}
                   </>
                 ) : null}
-                Joined {formatIndiaDate(member.joined_at)} • ID:{' '}
-                <strong className="mono">{member.member_code}</strong>
+                Joined {formatIndiaDate(member.joined_at)}
               </p>
             </div>
           </div>
@@ -587,7 +583,7 @@ export function MemberDetailView({
                 <IconPayments />
               </div>
               <h3>No payments recorded</h3>
-              <p>Record a manual UPI, cash, card, or bank transfer payment.</p>
+              <p>Record a UPI, cash, card, or bank transfer payment.</p>
               <button
                 type="button"
                 className="btn btn-primary btn-sm"

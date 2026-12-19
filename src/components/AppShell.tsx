@@ -607,28 +607,24 @@ export function AppShell({
         </div>
       </dialog>
 
-      {/* Help, Contact Support & Formula Details Dialog */}
+      {/* Help & Support Dialog */}
       <ModalDialog
         open={helpOpen}
-        title="Help, Support & Rules"
+        title="Help & Support"
         wide
         onClose={() => setHelpOpen(false)}
         footer={
           <button type="button" className="btn btn-primary" onClick={() => setHelpOpen(false)}>
-            Got it
+            Close
           </button>
         }
       >
         <div className="form-stack">
-          <div className="alert alert-info">
-            <span>{SUPPORT_CONTACT_CONFIG.bannerNote}</span>
-          </div>
-
           <div>
             <div className="help-section-label">
-              <span>Support Contact Details</span>
+              <span>Support</span>
               <span className="badge badge-neutral">
-                Branch: {formatPhoneDisplay(session.gym.phone, session.gym.phone_country_code)} ({session.gym.city})
+                {session.gym.name} • {formatPhoneDisplay(session.gym.phone, session.gym.phone_country_code)}
               </span>
             </div>
             <div className="help-contact-grid">
@@ -659,17 +655,16 @@ export function AppShell({
 
           <div>
             <div className="help-section-label">
-              <span>Gym OS Calculation &amp; Rule Formulas</span>
+              <span>Quick Desk Tips</span>
             </div>
             <div className="help-formula-list">
-              {SUPPORT_CONTACT_CONFIG.formulas.map((item) => (
+              {SUPPORT_CONTACT_CONFIG.tips.map((item) => (
                 <div key={item.id} className="help-formula-card">
                   <div style={{ fontWeight: 700, fontSize: '0.875rem', color: 'var(--text-primary)' }}>
                     {item.title}
                   </div>
-                  <div className="help-formula-expr">{item.formula}</div>
-                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                    {item.example}
+                  <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                    {item.summary}
                   </div>
                 </div>
               ))}

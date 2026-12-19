@@ -7,6 +7,7 @@ import { gymService, ServiceError } from '../services/serviceManager';
 import type { StaffAssignableRole, UserProfile, UserRole } from '../types/domain';
 import { IconCheck, IconPlus, IconSearch, IconShield } from './Icons';
 import { ModalDialog } from './ModalDialog';
+import { PageLoader } from './PageLoader';
 import { PasswordInput } from './PasswordInput';
 
 interface StaffViewProps {
@@ -408,10 +409,9 @@ export function StaffView({
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Staff Management</h1>
+          <h1 className="page-title">Staff</h1>
           <p className="page-subtitle">
-            Create permanent staff logins, change roles, reset passwords, and enable or revoke desk
-            access.
+            Manage manager, receptionist, and trainer accounts.
           </p>
         </div>
         <div className="header-actions">
@@ -426,19 +426,19 @@ export function StaffView({
         <div className="kpi-card kpi-card-accent">
           <span className="kpi-label">Total Staff</span>
           <span className="kpi-value tabular-nums">{counts.total}</span>
-          <span className="kpi-meta">Gym team accounts</span>
+          <span className="kpi-meta">Team accounts</span>
         </div>
         <div className="kpi-card">
-          <span className="kpi-label">Active Logins</span>
+          <span className="kpi-label">Active</span>
           <span className="kpi-value tabular-nums" style={{ color: 'var(--success)' }}>
             {counts.active}
           </span>
-          <span className="kpi-meta">Can sign in now</span>
+          <span className="kpi-meta">Active accounts</span>
         </div>
         <div className="kpi-card">
           <span className="kpi-label">Disabled</span>
           <span className="kpi-value tabular-nums">{counts.disabled}</span>
-          <span className="kpi-meta">Access paused</span>
+          <span className="kpi-meta">Paused access</span>
         </div>
         <div className="kpi-card">
           <span className="kpi-label">Desk &amp; Floor</span>
@@ -524,9 +524,7 @@ export function StaffView({
       </search>
 
       {loading ? (
-        <div className="loading-state" role="status">
-          <p>Loading staff accounts…</p>
-        </div>
+        <PageLoader label="Loading staff…" />
       ) : error ? (
         <div className="alert alert-error" role="alert">
           <span>{error}</span>
