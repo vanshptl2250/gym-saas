@@ -1,4 +1,8 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import {
+  triggerOsShortcutDownload,
+  type GeneratedShortcutFile,
+} from '../lib/desktopShortcut';
 import { formatInrFromPaise } from '../lib/money';
 import type { PublicMarketingSection } from '../lib/router';
 import { DEFAULT_PUBLIC_PLANS, publicCatalogService } from '../services/publicCatalogService';
@@ -133,6 +137,7 @@ export function LandingPage({
     return window.matchMedia?.('(display-mode: standalone)').matches ?? false;
   });
   const [installHelpOpen, setInstallHelpOpen] = useState(false);
+  const [downloadedShortcut, setDownloadedShortcut] = useState<GeneratedShortcutFile | null>(null);
   const [desktopGuideTab, setDesktopGuideTab] = useState<DesktopGuideTab>(detectDefaultDesktopGuide);
 
   const headerRef = useRef<HTMLElement>(null);
@@ -187,27 +192,42 @@ export function LandingPage({
     };
   }, []);
 
-  async function triggerNativeInstall(): Promise<void> {
-    const deferred = window as Window & {
-      __gymOsDeferredPrompt?: BeforeInstallPromptEvent | null;
-    };
-    const pendingPrompt = installPrompt ?? deferred.__gymOsDeferredPrompt ?? null;
-    if (!pendingPrompt) return;
+  function downloadShortcutFile(): GeneratedShortcutFile {
+    const origin = window.location.origin;
+    const launchPath = hasGymSession ? '/desk' : '/login';
+    const generated = triggerOsShortcutDownload({
+      appName: brandName,
+      launchUrl: `${origin}${launchPath}`,
+    });
+    setDownloadedShortcut(generated);
+    return generated;
+  }
+
+  async function triggerNativeInstall(): Promise<boolean> {
+    const pendingPrompt = installPrompt ?? window.__gymOsDeferredPrompt ?? null;
+    if (!pendingPrompt) return false;
     await pendingPrompt.prompt();
     const choice = await pendingPrompt.userChoice.catch(() => null);
-    deferred.__gymOsDeferredPrompt = null;
+    window.__gymOsDeferredPrompt = null;
     setInstallPrompt(null);
     if (choice?.outcome === 'accepted') {
       setAppInstalled(true);
       setInstallHelpOpen(false);
+      return true;
     }
+    return false;
   }
 
-  function handleDesktopInstallClick() {
+  async function handleDesktopInstallClick() {
     if (appInstalled) {
       onNavigate(hasGymSession ? '/desk' : '/login');
       return;
     }
+    const installed = await triggerNativeInstall();
+    if (installed) {
+      return;
+    }
+    downloadShortcutFile();
     setInstallHelpOpen(true);
   }
 
@@ -696,7 +716,7 @@ export function LandingPage({
                 <button
                   type="button"
                   className="btn btn-secondary btn-lg"
-                  onClick={handleDesktopInstallClick}
+                  onClick={() => void handleDesktopInstallClick()}
                 >
                   <IconDownload width="18" height="18" />
                   <span>{appInstalled ? 'Open Desktop App' : 'Desktop App'}</span>
@@ -1435,6 +1455,16 @@ export function LandingPage({
             <button
               type="button"
               className="btn btn-secondary"
+              onClick={() => {
+                downloadShortcutFile();
+              }}
+            >
+              <IconDownload width="16" height="16" />
+              <span>Download Shortcut Again</span>
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
               onClick={() => setInstallHelpOpen(false)}
             >
               Close
@@ -1469,9 +1499,13 @@ export function LandingPage({
               <img src="/images/fitsync-logo.png" alt="" className="lp-app-icon-img" />
             </div>
             <div className="lp-app-banner-copy">
-              <span className={`lp-app-status-pill${installPrompt ? ' is-ready' : ''}`}>
+              <span className={`lp-app-status-pill${installPrompt || downloadedShortcut ? ' is-ready' : ''}`}>
                 <i aria-hidden="true" />
-                {installPrompt ? 'One-Click Install Ready' : 'Desktop Window • Windows & macOS'}
+                {installPrompt
+                  ? 'One-Click Install Ready'
+                  : downloadedShortcut
+                    ? `Downloaded ${downloadedShortcut.filename}`
+                    : 'Desktop Window • Windows & macOS'}
               </span>
               <h3>Pin {brandName} to your Desktop</h3>
               <p>
@@ -1491,6 +1525,22 @@ export function LandingPage({
               </div>
             </div>
           </div>
+
+          {downloadedShortcut ? (
+            <div className="lp-app-downloaded-card" role="status">
+              <div className="lp-app-downloaded-icon" aria-hidden="true">
+                <IconCheck width="18" height="18" />
+              </div>
+              <div>
+                <strong>
+                  Desktop shortcut saved as <code className="mono">{downloadedShortcut.filename}</code>
+                </strong>
+                <span>
+                  Move it to your Desktop and double-click to open {brandName}. If Chrome/Brave asks in Downloads, click <strong>Keep</strong>—or use 1-click app mode below for a frameless window.
+                </span>
+              </div>
+            </div>
+          ) : null}
 
           {installPrompt ? (
             <div className="lp-app-oneclick-bar">

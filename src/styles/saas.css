@@ -3091,6 +3091,46 @@ dialog.mobile-drawer[open][data-closing]::backdrop {
   border: 1px solid var(--accent-border);
 }
 
+.lp-app-downloaded-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-md);
+  background: var(--success-soft);
+  border: 1px solid var(--success-border);
+  color: var(--text-primary);
+}
+
+.lp-app-downloaded-icon {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 30px;
+  block-size: 30px;
+  border-radius: 999px;
+  background: var(--success);
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.lp-app-downloaded-card strong {
+  display: inline;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.lp-app-downloaded-card > div > strong {
+  display: block;
+  margin-block-end: 0.16rem;
+}
+
+.lp-app-downloaded-card span {
+  display: block;
+  font-size: 0.8rem;
+  line-height: 1.48;
+  color: var(--text-secondary);
+}
+
 .lp-app-oneclick-bar strong {
   display: block;
   font-size: 0.9rem;
