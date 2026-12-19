@@ -133,11 +133,6 @@ export function MembersView({
       <div className="page-header">
         <div>
           <h1 className="page-title">Members</h1>
-          <p className="page-subtitle">
-            {caps.viewFinancials
-              ? 'Search members, check plan validity, and track pending dues.'
-              : 'Search members, verify active plans, and mark attendance.'}
-          </p>
         </div>
         {caps.manageMembers ? (
           <div className="header-actions">

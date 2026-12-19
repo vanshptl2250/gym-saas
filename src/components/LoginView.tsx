@@ -223,7 +223,7 @@ export function LoginView({
             {!schemaHealth.ready ? (
               <div className="alert alert-error" role="alert" style={{ marginBlockEnd: '1rem' }}>
                 <div>
-                  <strong>Service temporarily unavailable.</strong> {schemaHealth.reason}
+                  <strong>Unable to connect right now. Please try again.</strong>
                   <div style={{ marginBlockStart: '0.5rem', display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                     <button
                       type="button"

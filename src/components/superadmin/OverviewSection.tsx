@@ -74,22 +74,19 @@ export function OverviewSection({
           <span className="kpi-value tabular-nums" style={{ color: 'var(--success)' }}>
             {kpis.activeGyms}
           </span>
-          <span className="kpi-meta">Active workspaces</span>
         </div>
         <div className="kpi-card kpi-card-accent">
           <span className="kpi-label">Total Members</span>
           <span className="kpi-value tabular-nums">{kpis.totalMembers}</span>
-          <span className="kpi-meta">Across all gyms</span>
         </div>
         <div className="kpi-card kpi-card-accent">
           <span className="kpi-label">Monthly Revenue</span>
           <span className="kpi-value tabular-nums">{formatInrFromPaise(kpis.mrrPaise)}</span>
-          <span className="kpi-meta">{kpis.paidConversionPct}% on paid plans</span>
+          <span className="kpi-meta">{kpis.paidConversionPct}% paid</span>
         </div>
         <div className="kpi-card kpi-card-info">
           <span className="kpi-label">Total Revenue</span>
           <span className="kpi-value tabular-nums">{formatInrFromPaise(kpis.totalRevenuePaise)}</span>
-          <span className="kpi-meta">{kpis.succeededCount} settled payments</span>
         </div>
         <div className="kpi-card kpi-card-warning">
           <span className="kpi-label">Pending Payments</span>

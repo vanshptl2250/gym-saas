@@ -185,9 +185,6 @@ export function PlansView({ refreshKey, userRole, onNotify, onDataMutated }: Pla
       <div className="page-header">
         <div>
           <h1 className="page-title">Membership Plans</h1>
-          <p className="page-subtitle">
-            Manage gym membership durations and pricing.
-          </p>
         </div>
         <div className="header-actions">
           {canManagePlans ? (
@@ -240,10 +237,7 @@ export function PlansView({ refreshKey, userRole, onNotify, onDataMutated }: Pla
                   {formatInrFromPaise(p.price_paise)}
                 </div>
                 <div className="kpi-meta tabular-nums">
-                  {p.duration_days} calendar days
-                  {p.duration_days > 30
-                    ? ` • ~${formatInrFromPaise(Math.round((p.price_paise * 30) / p.duration_days))} / 30d`
-                    : ''}
+                  {p.duration_days} days
                 </div>
               </div>
 

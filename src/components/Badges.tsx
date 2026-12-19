@@ -11,7 +11,7 @@ export function LedgerEntryTypeBadge({
     return (
       <span className="badge badge-danger">
         <span className="badge-dot" aria-hidden="true" />
-        Audit Reversal
+        Reversed
       </span>
     );
   }
@@ -24,9 +24,9 @@ export function LedgerEntryTypeBadge({
     );
   }
   return (
-    <span className="badge badge-info">
+    <span className="badge badge-success">
       <span className="badge-dot" aria-hidden="true" />
-      Manual Entry
+      Paid
     </span>
   );
 }

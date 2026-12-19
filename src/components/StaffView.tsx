@@ -410,9 +410,6 @@ export function StaffView({
       <div className="page-header">
         <div>
           <h1 className="page-title">Staff</h1>
-          <p className="page-subtitle">
-            Manage manager, receptionist, and trainer accounts.
-          </p>
         </div>
         <div className="header-actions">
           <button type="button" className="btn btn-primary" onClick={openCreateDialog}>
@@ -426,24 +423,20 @@ export function StaffView({
         <div className="kpi-card kpi-card-accent">
           <span className="kpi-label">Total Staff</span>
           <span className="kpi-value tabular-nums">{counts.total}</span>
-          <span className="kpi-meta">Team accounts</span>
         </div>
         <div className="kpi-card">
           <span className="kpi-label">Active</span>
           <span className="kpi-value tabular-nums" style={{ color: 'var(--success)' }}>
             {counts.active}
           </span>
-          <span className="kpi-meta">Active accounts</span>
         </div>
         <div className="kpi-card">
           <span className="kpi-label">Disabled</span>
           <span className="kpi-value tabular-nums">{counts.disabled}</span>
-          <span className="kpi-meta">Paused access</span>
         </div>
         <div className="kpi-card">
           <span className="kpi-label">Desk &amp; Floor</span>
           <span className="kpi-value tabular-nums">{counts.receptionOrTrainer}</span>
-          <span className="kpi-meta">Reception &amp; trainers</span>
         </div>
       </div>
 

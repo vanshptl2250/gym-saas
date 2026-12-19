@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { SUPPORT_CONTACT_CONFIG } from '../config/supportConfig';
 import { formatIndiaDate, getTodayIstIso } from '../lib/date';
 import { formatInrFromPaise } from '../lib/money';
 import { canAccessRoute, getRoleCapabilities } from '../lib/permissions';
-import { formatPhoneDisplay } from '../lib/phone';
 import type { AppRoute, MemberSummary, SessionContext } from '../types/domain';
 import { ValidityStatusBadge } from './Badges';
 import {
@@ -11,7 +9,6 @@ import {
   IconBell,
   IconClose,
   IconDashboard,
-  IconHeadset,
   IconMembers,
   IconMenu,
   IconPayments,
@@ -21,7 +18,6 @@ import {
   IconShield,
 } from './Icons';
 import { MemberQuickLookup } from './MemberQuickLookup';
-import { ModalDialog } from './ModalDialog';
 import { ThemeToggle } from './ThemeToggle';
 
 export type { AppRoute };
@@ -73,7 +69,6 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [helpOpen, setHelpOpen] = useState(false);
 
   const drawerDialogRef = useRef<HTMLDialogElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -247,19 +242,6 @@ export function AppShell({
   function renderSupportCard() {
     return (
       <div className="sidebar-footer">
-        <button
-          type="button"
-          className="nav-link"
-          style={{ inlineSize: '100%', color: 'var(--text-secondary)' }}
-          onClick={() => {
-            closeDrawer();
-            setHelpOpen(true);
-          }}
-        >
-          <IconHeadset width="18" height="18" />
-          <span>Help &amp; Guide</span>
-        </button>
-
         <div className="sidebar-account-row">
           <span className="avatar-circle" aria-hidden="true">
             {getInitials(session.user.full_name)}
@@ -484,34 +466,9 @@ export function AppShell({
                 <span className="badge badge-neutral">
                   {caps.label}
                 </span>
-                <span className="badge badge-info">{session.gym.city}</span>
               </div>
             </div>
             <div className="popover-actions">
-              {caps.manageStaff ? (
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => {
-                    hidePopovers();
-                    onNavigate('staff');
-                  }}
-                >
-                  Staff Management
-                </button>
-              ) : null}
-              {caps.manageSettings ? (
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => {
-                    hidePopovers();
-                    onNavigate('settings');
-                  }}
-                >
-                  Gym Settings
-                </button>
-              ) : null}
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
@@ -606,72 +563,6 @@ export function AppShell({
           </nav>
         </div>
       </dialog>
-
-      {/* Help & Support Dialog */}
-      <ModalDialog
-        open={helpOpen}
-        title="Help & Support"
-        wide
-        onClose={() => setHelpOpen(false)}
-        footer={
-          <button type="button" className="btn btn-primary" onClick={() => setHelpOpen(false)}>
-            Close
-          </button>
-        }
-      >
-        <div className="form-stack">
-          <div>
-            <div className="help-section-label">
-              <span>Support</span>
-              <span className="badge badge-neutral">
-                {session.gym.name} • {formatPhoneDisplay(session.gym.phone, session.gym.phone_country_code)}
-              </span>
-            </div>
-            <div className="help-contact-grid">
-              {SUPPORT_CONTACT_CONFIG.channels.map((ch) => (
-                <div key={ch.id} className="help-contact-card">
-                  <span className="help-contact-kicker">{ch.label}</span>
-                  {ch.href ? (
-                    <a
-                      href={ch.href}
-                      className="help-contact-value"
-                      target={ch.href.startsWith('http') ? '_blank' : undefined}
-                      rel={ch.href.startsWith('http') ? 'noopener noreferrer' : undefined}
-                    >
-                      {ch.value}
-                    </a>
-                  ) : (
-                    <span className="help-contact-value" style={{ color: 'var(--text-primary)' }}>
-                      {ch.value}
-                    </span>
-                  )}
-                  <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                    {ch.note}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <div className="help-section-label">
-              <span>Quick Desk Tips</span>
-            </div>
-            <div className="help-formula-list">
-              {SUPPORT_CONTACT_CONFIG.tips.map((item) => (
-                <div key={item.id} className="help-formula-card">
-                  <div style={{ fontWeight: 700, fontSize: '0.875rem', color: 'var(--text-primary)' }}>
-                    {item.title}
-                  </div>
-                  <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                    {item.summary}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </ModalDialog>
 
       <div className="theme-floating-bottom-right theme-floating-app-shell no-print">
         <ThemeToggle compact />

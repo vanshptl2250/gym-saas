@@ -416,6 +416,8 @@ test('Excel & CSV member import parses dates, auto-maps columns, detects duplica
 test('User website router isolates public/auth/desk routes and omits admin paths', () => {
   assert.deepEqual(parseAppLocation('/'), { area: 'public', section: 'home' });
   assert.deepEqual(parseAppLocation('/features'), { area: 'public', section: 'features' });
+  assert.deepEqual(parseAppLocation('/screenshots'), { area: 'public', section: 'screenshots' });
+  assert.deepEqual(parseAppLocation('/preview'), { area: 'public', section: 'screenshots' });
   assert.deepEqual(parseAppLocation('/pricing'), { area: 'public', section: 'pricing' });
   assert.deepEqual(parseAppLocation('/about'), { area: 'public', section: 'about' });
   assert.deepEqual(parseAppLocation('/contact'), { area: 'public', section: 'contact' });

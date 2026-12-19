@@ -175,9 +175,7 @@ export function PlansSection({
   return (
     <div className="sa-stack">
       <div className="sa-section-bar">
-        <p style={{ margin: 0, color: 'var(--text-secondary)' }}>
-          Manage subscription plans shown to new gyms.
-        </p>
+        <span />
         {isSuperAdmin ? (
           <button type="button" className="btn btn-primary" onClick={openNewPlan}>
             <IconPlus /> <span>Create Plan</span>

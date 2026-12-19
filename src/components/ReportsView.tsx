@@ -149,17 +149,15 @@ export function ReportsView({ refreshKey }: ReportsViewProps) {
               <span className="kpi-value tabular-nums">
                 {formatInrFromPaise(snapshot.total_reversed_paise)}
               </span>
-              <span className="kpi-meta">Refunded receipts</span>
             </div>
             <div className="kpi-card kpi-card-accent">
               <span className="kpi-label">Net Revenue</span>
               <span className="kpi-value tabular-nums">
                 {formatInrFromPaise(snapshot.net_collections_paise)}
               </span>
-              <span className="kpi-meta">After reversals</span>
             </div>
             <div className="kpi-card kpi-card-danger">
-              <span className="kpi-label">Check-ins &amp; Dues</span>
+              <span className="kpi-label">Check-ins</span>
               <span className="kpi-value tabular-nums">{snapshot.attendance_in_range}</span>
               <span className="kpi-meta tabular-nums">
                 Dues: {formatInrFromPaise(snapshot.outstanding_dues_paise)}

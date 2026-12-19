@@ -119,8 +119,42 @@
 
 .lp-page {
   min-block-size: 100dvb;
+  display: flex;
+  flex-direction: column;
   background: var(--bg-canvas);
   color: var(--text-primary);
+}
+
+.lp-main-stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.lp-hero-standalone {
+  flex: 1;
+  display: flex;
+  align-items: center;
+}
+
+.lp-subpage-section {
+  flex: 1;
+  padding-block: clamp(2.5rem, 5vw, 4.25rem);
+}
+
+.lp-subpage-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-block-start: 2rem;
+}
+
+.lp-about-solo {
+  max-inline-size: 700px;
+}
+
+.lp-contact-solo-wrap {
+  max-inline-size: 620px;
 }
 
 .lp-container {
@@ -2179,9 +2213,8 @@ dialog.mobile-drawer[open][data-closing]::backdrop {
 }
 
 .sa-topbar-brand .brand-badge:has(.brand-logo-img) {
-  inline-size: 3.1rem;
-  block-size: 1.75rem;
-  border-radius: 7px;
+  inline-size: 2.75rem;
+  block-size: 1.5rem;
 }
 
 @media (min-width: 960px) {
@@ -2994,13 +3027,16 @@ dialog.mobile-drawer[open][data-closing]::backdrop {
 }
 
 .lp-install-app-icon {
-  inline-size: 38px;
-  block-size: 38px;
-  border-radius: 10px;
-  object-fit: cover;
-  background: #ffffff;
-  border: 1px solid var(--border-subtle);
+  inline-size: 54px;
+  block-size: 26px;
+  object-fit: contain;
+  background: transparent;
+  border: 0;
   flex-shrink: 0;
+}
+
+html:has(meta[name='color-scheme'][content='dark']) .lp-install-app-icon {
+  filter: brightness(1.42) saturate(1.12);
 }
 
 .lp-install-app-meta {

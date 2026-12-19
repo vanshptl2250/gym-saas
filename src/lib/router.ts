@@ -1,4 +1,10 @@
-export type PublicMarketingSection = 'home' | 'features' | 'pricing' | 'about' | 'contact';
+export type PublicMarketingSection =
+  | 'home'
+  | 'features'
+  | 'screenshots'
+  | 'pricing'
+  | 'about'
+  | 'contact';
 
 export type ParsedLocation =
   | { area: 'public'; section: PublicMarketingSection }
@@ -18,6 +24,7 @@ export function parseAppLocation(pathname: string): ParsedLocation {
 
   if (path === '/') return { area: 'public', section: 'home' };
   if (path === '/features') return { area: 'public', section: 'features' };
+  if (path === '/screenshots' || path === '/preview') return { area: 'public', section: 'screenshots' };
   if (path === '/pricing') return { area: 'public', section: 'pricing' };
   if (path === '/about') return { area: 'public', section: 'about' };
   if (path === '/contact') return { area: 'public', section: 'contact' };

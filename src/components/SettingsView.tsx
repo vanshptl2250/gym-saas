@@ -116,9 +116,6 @@ export function SettingsView({
       <div className="page-header">
         <div>
           <h1 className="page-title">Settings</h1>
-          <p className="page-subtitle">
-            Manage your gym profile and staff access.
-          </p>
         </div>
       </div>
 
@@ -179,21 +176,6 @@ export function SettingsView({
               onPhoneChange={setPhone}
               onPhoneBlur={() => setPhoneTouched(true)}
             />
-
-            <div className="form-row">
-              <div className="field">
-                <span className="field-label">Currency</span>
-                <div className="field-input" style={{ background: 'var(--bg-subtle)' }}>
-                  {gym?.currency ?? 'INR'} (₹)
-                </div>
-              </div>
-              <div className="field">
-                <span className="field-label">Timezone</span>
-                <div className="field-input" style={{ background: 'var(--bg-subtle)' }}>
-                  {gym?.timezone ?? 'Asia/Kolkata'} (IST)
-                </div>
-              </div>
-            </div>
 
             {isOwner ? (
               <div>

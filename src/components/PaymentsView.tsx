@@ -120,9 +120,6 @@ export function PaymentsView({
       <div className="page-header">
         <div>
           <h1 className="page-title">Payments &amp; Receipts</h1>
-          <p className="page-subtitle">
-            Record member payments and download printed receipts.
-          </p>
         </div>
         <div className="header-actions">
           <button type="button" className="btn btn-primary" onClick={onRecordPayment}>
@@ -137,22 +134,18 @@ export function PaymentsView({
           <div className="kpi-card kpi-card-accent">
             <span className="kpi-label">Entries</span>
             <span className="kpi-value tabular-nums">{payments.length}</span>
-            <span className="kpi-meta">Matching results</span>
           </div>
           <div className="kpi-card kpi-card-info">
             <span className="kpi-label">Collected</span>
             <span className="kpi-value tabular-nums">{formatInrFromPaise(totals.gross)}</span>
-            <span className="kpi-meta">Total received</span>
           </div>
           <div className="kpi-card kpi-card-warning">
             <span className="kpi-label">Reversed</span>
             <span className="kpi-value tabular-nums">{formatInrFromPaise(totals.reversed)}</span>
-            <span className="kpi-meta">Refunded entries</span>
           </div>
           <div className="kpi-card kpi-card-accent">
             <span className="kpi-label">Net Total</span>
             <span className="kpi-value tabular-nums">{formatInrFromPaise(totals.net)}</span>
-            <span className="kpi-meta">Net collected</span>
           </div>
         </section>
       ) : null}

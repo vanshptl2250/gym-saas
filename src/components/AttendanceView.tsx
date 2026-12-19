@@ -189,9 +189,6 @@ export function AttendanceView({
       <div className="page-header">
         <div>
           <h1 className="page-title">Attendance</h1>
-          <p className="page-subtitle">
-            Mark daily check-ins, view monthly history, or print the doorway QR poster.
-          </p>
         </div>
         {caps.viewQrPoster ? (
           <div className="header-actions">

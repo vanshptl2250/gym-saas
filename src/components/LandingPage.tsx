@@ -114,7 +114,7 @@ export function LandingPage({
   const [contactMessage, setContactMessage] = useState('');
   const [contactSubmitting, setContactSubmitting] = useState(false);
   const [contactError, setContactError] = useState<string | null>(null);
-  const [contactTicketNum, setContactTicketNum] = useState<string | null>(null);
+  const [contactSent, setContactSent] = useState(false);
   const [checkoutPlan, setCheckoutPlan] = useState<SaasPlan | null>(null);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(() => {
     if (typeof window === 'undefined') return null;
@@ -294,14 +294,7 @@ export function LandingPage({
   }, []);
 
   useEffect(() => {
-    if (activeSection === 'home') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
-    }
-    const el = document.getElementById(`section-${activeSection}`);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    window.scrollTo({ top: 0, behavior: 'auto' });
   }, [activeSection]);
 
   useEffect(() => {
@@ -328,7 +321,7 @@ export function LandingPage({
     );
     targets.forEach((el) => io.observe(el));
     return () => io.disconnect();
-  }, [plans.length]);
+  }, [activeSection, plans.length]);
 
   function closeAllPopovers() {
     const navList = navListRef.current as (HTMLUListElement & { hidePopover?: () => void }) | null;
@@ -341,19 +334,15 @@ export function LandingPage({
     }
   }
 
-  function handleNavClick(path: string, targetId?: string) {
+  function handleNavClick(path: string) {
     closeAllPopovers();
     onNavigate(path);
-    if (targetId) {
-      const el = document.getElementById(targetId);
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
   }
 
   async function handleContactSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setContactError(null);
-    setContactTicketNum(null);
+    setContactSent(false);
     if (contactName.trim().length < 2) {
       setContactError('Enter your name (minimum 2 characters).');
       return;
@@ -368,22 +357,20 @@ export function LandingPage({
     }
     setContactSubmitting(true);
     try {
-      const created = await publicCatalogService.submitContactInquiry({
+      await publicCatalogService.submitContactInquiry({
         name: contactName,
         email: contactEmail,
         subject: contactSubject,
         message: contactMessage,
         priority: 'medium',
       });
-      setContactTicketNum(created.ticket_number);
+      setContactSent(true);
       setContactName('');
       setContactEmail('');
       setContactSubject('');
       setContactMessage('');
-    } catch (err) {
-      setContactError(
-        err instanceof Error ? err.message : 'Unable to send message right now.',
-      );
+    } catch {
+      setContactError('Unable to send message right now. Please try again.');
     } finally {
       setContactSubmitting(false);
     }
@@ -439,10 +426,22 @@ export function LandingPage({
                   aria-current={activeSection === 'features' ? 'page' : undefined}
                   onClick={(e) => {
                     e.preventDefault();
-                    handleNavClick('/features', 'section-features');
+                    handleNavClick('/features');
                   }}
                 >
                   Features
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/screenshots"
+                  aria-current={activeSection === 'screenshots' ? 'page' : undefined}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleNavClick('/screenshots');
+                  }}
+                >
+                  Screenshots
                 </a>
               </li>
               <li>
@@ -451,7 +450,7 @@ export function LandingPage({
                   aria-current={activeSection === 'pricing' ? 'page' : undefined}
                   onClick={(e) => {
                     e.preventDefault();
-                    handleNavClick('/pricing', 'section-pricing');
+                    handleNavClick('/pricing');
                   }}
                 >
                   Pricing
@@ -463,7 +462,7 @@ export function LandingPage({
                   aria-current={activeSection === 'about' ? 'page' : undefined}
                   onClick={(e) => {
                     e.preventDefault();
-                    handleNavClick('/about', 'section-about');
+                    handleNavClick('/about');
                   }}
                 >
                   About
@@ -475,7 +474,7 @@ export function LandingPage({
                   aria-current={activeSection === 'contact' ? 'page' : undefined}
                   onClick={(e) => {
                     e.preventDefault();
-                    handleNavClick('/contact', 'section-contact');
+                    handleNavClick('/contact');
                   }}
                 >
                   Contact
@@ -541,7 +540,7 @@ export function LandingPage({
         </div>
       </header>
 
-      <main id="lp-main">
+      <main id="lp-main" className="lp-main-stage">
         {hasPendingSetup ? (
           <div className="lp-setup-banner">
             <div className="lp-container lp-setup-banner-inner">
@@ -553,353 +552,392 @@ export function LandingPage({
           </div>
         ) : null}
 
-        {/* HERO */}
-        <section className="lp-hero" aria-labelledby="hero-heading">
-          <div className="lp-hero-glow" aria-hidden="true" />
-          <div className="lp-container lp-hero-grid">
-            <div className="lp-hero-copy">
-              <h1 id="hero-heading" className="lp-hero-title">
-                Run your gym floor, attendance, and billing in one place.
-              </h1>
+        {/* HOME PAGE: ZERO-FRICTION ENTRY */}
+        {activeSection === 'home' ? (
+          <section className="lp-hero lp-hero-standalone" aria-labelledby="hero-heading">
+            <div className="lp-hero-glow" aria-hidden="true" />
+            <div className="lp-container lp-hero-grid">
+              <div className="lp-hero-copy">
+                <h1 id="hero-heading" className="lp-hero-title">
+                  Run your gym in one place.
+                </h1>
 
-              <p className="lp-hero-desc">
-                Manage members, scan daily QR check-ins, and issue INR receipts without messy
-                spreadsheets.
-              </p>
+                <p className="lp-hero-desc">
+                  Manage members, daily QR check-ins, and INR billing from a single clean desk.
+                </p>
 
-              <div className="lp-hero-ctas">
-                <button
-                  type="button"
-                  className="btn btn-primary btn-lg"
-                  onClick={() => onNavigate('/register')}
-                >
-                  Get Started →
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-lg"
-                  onClick={() => void handleDesktopInstallClick()}
-                >
-                  <IconDownload width="18" height="18" />
-                  <span>{appInstalled ? 'Open Desktop App' : 'Desktop App'}</span>
-                </button>
+                <div className="lp-hero-ctas">
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-lg"
+                    onClick={() => onNavigate('/register')}
+                  >
+                    Get Started →
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-lg"
+                    onClick={() => void handleDesktopInstallClick()}
+                  >
+                    <IconDownload width="18" height="18" />
+                    <span>{appInstalled ? 'Open Desktop App' : 'Desktop App'}</span>
+                  </button>
+                </div>
+
+                <dl className="lp-hero-specs">
+                  <div>
+                    <dt>Members &amp; Plans</dt>
+                    <dd>Renewals &amp; dues</dd>
+                  </div>
+                  <div>
+                    <dt>Daily Check-ins</dt>
+                    <dd>Desk &amp; entrance QR</dd>
+                  </div>
+                  <div>
+                    <dt>INR Receipts</dt>
+                    <dd>Cash, UPI &amp; card PDFs</dd>
+                  </div>
+                </dl>
               </div>
 
-              <dl className="lp-hero-specs">
-                <div>
-                  <dt>Member Tracking</dt>
-                  <dd>Active plans, renewals &amp; dues</dd>
-                </div>
-                <div>
-                  <dt>Daily Check-ins</dt>
-                  <dd>Desk lookup &amp; entrance QR</dd>
-                </div>
-                <div>
-                  <dt>INR Receipts</dt>
-                  <dd>Cash, UPI, card &amp; printable PDFs</dd>
-                </div>
-              </dl>
+              <div className="lp-hero-photo-stage">
+                <img
+                  src="/images/hero-gym-equipment.jpg"
+                  alt="Modern strength rack, barbell lifting platform, and kettlebells inside a fitness studio"
+                  width={960}
+                  height={540}
+                  fetchPriority="high"
+                  loading="eager"
+                  decoding="async"
+                  className="lp-hero-photo-img"
+                />
+              </div>
             </div>
+          </section>
+        ) : null}
 
-            <div className="lp-hero-photo-stage">
-              <img
-                src="/images/hero-gym-equipment.jpg"
-                alt="Modern strength rack, barbell lifting platform, and kettlebells inside a contemporary fitness studio"
-                width={960}
-                height={540}
-                fetchPriority="high"
-                loading="eager"
-                decoding="async"
-                className="lp-hero-photo-img"
-              />
-            </div>
-          </div>
-        </section>
-
-        {/* CORE FEATURES */}
-        <section id="section-features" className="lp-section lp-section-alt" aria-labelledby="features-heading">
-          <div className="lp-container">
-            <div className="lp-section-head-left" data-reveal>
-              <h2 id="features-heading" className="lp-section-title">
-                Everything your front desk needs
-              </h2>
-              <p className="lp-section-sub">
-                Built around everyday gym routines—no clutter or extra steps.
-              </p>
-            </div>
-
-            <div className="lp-bento-frame">
-              {CORE_FEATURES.map((feat) => (
-                <article key={feat.id} className="lp-bento-cell lp-bento-compact" data-reveal>
-                  <div className="lp-bento-meta">
-                    <span className="lp-bento-icon-box" aria-hidden="true">
-                      {feat.icon}
-                    </span>
-                  </div>
-                  <h3>{feat.title}</h3>
-                  <p>{feat.description}</p>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* PRODUCT PREVIEW SCREENSHOTS */}
-        <section id="section-desk-preview" className="lp-section" aria-labelledby="desk-preview-heading">
-          <div className="lp-container">
-            <div className="lp-section-head-left" data-reveal>
-              <h2 id="desk-preview-heading" className="lp-section-title">
-                Inside {brandName}
-              </h2>
-              <p className="lp-section-sub">
-                Real views from the reception desk in light and dark mode.
-              </p>
-            </div>
-
-            <div className="lp-screenshots-grid" data-reveal>
-              {APP_SCREENS.map((screen) => (
-                <figure key={screen.id} className="lp-shot-card">
-                  <div className="lp-shot-stage">
-                    <img
-                      src={screen.lightSrc}
-                      alt={screen.alt}
-                      width={1400}
-                      height={900}
-                      loading="lazy"
-                      decoding="async"
-                      className="lp-shot-img lp-shot-img-light"
-                    />
-                    <img
-                      src={screen.darkSrc}
-                      alt={`${screen.alt} (dark theme)`}
-                      width={1400}
-                      height={900}
-                      loading="lazy"
-                      decoding="async"
-                      className="lp-shot-img lp-shot-img-dark"
-                    />
-                  </div>
-                  <figcaption className="lp-shot-caption">
-                    <span className="lp-shot-kicker">{screen.kicker}</span>
-                    <h3>{screen.title}</h3>
-                  </figcaption>
-                </figure>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* PRICING */}
-        <section id="section-pricing" className="lp-section lp-section-alt" aria-labelledby="pricing-heading">
-          <div className="lp-container">
-            <div className="lp-pricing-top" data-reveal>
-              <div>
-                <h2 id="pricing-heading" className="lp-section-title">
-                  Simple pricing for your gym
-                </h2>
+        {/* FEATURES PAGE */}
+        {activeSection === 'features' ? (
+          <section id="section-features" className="lp-section lp-subpage-section" aria-labelledby="features-heading">
+            <div className="lp-container">
+              <div className="lp-section-head-left">
+                <h1 id="features-heading" className="lp-section-title">
+                  Everything your front desk needs
+                </h1>
                 <p className="lp-section-sub">
-                  Start free on your first branch and upgrade as your club grows.
+                  Built around daily gym work—members, attendance, payments, and staff.
                 </p>
               </div>
 
-              <div className="lp-billing-toggle" role="group" aria-label="Billing interval">
-                <button
-                  type="button"
-                  aria-pressed={billingCycle === 'monthly'}
-                  onClick={() => setBillingCycle('monthly')}
-                >
-                  Monthly
+              <div className="lp-bento-frame">
+                {CORE_FEATURES.map((feat) => (
+                  <article key={feat.id} className="lp-bento-cell lp-bento-compact">
+                    <div className="lp-bento-meta">
+                      <span className="lp-bento-icon-box" aria-hidden="true">
+                        {feat.icon}
+                      </span>
+                    </div>
+                    <h3>{feat.title}</h3>
+                    <p>{feat.description}</p>
+                  </article>
+                ))}
+              </div>
+
+              <div className="lp-subpage-cta-row">
+                <button type="button" className="btn btn-primary" onClick={() => onNavigate('/screenshots')}>
+                  View App Screenshots →
                 </button>
-                <button
-                  type="button"
-                  aria-pressed={billingCycle === 'yearly'}
-                  onClick={() => setBillingCycle('yearly')}
-                >
-                  Annual <span className="lp-save-pill">Save</span>
+                <button type="button" className="btn btn-secondary" onClick={() => onNavigate('/pricing')}>
+                  See Pricing
                 </button>
               </div>
             </div>
+          </section>
+        ) : null}
 
-            <div className="lp-pricing-grid">
-              {plans.map((plan) => {
-                const pricePaise =
-                  billingCycle === 'yearly' ? plan.yearly_price_paise : plan.monthly_price_paise;
-                const intervalLabel =
-                  pricePaise === 0 ? 'free' : billingCycle === 'yearly' ? '/ year' : '/ month';
+        {/* DEDICATED SCREENSHOTS PAGE */}
+        {activeSection === 'screenshots' ? (
+          <section id="section-desk-preview" className="lp-section lp-subpage-section" aria-labelledby="desk-preview-heading">
+            <div className="lp-container">
+              <div className="lp-section-head-left">
+                <h1 id="desk-preview-heading" className="lp-section-title">
+                  Inside {brandName}
+                </h1>
+                <p className="lp-section-sub">
+                  Clean reception views in light and dark mode.
+                </p>
+              </div>
 
-                return (
-                  <article
-                    key={plan.id}
-                    data-reveal
-                    className={`lp-plan-card${plan.highlighted ? ' lp-plan-highlighted' : ''}`}
+              <div className="lp-screenshots-grid">
+                {APP_SCREENS.map((screen) => (
+                  <figure key={screen.id} className="lp-shot-card">
+                    <div className="lp-shot-stage">
+                      <img
+                        src={screen.lightSrc}
+                        alt={screen.alt}
+                        width={1400}
+                        height={900}
+                        loading="lazy"
+                        decoding="async"
+                        className="lp-shot-img lp-shot-img-light"
+                      />
+                      <img
+                        src={screen.darkSrc}
+                        alt={`${screen.alt} (dark theme)`}
+                        width={1400}
+                        height={900}
+                        loading="lazy"
+                        decoding="async"
+                        className="lp-shot-img lp-shot-img-dark"
+                      />
+                    </div>
+                    <figcaption className="lp-shot-caption">
+                      <span className="lp-shot-kicker">{screen.kicker}</span>
+                      <h3>{screen.title}</h3>
+                    </figcaption>
+                  </figure>
+                ))}
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        {/* DEDICATED PRICING PAGE */}
+        {activeSection === 'pricing' ? (
+          <section id="section-pricing" className="lp-section lp-subpage-section" aria-labelledby="pricing-heading">
+            <div className="lp-container">
+              <div className="lp-pricing-top">
+                <div>
+                  <h1 id="pricing-heading" className="lp-section-title">
+                    Simple pricing for your gym
+                  </h1>
+                  <p className="lp-section-sub">
+                    Start free and upgrade only when your studio needs more capacity.
+                  </p>
+                </div>
+
+                <div className="lp-billing-toggle" role="group" aria-label="Billing interval">
+                  <button
+                    type="button"
+                    aria-pressed={billingCycle === 'monthly'}
+                    onClick={() => setBillingCycle('monthly')}
                   >
-                    <div className="lp-plan-top">
-                      <div className="lp-plan-head-row">
-                        <h3>{plan.name}</h3>
-                        {plan.highlighted ? <span className="lp-pill-blue">Popular</span> : null}
-                      </div>
-                      <p className="lp-plan-tagline">{plan.tagline}</p>
+                    Monthly
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={billingCycle === 'yearly'}
+                    onClick={() => setBillingCycle('yearly')}
+                  >
+                    Annual <span className="lp-save-pill">Save</span>
+                  </button>
+                </div>
+              </div>
 
-                      <div className="lp-plan-price">
-                        <strong className="tabular-nums">{formatInrFromPaise(pricePaise)}</strong>
-                        <span>{intervalLabel}</span>
+              <div className="lp-pricing-grid">
+                {plans.map((plan) => {
+                  const pricePaise =
+                    billingCycle === 'yearly' ? plan.yearly_price_paise : plan.monthly_price_paise;
+                  const intervalLabel =
+                    pricePaise === 0 ? 'free' : billingCycle === 'yearly' ? '/ year' : '/ month';
+
+                  return (
+                    <article
+                      key={plan.id}
+                      className={`lp-plan-card${plan.highlighted ? ' lp-plan-highlighted' : ''}`}
+                    >
+                      <div className="lp-plan-top">
+                        <div className="lp-plan-head-row">
+                          <h3>{plan.name}</h3>
+                          {plan.highlighted ? <span className="lp-pill-blue">Popular</span> : null}
+                        </div>
+                        <p className="lp-plan-tagline">{plan.tagline}</p>
+
+                        <div className="lp-plan-price">
+                          <strong className="tabular-nums">{formatInrFromPaise(pricePaise)}</strong>
+                          <span>{intervalLabel}</span>
+                        </div>
+                        <div className="lp-plan-meta mono">
+                          {plan.trial_days > 0 ? `${plan.trial_days}d trial` : 'Free plan'} ·{' '}
+                          {plan.max_members ? `${plan.max_members} members` : 'Unlimited'} ·{' '}
+                          {plan.max_branches} {plan.max_branches === 1 ? 'branch' : 'branches'}
+                        </div>
                       </div>
-                      <div className="lp-plan-meta mono">
-                        {plan.trial_days > 0 ? `${plan.trial_days}d trial` : 'Free plan'} ·{' '}
-                        {plan.max_members ? `${plan.max_members} members` : 'Unlimited'} ·{' '}
-                        {plan.max_branches} {plan.max_branches === 1 ? 'branch' : 'branches'}
+
+                      <ul className="lp-plan-features">
+                        {plan.features.map((feat) => (
+                          <li key={feat}>
+                            <IconCheck width="15" height="15" />
+                            <span>{feat}</span>
+                          </li>
+                        ))}
+                      </ul>
+
+                      <button
+                        type="button"
+                        className={plan.highlighted ? 'btn btn-primary' : 'btn btn-secondary'}
+                        onClick={() => {
+                          if (pricePaise === 0) {
+                            onNavigate(`/register?plan=${encodeURIComponent(plan.slug)}`);
+                          } else {
+                            setCheckoutPlan(plan);
+                          }
+                        }}
+                      >
+                        {pricePaise === 0 ? 'Start Free' : `Choose ${plan.name}`}
+                      </button>
+                    </article>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        {/* DEDICATED ABOUT PAGE */}
+        {activeSection === 'about' ? (
+          <section id="section-about" className="lp-section lp-subpage-section" aria-labelledby="about-heading">
+            <div className="lp-container">
+              <div className="lp-about-block lp-about-solo">
+                <h1 id="about-heading" className="lp-section-title">
+                  Practical software for gyms and fitness clubs.
+                </h1>
+                <p className="lp-about-text">
+                  {brandName} keeps your member roster, daily attendance, plan expiries, and payment
+                  receipts organized cleanly without spreadsheets.
+                </p>
+
+                <dl className="lp-about-highlights">
+                  <div>
+                    <dt>Private Gym Workspace</dt>
+                    <dd>
+                      Each gym&apos;s members, staff accounts, and financial records stay strictly
+                      separated to your own workspace.
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Clear Payment History</dt>
+                    <dd>
+                      Record Cash, UPI, Card, and Bank transfers with printable PDF receipts for
+                      members.
+                    </dd>
+                  </div>
+                </dl>
+
+                <div className="lp-subpage-cta-row">
+                  <button type="button" className="btn btn-primary" onClick={() => onNavigate('/register')}>
+                    Get Started →
+                  </button>
+                  <button type="button" className="btn btn-secondary" onClick={() => onNavigate('/contact')}>
+                    Contact Us
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        {/* DEDICATED CONTACT PAGE */}
+        {activeSection === 'contact' ? (
+          <section id="section-contact" className="lp-section lp-subpage-section" aria-labelledby="contact-heading">
+            <div className="lp-container lp-contact-solo-wrap">
+              <div className="lp-contact-card">
+                <h1 id="contact-heading" className="lp-section-title" style={{ marginBlockEnd: '0.4rem' }}>
+                  Contact us
+                </h1>
+                <p>
+                  Email <a href={`mailto:${supportEmail}`}>{supportEmail}</a> or leave your inquiry
+                  below.
+                </p>
+
+                {contactError ? (
+                  <div className="alert alert-error" role="alert" style={{ marginBlockEnd: '0.75rem' }}>
+                    <span>{contactError}</span>
+                  </div>
+                ) : null}
+
+                {contactSent ? (
+                  <div className="alert alert-success" role="status">
+                    <span>Message received. Our team will get back to you shortly.</span>
+                  </div>
+                ) : (
+                  <form className="form-stack" onSubmit={handleContactSubmit} noValidate>
+                    <div className="form-row">
+                      <div className="field">
+                        <label htmlFor="lp-c-name" className="field-label">
+                          Name *
+                        </label>
+                        <input
+                          id="lp-c-name"
+                          name="name"
+                          type="text"
+                          className="field-input"
+                          autoComplete="name"
+                          placeholder="Your name"
+                          required
+                          value={contactName}
+                          onChange={(e) => setContactName(e.target.value)}
+                        />
+                      </div>
+                      <div className="field">
+                        <label htmlFor="lp-c-email" className="field-label">
+                          Email *
+                        </label>
+                        <input
+                          id="lp-c-email"
+                          name="email"
+                          type="email"
+                          className="field-input"
+                          autoComplete="email"
+                          autoCapitalize="none"
+                          autoCorrect="off"
+                          spellCheck={false}
+                          placeholder="you@yourgym.com"
+                          required
+                          value={contactEmail}
+                          onChange={(e) => setContactEmail(e.target.value)}
+                        />
                       </div>
                     </div>
-
-                    <ul className="lp-plan-features">
-                      {plan.features.map((feat) => (
-                        <li key={feat}>
-                          <IconCheck width="15" height="15" />
-                          <span>{feat}</span>
-                        </li>
-                      ))}
-                    </ul>
-
-                    <button
-                      type="button"
-                      className={plan.highlighted ? 'btn btn-primary' : 'btn btn-secondary'}
-                      onClick={() => {
-                        if (pricePaise === 0) {
-                          onNavigate(`/register?plan=${encodeURIComponent(plan.slug)}`);
-                        } else {
-                          setCheckoutPlan(plan);
-                        }
-                      }}
-                    >
-                      {pricePaise === 0 ? 'Start Free' : `Choose ${plan.name}`}
-                    </button>
-                  </article>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-
-        {/* ABOUT & CONTACT */}
-        <section id="section-about" className="lp-section" aria-labelledby="about-heading">
-          <div className="lp-container lp-about-contact-grid">
-            <div className="lp-about-block" data-reveal>
-              <h2 id="about-heading" className="lp-section-title">
-                Practical software for everyday fitness clubs.
-              </h2>
-              <p className="lp-about-text">
-                {brandName} helps gym owners, receptionists, and trainers manage daily check-ins,
-                track member renewals, and keep clean payment records across every branch.
-              </p>
-
-              <dl className="lp-about-highlights">
-                <div>
-                  <dt>Private Gym Workspace</dt>
-                  <dd>Your members, staff logins, and payment records stay separate to your club.</dd>
-                </div>
-                <div>
-                  <dt>Clear Payment History</dt>
-                  <dd>Every Cash, UPI, and Card payment includes a printable receipt for your member.</dd>
-                </div>
-              </dl>
-            </div>
-
-            <div id="section-contact" className="lp-contact-card">
-              <h3>Contact our team</h3>
-              <p>
-                Have questions or migrating existing member data? Email{' '}
-                <a href={`mailto:${supportEmail}`}>{supportEmail}</a> or send a message below.
-              </p>
-
-              {contactError ? (
-                <div className="alert alert-error" role="alert" style={{ marginBlockEnd: '0.75rem' }}>
-                  <span>{contactError}</span>
-                </div>
-              ) : null}
-
-              {contactTicketNum ? (
-                <div className="alert alert-success" role="status">
-                  <span>
-                    Message received (<strong className="mono">{contactTicketNum}</strong>). We will reply shortly.
-                  </span>
-                </div>
-              ) : (
-                <form className="form-stack" onSubmit={handleContactSubmit} noValidate>
-                  <div className="form-row">
                     <div className="field">
-                      <label htmlFor="lp-c-name" className="field-label">
-                        Name *
+                      <label htmlFor="lp-c-subject" className="field-label">
+                        Subject *
                       </label>
                       <input
-                        id="lp-c-name"
-                        name="name"
+                        id="lp-c-subject"
+                        name="subject"
                         type="text"
                         className="field-input"
-                        autoComplete="name"
-                        placeholder="Your name"
+                        placeholder="How can we help?"
                         required
-                        value={contactName}
-                        onChange={(e) => setContactName(e.target.value)}
+                        value={contactSubject}
+                        onChange={(e) => setContactSubject(e.target.value)}
                       />
                     </div>
                     <div className="field">
-                      <label htmlFor="lp-c-email" className="field-label">
-                        Email *
+                      <label htmlFor="lp-c-message" className="field-label">
+                        Message *
                       </label>
-                      <input
-                        id="lp-c-email"
-                        name="email"
-                        type="email"
-                        className="field-input"
-                        autoComplete="email"
-                        autoCapitalize="none"
-                        autoCorrect="off"
-                        spellCheck={false}
-                        placeholder="you@yourgym.com"
+                      <textarea
+                        id="lp-c-message"
+                        name="message"
+                        rows={4}
+                        className="field-textarea"
+                        placeholder="Tell us about your gym or question…"
                         required
-                        value={contactEmail}
-                        onChange={(e) => setContactEmail(e.target.value)}
+                        value={contactMessage}
+                        onChange={(e) => setContactMessage(e.target.value)}
                       />
                     </div>
-                  </div>
-                  <div className="field">
-                    <label htmlFor="lp-c-subject" className="field-label">
-                      Subject *
-                    </label>
-                    <input
-                      id="lp-c-subject"
-                      name="subject"
-                      type="text"
-                      className="field-input"
-                      placeholder="How can we help?"
-                      required
-                      value={contactSubject}
-                      onChange={(e) => setContactSubject(e.target.value)}
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="lp-c-message" className="field-label">
-                      Message *
-                    </label>
-                    <textarea
-                      id="lp-c-message"
-                      name="message"
-                      rows={3}
-                      className="field-textarea"
-                      placeholder="Tell us about your gym or question…"
-                      required
-                      value={contactMessage}
-                      onChange={(e) => setContactMessage(e.target.value)}
-                    />
-                  </div>
-                  <button type="submit" className="btn btn-primary" disabled={contactSubmitting}>
-                    {contactSubmitting ? 'Sending…' : 'Send Message'}
-                  </button>
-                </form>
-              )}
+                    <button type="submit" className="btn btn-primary" disabled={contactSubmitting}>
+                      {contactSubmitting ? 'Sending…' : 'Send Message'}
+                    </button>
+                  </form>
+                )}
+              </div>
             </div>
-          </div>
-        </section>
+          </section>
+        ) : null}
       </main>
 
       {/* FOOTER */}
@@ -919,10 +957,13 @@ export function LandingPage({
 
           <div className="lp-footer-col">
             <h4>Product</h4>
-            <a href="/features" onClick={(e) => { e.preventDefault(); handleNavClick('/features', 'section-features'); }}>
+            <a href="/features" onClick={(e) => { e.preventDefault(); handleNavClick('/features'); }}>
               Features
             </a>
-            <a href="/pricing" onClick={(e) => { e.preventDefault(); handleNavClick('/pricing', 'section-pricing'); }}>
+            <a href="/screenshots" onClick={(e) => { e.preventDefault(); handleNavClick('/screenshots'); }}>
+              Screenshots
+            </a>
+            <a href="/pricing" onClick={(e) => { e.preventDefault(); handleNavClick('/pricing'); }}>
               Pricing
             </a>
             <a href="/login" onClick={(e) => { e.preventDefault(); onNavigate('/login'); }}>
@@ -932,10 +973,10 @@ export function LandingPage({
 
           <div className="lp-footer-col">
             <h4>Company</h4>
-            <a href="/about" onClick={(e) => { e.preventDefault(); handleNavClick('/about', 'section-about'); }}>
+            <a href="/about" onClick={(e) => { e.preventDefault(); handleNavClick('/about'); }}>
               About
             </a>
-            <a href="/contact" onClick={(e) => { e.preventDefault(); handleNavClick('/contact', 'section-contact'); }}>
+            <a href="/contact" onClick={(e) => { e.preventDefault(); handleNavClick('/contact'); }}>
               Contact
             </a>
           </div>
@@ -1074,7 +1115,7 @@ export function LandingPage({
           </p>
 
           <div className="lp-install-app-row">
-            <img src="/icons/icon-192.png" alt="" className="lp-install-app-icon" />
+            <img src="/images/fitsync-logo.png" alt="" className="lp-install-app-icon" />
             <div className="lp-install-app-meta">
               <strong>{brandName}</strong>
               <span>{typeof window !== 'undefined' ? window.location.host : 'thegymsaas.vercel.app'}</span>
