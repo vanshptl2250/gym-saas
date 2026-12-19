@@ -1,11 +1,12 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { triggerDesktopShortcutDownload } from '../lib/desktopShortcut';
 import { formatInrFromPaise } from '../lib/money';
 import type { PublicMarketingSection } from '../lib/router';
 import { DEFAULT_PUBLIC_PLANS, publicCatalogService } from '../services/publicCatalogService';
 import type { BillingCycle, PublicBranding, SaasPlan } from '../types/platform';
+import { CopyButton } from './CopyButton';
 import {
   IconAttendance,
+  IconBolt,
   IconCheck,
   IconChevronDown,
   IconDownload,
@@ -37,6 +38,18 @@ declare global {
   interface Window {
     __gymOsDeferredPrompt?: BeforeInstallPromptEvent | null;
   }
+}
+
+type DesktopGuideTab = 'chromium' | 'edge' | 'safari';
+
+function detectDefaultDesktopGuide(): DesktopGuideTab {
+  if (typeof navigator === 'undefined') return 'chromium';
+  const ua = navigator.userAgent;
+  if (/Edg\//i.test(ua)) return 'edge';
+  if (/Macintosh|Mac OS/i.test(ua) && /Safari/i.test(ua) && !/Chrome|Chromium|Edg/i.test(ua)) {
+    return 'safari';
+  }
+  return 'chromium';
 }
 
 const COMPACT_MODULES = [
@@ -120,7 +133,7 @@ export function LandingPage({
     return window.matchMedia?.('(display-mode: standalone)').matches ?? false;
   });
   const [installHelpOpen, setInstallHelpOpen] = useState(false);
-  const [downloadedShortcutName, setDownloadedShortcutName] = useState<string | null>(null);
+  const [desktopGuideTab, setDesktopGuideTab] = useState<DesktopGuideTab>(detectDefaultDesktopGuide);
 
   const headerRef = useRef<HTMLElement>(null);
   const headerInnerRef = useRef<HTMLDivElement>(null);
@@ -135,6 +148,7 @@ export function LandingPage({
 
   const menuId = useId();
   const modulesMenuId = useId();
+  const shortcutUrlInputId = useId();
 
   useEffect(() => {
     let cancelled = false;
@@ -173,35 +187,27 @@ export function LandingPage({
     };
   }, []);
 
-  function downloadShortcutFile(): string {
-    const origin = window.location.origin;
-    const launchPath = hasGymSession ? '/desk' : '/login';
-    const filename = triggerDesktopShortcutDownload({
-      appName: brandName,
-      launchUrl: `${origin}${launchPath}`,
-      iconUrl: `${origin}/icons/icon-192.png`,
-    });
-    setDownloadedShortcutName(filename);
-    return filename;
+  async function triggerNativeInstall(): Promise<void> {
+    const deferred = window as Window & {
+      __gymOsDeferredPrompt?: BeforeInstallPromptEvent | null;
+    };
+    const pendingPrompt = installPrompt ?? deferred.__gymOsDeferredPrompt ?? null;
+    if (!pendingPrompt) return;
+    await pendingPrompt.prompt();
+    const choice = await pendingPrompt.userChoice.catch(() => null);
+    deferred.__gymOsDeferredPrompt = null;
+    setInstallPrompt(null);
+    if (choice?.outcome === 'accepted') {
+      setAppInstalled(true);
+      setInstallHelpOpen(false);
+    }
   }
 
-  async function handleDesktopInstallClick() {
+  function handleDesktopInstallClick() {
     if (appInstalled) {
       onNavigate(hasGymSession ? '/desk' : '/login');
       return;
     }
-    const pendingPrompt = installPrompt ?? window.__gymOsDeferredPrompt ?? null;
-    if (pendingPrompt) {
-      await pendingPrompt.prompt();
-      const choice = await pendingPrompt.userChoice.catch(() => null);
-      window.__gymOsDeferredPrompt = null;
-      setInstallPrompt(null);
-      if (choice?.outcome === 'accepted') {
-        setAppInstalled(true);
-        return;
-      }
-    }
-    downloadShortcutFile();
     setInstallHelpOpen(true);
   }
 
@@ -690,7 +696,7 @@ export function LandingPage({
                 <button
                   type="button"
                   className="btn btn-secondary btn-lg"
-                  onClick={() => void handleDesktopInstallClick()}
+                  onClick={handleDesktopInstallClick}
                 >
                   <IconDownload width="18" height="18" />
                   <span>{appInstalled ? 'Open Desktop App' : 'Desktop App'}</span>
@@ -1421,40 +1427,239 @@ export function LandingPage({
 
       <ModalDialog
         open={installHelpOpen}
-        title={downloadedShortcutName ? 'Desktop Shortcut Downloaded' : `Install ${brandName} Desktop App`}
+        title={`${brandName} Desktop App`}
+        wide
         onClose={() => setInstallHelpOpen(false)}
         footer={
           <>
             <button
               type="button"
               className="btn btn-secondary"
+              onClick={() => setInstallHelpOpen(false)}
+            >
+              Close
+            </button>
+            <button
+              type="button"
+              className={installPrompt ? 'btn btn-secondary' : 'btn btn-primary'}
               onClick={() => {
-                downloadShortcutFile();
+                setInstallHelpOpen(false);
+                onNavigate(hasGymSession ? '/desk' : '/login');
               }}
             >
-              <IconDownload width="16" height="16" />
-              <span>Download Shortcut Again</span>
+              Open Login Desk →
             </button>
-            <button type="button" className="btn btn-primary" onClick={() => setInstallHelpOpen(false)}>
-              Done
-            </button>
+            {installPrompt ? (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => void triggerNativeInstall()}
+              >
+                <IconDownload width="17" height="17" />
+                <span>Install Now</span>
+              </button>
+            ) : null}
           </>
         }
       >
-        <div className="form-stack">
-          {downloadedShortcutName ? (
-            <div className="alert alert-success" role="status">
-              <span>
-                Downloaded <strong className="mono">{downloadedShortcutName}</strong>. Move it to
-                your Desktop and double-click anytime to launch {brandName}.
+        <div className="lp-app-modal">
+          {/* Dark-Cobalt Showcase Card */}
+          <div className="lp-app-hero-banner">
+            <div className="lp-app-icon-tile" aria-hidden="true">
+              <img src="/images/fitsync-logo.png" alt="" className="lp-app-icon-img" />
+            </div>
+            <div className="lp-app-banner-copy">
+              <span className={`lp-app-status-pill${installPrompt ? ' is-ready' : ''}`}>
+                <i aria-hidden="true" />
+                {installPrompt ? 'One-Click Install Ready' : 'Desktop Window • Windows & macOS'}
               </span>
+              <h3>Pin {brandName} to your Desktop</h3>
+              <p>
+                Run your reception counter in a clean standalone app window—direct desk access, zero
+                browser tabs, and instant cloud sync.
+              </p>
+              <div className="lp-app-chips">
+                <span>
+                  <IconCheck width="13" height="13" /> Standalone Window
+                </span>
+                <span>
+                  <IconBolt width="13" height="13" /> Ctrl+K Desk Search
+                </span>
+                <span>
+                  <IconShield width="13" height="13" /> Auto Cloud Sync
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {installPrompt ? (
+            <div className="lp-app-oneclick-bar">
+              <div>
+                <strong>Your browser is ready for direct installation</strong>
+                <span>Install {brandName} immediately with a Desktop icon and Start Menu pin.</span>
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => void triggerNativeInstall()}
+              >
+                <IconDownload width="17" height="17" />
+                <span>Install {brandName}</span>
+              </button>
             </div>
           ) : null}
-          <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
-            Want {brandName} pinned as a standalone native window with no browser toolbar? Use your
-            browser&apos;s app menu (<strong>Menu (⋮) → Save &amp; share → Install {brandName}</strong>{' '}
-            in Chrome/Edge/Brave, or <strong>File → Add to Dock</strong> in Safari).
-          </p>
+
+          {/* Browser / OS Install Guide Selector */}
+          <div className="lp-app-guide-section">
+            <div className="lp-app-guide-head">
+              <strong>3-Step Desktop Shortcut Setup</strong>
+              <div className="lp-app-os-tabs" role="tablist" aria-label="Choose browser guide">
+                {(
+                  [
+                    { id: 'chromium', label: 'Chrome & Brave' },
+                    { id: 'edge', label: 'Microsoft Edge' },
+                    { id: 'safari', label: 'Mac Safari' },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={desktopGuideTab === tab.id}
+                    className="filter-pill filter-pill-sm"
+                    onClick={() => setDesktopGuideTab(tab.id)}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {desktopGuideTab === 'chromium' ? (
+              <ol className="lp-app-steps">
+                <li>
+                  <span className="lp-app-step-num mono">01</span>
+                  <div>
+                    <strong>Open browser app menu</strong>
+                    <p>
+                      Click the <strong>Install icon</strong> on the right of the address bar—or
+                      open <strong>Menu (⋮ / ☰)</strong> at the top right.
+                    </p>
+                  </div>
+                </li>
+                <li>
+                  <span className="lp-app-step-num mono">02</span>
+                  <div>
+                    <strong>Choose Save &amp; share → Install {brandName}</strong>
+                    <p>
+                      In Brave, open <strong>Save and share → Install {brandName}</strong> or{' '}
+                      <strong>Create shortcut</strong> with <strong>Open as window</strong> checked.
+                    </p>
+                  </div>
+                </li>
+                <li>
+                  <span className="lp-app-step-num mono">03</span>
+                  <div>
+                    <strong>Launch directly from your Desktop</strong>
+                    <p>
+                      Click <strong>Install</strong>—your FitSync Desktop shortcut and standalone
+                      app window are ready right away.
+                    </p>
+                  </div>
+                </li>
+              </ol>
+            ) : null}
+
+            {desktopGuideTab === 'edge' ? (
+              <ol className="lp-app-steps">
+                <li>
+                  <span className="lp-app-step-num mono">01</span>
+                  <div>
+                    <strong>Click the App icon or Settings (⋯)</strong>
+                    <p>
+                      Click the <strong>App available</strong> icon in Edge&apos;s address bar, or
+                      open the top-right <strong>Settings &amp; more (⋯)</strong> menu.
+                    </p>
+                  </div>
+                </li>
+                <li>
+                  <span className="lp-app-step-num mono">02</span>
+                  <div>
+                    <strong>Click Apps → Install this site as an app</strong>
+                    <p>
+                      Confirm the app title as <strong>{brandName}</strong> and click{' '}
+                      <strong>Install</strong>.
+                    </p>
+                  </div>
+                </li>
+                <li>
+                  <span className="lp-app-step-num mono">03</span>
+                  <div>
+                    <strong>Check Pin to Desktop / Taskbar</strong>
+                    <p>
+                      Tick <strong>Create Desktop shortcut</strong> in Edge&apos;s confirmation card
+                      for one-click morning opening.
+                    </p>
+                  </div>
+                </li>
+              </ol>
+            ) : null}
+
+            {desktopGuideTab === 'safari' ? (
+              <ol className="lp-app-steps">
+                <li>
+                  <span className="lp-app-step-num mono">01</span>
+                  <div>
+                    <strong>Open Safari&apos;s File menu</strong>
+                    <p>
+                      With <strong>{brandName}</strong> open in Safari, click <strong>File</strong>{' '}
+                      in the top macOS menu bar.
+                    </p>
+                  </div>
+                </li>
+                <li>
+                  <span className="lp-app-step-num mono">02</span>
+                  <div>
+                    <strong>Click &quot;Add to Dock…&quot;</strong>
+                    <p>
+                      Confirm the name <strong>{brandName}</strong> and click <strong>Add</strong>.
+                    </p>
+                  </div>
+                </li>
+                <li>
+                  <span className="lp-app-step-num mono">03</span>
+                  <div>
+                    <strong>Open from macOS Dock or Spotlight</strong>
+                    <p>
+                      Click the {brandName} icon in your Dock anytime for a dedicated app window.
+                    </p>
+                  </div>
+                </li>
+              </ol>
+            ) : null}
+          </div>
+
+          {/* Windows Direct Shortcut URL Copy Strip */}
+          <div className="lp-app-link-card">
+            <label htmlFor={shortcutUrlInputId} className="lp-app-link-label">
+              Direct Desktop Shortcut URL (Windows Right-click Desktop → New → Shortcut)
+            </label>
+            <div className="lp-app-link-row">
+              <input
+                id={shortcutUrlInputId}
+                type="text"
+                readOnly
+                className="field-input mono"
+                value={
+                  typeof window !== 'undefined'
+                    ? `${window.location.origin}${hasGymSession ? '/desk' : '/login'}`
+                    : '/login'
+                }
+                onFocus={(e) => e.currentTarget.select()}
+              />
+              <CopyButton targetId={shortcutUrlInputId} label="Copy Link" compactLabel="Copy" />
+            </div>
+          </div>
         </div>
       </ModalDialog>
     </div>
