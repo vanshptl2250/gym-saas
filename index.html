@@ -25,11 +25,10 @@
       window.addEventListener('beforeinstallprompt', function (event) {
         event.preventDefault();
         window.__gymOsDeferredPrompt = event;
+        window.dispatchEvent(new CustomEvent('gymos:installpromptready'));
       });
       if ('serviceWorker' in navigator) {
-        window.addEventListener('load', function () {
-          navigator.serviceWorker.register('/sw.js').catch(function () {});
-        });
+        navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {});
       }
     </script>
     <title>GYM OS — Reception Desk, INR Billing &amp; Member Ledger</title>

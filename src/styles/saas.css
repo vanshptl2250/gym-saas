@@ -2944,330 +2944,107 @@ dialog.mobile-drawer[open][data-closing]::backdrop {
 }
 
 /* ============================================================================
-   ATTRACTIVE DESKTOP APP INSTALL MODAL
+   DESKTOP APP CONFIRMATION POPUP
    ============================================================================ */
 
-.lp-app-modal {
+.lp-install-confirm {
   display: flex;
   flex-direction: column;
-  gap: 1.15rem;
+  gap: 0.5rem;
 }
 
-.lp-app-hero-banner {
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  gap: 1.15rem;
-  padding: 1.25rem;
-  border-radius: var(--radius-md);
-  color-scheme: only dark;
-  background-color: #0b1120;
-  background-image:
-    radial-gradient(ellipse 75% 70% at 12% 20%, rgba(37, 99, 235, 0.36), transparent 65%),
-    radial-gradient(circle at 90% 85%, rgba(56, 189, 248, 0.16), transparent 55%),
-    linear-gradient(145deg, #0b1120 0%, #101b33 58%, #090e1a 100%);
-  border: 1px solid rgba(96, 165, 250, 0.28);
-  box-shadow:
-    0 18px 36px -14px rgba(11, 20, 38, 0.65),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  color: #f8fafc;
+.lp-install-art-wrap {
+  display: grid;
+  place-items: center;
+  padding: 0.35rem 0 0.75rem;
 }
 
-@media (max-width: 560px) {
-  .lp-app-hero-banner {
-    flex-direction: column;
-    align-items: flex-start;
-    padding: 1rem;
-  }
-}
-
-.lp-app-icon-tile {
-  inline-size: 76px;
-  block-size: 76px;
-  border-radius: 20px;
-  padding: 5px;
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.08));
-  border: 1px solid rgba(147, 197, 253, 0.42);
-  box-shadow:
-    0 16px 32px -6px rgba(19, 102, 241, 0.55),
-    inset 0 1px 0 rgba(255, 255, 255, 0.35);
-  flex-shrink: 0;
-}
-
-.lp-app-icon-img {
-  inline-size: 100%;
-  block-size: 100%;
-  border-radius: 15px;
-  object-fit: cover;
-  object-position: center;
-  background: #ffffff;
+.lp-install-artwork {
   display: block;
+  inline-size: 128px;
+  block-size: auto;
+  filter: drop-shadow(0 10px 22px rgba(19, 102, 241, 0.16));
 }
 
-.lp-app-banner-copy {
-  min-inline-size: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-}
-
-.lp-app-status-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.42rem;
-  inline-size: fit-content;
-  padding: 0.22rem 0.65rem;
-  border-radius: 999px;
-  background: rgba(59, 130, 246, 0.2);
-  border: 1px solid rgba(147, 197, 253, 0.34);
-  color: #bfdbfe;
-  font-size: 0.72rem;
-  font-weight: 700;
-}
-
-.lp-app-status-pill i {
-  inline-size: 7px;
-  block-size: 7px;
-  border-radius: 999px;
-  background: #60a5fa;
-}
-
-.lp-app-status-pill.is-ready {
-  background: rgba(16, 185, 129, 0.18);
-  border-color: rgba(52, 211, 153, 0.42);
-  color: #a7f3d0;
-}
-
-.lp-app-status-pill.is-ready i {
-  background: #34d399;
-}
-
-.lp-app-banner-copy h3 {
+.lp-install-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.24rem;
+  font-size: 1.2rem;
   font-weight: 700;
   letter-spacing: -0.02em;
-  color: #ffffff;
-}
-
-.lp-app-banner-copy p {
-  margin: 0;
-  font-size: 0.86rem;
-  line-height: 1.5;
-  color: #cbd5e1;
-}
-
-.lp-app-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin-block-start: 0.2rem;
-}
-
-.lp-app-chips span {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.22rem 0.56rem;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  font-size: 0.74rem;
-  font-weight: 600;
-  color: #e2e8f0;
-}
-
-.lp-app-oneclick-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.75rem 1rem;
-  padding: 0.85rem 1rem;
-  border-radius: var(--radius-md);
-  background: var(--accent-soft);
-  border: 1px solid var(--accent-border);
-}
-
-.lp-app-downloaded-card {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
-  padding: 0.85rem 1rem;
-  border-radius: var(--radius-md);
-  background: var(--success-soft);
-  border: 1px solid var(--success-border);
   color: var(--text-primary);
 }
 
-.lp-app-downloaded-icon {
-  display: inline-grid;
-  place-items: center;
-  inline-size: 30px;
-  block-size: 30px;
-  border-radius: 999px;
-  background: var(--success);
-  color: #ffffff;
-  flex-shrink: 0;
-}
-
-.lp-app-downloaded-card strong {
-  display: inline;
-  font-size: 0.88rem;
-  font-weight: 700;
-}
-
-.lp-app-downloaded-card > div > strong {
-  display: block;
-  margin-block-end: 0.16rem;
-}
-
-.lp-app-downloaded-card span {
-  display: block;
-  font-size: 0.8rem;
+.lp-install-desc {
+  margin: 0;
+  font-size: 0.875rem;
   line-height: 1.48;
   color: var(--text-secondary);
 }
 
-.lp-app-oneclick-bar strong {
-  display: block;
-  font-size: 0.9rem;
-  color: var(--text-primary);
-}
-
-.lp-app-oneclick-bar span {
-  display: block;
-  font-size: 0.8rem;
-  color: var(--text-secondary);
-}
-
-.lp-app-guide-section {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.lp-app-guide-head {
+.lp-install-app-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.6rem;
+  gap: 0.78rem;
+  margin-block-start: 0.55rem;
+  padding: 0.72rem 0.88rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
 }
 
-.lp-app-guide-head > strong {
+.lp-install-app-icon {
+  inline-size: 38px;
+  block-size: 38px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: #ffffff;
+  border: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.lp-install-app-meta {
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.lp-install-app-meta strong {
   font-size: 0.92rem;
   font-weight: 700;
   color: var(--text-primary);
 }
 
-.lp-app-os-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
+.lp-install-app-meta span {
+  font-size: 0.79rem;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.lp-app-os-tabs .filter-pill[aria-selected='true'] {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-  box-shadow:
-    0 6px 18px -4px rgba(19, 102, 241, 0.3),
-    0 0 14px rgba(59, 130, 246, 0.2);
-  color: var(--accent-text);
-  font-weight: 700;
-}
-
-.lp-app-os-tabs .filter-pill[aria-selected='true']::before {
-  opacity: 0.72;
-}
-
-.lp-app-steps {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 0.55rem;
-}
-
-.lp-app-steps li {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
-  padding: 0.72rem 0.88rem;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-canvas);
-  transition: border-color 160ms ease, background-color 160ms ease;
-}
-
-.lp-app-steps li:hover {
-  border-color: var(--accent-border);
-  background: var(--bg-surface);
-}
-
-.lp-app-step-num {
-  display: inline-grid;
-  place-items: center;
-  min-inline-size: 28px;
-  block-size: 28px;
-  border-radius: 7px;
-  background: var(--accent-soft);
-  border: 1px solid var(--accent-border);
-  color: var(--accent-text);
-  font-size: 0.74rem;
-  font-weight: 700;
-  flex-shrink: 0;
-}
-
-.lp-app-steps > li > div > strong {
-  display: block;
-  font-size: 0.88rem;
-  color: var(--text-primary);
-  margin-block-end: 0.14rem;
-}
-
-.lp-app-steps p strong {
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.lp-app-steps p {
-  margin: 0;
-  font-size: 0.81rem;
-  line-height: 1.48;
-  color: var(--text-secondary);
-}
-
-.lp-app-link-card {
-  padding: 0.8rem 0.95rem;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-subtle);
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
-}
-
-.lp-app-link-label {
-  font-size: 0.77rem;
-  font-weight: 700;
-  color: var(--text-secondary);
-}
-
-.lp-app-link-row {
+.lp-install-actions {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  inline-size: 100%;
 }
 
-.lp-app-link-row .field-input {
-  flex: 1 1 220px;
-  min-block-size: 38px;
-  font-size: 0.82rem;
-  background: var(--bg-surface);
+.lp-install-actions .btn {
+  border-radius: 999px;
+  min-inline-size: 106px;
+}
+
+@media (max-width: 400px) {
+  .lp-install-actions {
+    flex-direction: column-reverse;
+  }
+
+  .lp-install-actions .btn {
+    inline-size: 100%;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

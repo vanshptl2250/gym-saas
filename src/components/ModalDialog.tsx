@@ -10,6 +10,9 @@ interface ModalDialogProps {
   footer?: ReactNode;
   wide?: boolean;
   xl?: boolean;
+  compact?: boolean;
+  hideHeader?: boolean;
+  ariaLabelledBy?: string;
   allowLightDismiss?: boolean;
 }
 
@@ -21,6 +24,9 @@ export function ModalDialog({
   footer,
   wide = false,
   xl = false,
+  compact = false,
+  hideHeader = false,
+  ariaLabelledBy,
   allowLightDismiss = true,
 }: ModalDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -107,22 +113,24 @@ export function ModalDialog({
   return (
     <dialog
       ref={dialogRef}
-      className={`modal-dialog${xl ? ' modal-xl' : wide ? ' modal-wide' : ''}`}
-      aria-labelledby={titleId}
+      className={`modal-dialog${xl ? ' modal-xl' : wide ? ' modal-wide' : compact ? ' modal-compact' : ''}${hideHeader ? ' modal-headerless' : ''}`}
+      aria-labelledby={ariaLabelledBy ?? titleId}
     >
-      <div className="modal-header no-print">
-        <h1 id={titleId} className="modal-title">
-          {title}
-        </h1>
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm"
-          onClick={requestClose}
-          aria-label={`Close ${title}`}
-        >
-          <IconClose />
-        </button>
-      </div>
+      {!hideHeader ? (
+        <div className="modal-header no-print">
+          <h1 id={titleId} className="modal-title">
+            {title}
+          </h1>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={requestClose}
+            aria-label={`Close ${title}`}
+          >
+            <IconClose />
+          </button>
+        </div>
+      ) : null}
       <div className="modal-body">{children}</div>
       {footer ? <div className="modal-footer no-print">{footer}</div> : null}
     </dialog>
