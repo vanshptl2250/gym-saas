@@ -3,7 +3,8 @@
 //   RESEND_API_KEY      (e.g. re_...)
 //   RECEIPT_FROM_EMAIL  (e.g. "GYM OS Receipts <receipts@yourdomain.com>")
 //
-// Deploy with: supabase functions deploy send-receipt-email
+// Sends payment invoices (with optional PDF attachment) and membership renewal confirmations
+// directly to the member's email address without opening a browser draft.
 
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
@@ -13,6 +14,8 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
+const MAX_ATTACHMENT_BASE64_LENGTH = 7_000_000; // ~5 MB binary PDF
+
 function jsonResponse(body: Record<string, unknown>, status: number) {
   return new Response(JSON.stringify(body), {
     status,
@@ -20,7 +23,7 @@ function jsonResponse(body: Record<string, unknown>, status: number) {
   });
 }
 
-Deno.serve(async (req) => {
+Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: CORS_HEADERS });
   }
@@ -32,7 +35,11 @@ Deno.serve(async (req) => {
   const fromEmail = Deno.env.get('RECEIPT_FROM_EMAIL')?.trim();
   if (!resendKey || !fromEmail) {
     return jsonResponse(
-      { code: 'EMAIL_NOT_CONFIGURED', error: 'Automated email delivery is not configured on the server yet.' },
+      {
+        code: 'EMAIL_NOT_CONFIGURED',
+        error:
+          'Direct email sending is not configured yet. Add RESEND_API_KEY and RECEIPT_FROM_EMAIL in Supabase Edge Function Secrets.',
+      },
       503,
     );
   }
@@ -60,7 +67,10 @@ Deno.serve(async (req) => {
     .maybeSingle();
 
   if (!profile || !profile.active || !['owner', 'manager', 'receptionist'].includes(profile.role)) {
-    return jsonResponse({ error: 'Forbidden: Only active gym owners, managers, or receptionists can send member emails.' }, 403);
+    return jsonResponse(
+      { error: 'Forbidden: Only active gym owners, managers, or receptionists can send member emails.' },
+      403,
+    );
   }
 
   let payload: {
@@ -69,6 +79,8 @@ Deno.serve(async (req) => {
     html?: string;
     text?: string;
     gymName?: string;
+    pdfBase64?: string;
+    pdfFilename?: string;
   };
   try {
     payload = await req.json();
@@ -80,12 +92,39 @@ Deno.serve(async (req) => {
   const subject = String(payload.subject ?? '').trim();
   const html = String(payload.html ?? '');
   const text = String(payload.text ?? '');
+  const pdfBase64 = typeof payload.pdfBase64 === 'string' ? payload.pdfBase64.trim() : '';
+  const rawFilename = typeof payload.pdfFilename === 'string' ? payload.pdfFilename.trim() : '';
 
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
     return jsonResponse({ error: 'Invalid recipient email address' }, 400);
   }
   if (!subject || (!html && !text)) {
     return jsonResponse({ error: 'Email subject and content are required' }, 400);
+  }
+  if (pdfBase64 && pdfBase64.length > MAX_ATTACHMENT_BASE64_LENGTH) {
+    return jsonResponse({ error: 'PDF attachment exceeds 5 MB limit.' }, 400);
+  }
+
+  const safeFilename = (rawFilename || 'Receipt.pdf').replace(/[^a-zA-Z0-9._-]+/g, '-');
+  const finalFilename = safeFilename.toLowerCase().endsWith('.pdf')
+    ? safeFilename
+    : `${safeFilename}.pdf`;
+
+  const emailBody: Record<string, unknown> = {
+    from: fromEmail,
+    to: [to],
+    subject,
+    html: html || undefined,
+    text: text || undefined,
+  };
+
+  if (pdfBase64) {
+    emailBody.attachments = [
+      {
+        filename: finalFilename,
+        content: pdfBase64,
+      },
+    ];
   }
 
   const resendResp = await fetch('https://api.resend.com/emails', {
@@ -94,18 +133,12 @@ Deno.serve(async (req) => {
       Authorization: `Bearer ${resendKey}`,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({
-      from: fromEmail,
-      to: [to],
-      subject,
-      html: html || undefined,
-      text: text || undefined,
-    }),
+    body: JSON.stringify(emailBody),
   });
 
   if (!resendResp.ok) {
     const errText = await resendResp.text().catch(() => 'Email provider rejected request');
-    return jsonResponse({ error: `Email delivery failed: ${errText.slice(0, 200)}` }, 502);
+    return jsonResponse({ error: `Email delivery failed: ${errText.slice(0, 240)}` }, 502);
   }
 
   const result = await resendResp.json().catch(() => ({}));

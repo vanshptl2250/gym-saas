@@ -2,11 +2,11 @@ import { useEffect, useState, type FormEvent } from 'react';
 import {
   buildReceiptEmailDraft,
   isValidEmailAddress,
-  openGmailCompose,
 } from '../lib/receiptEmail';
 import {
   buildReceiptDocumentData,
   downloadReceiptPdf,
+  generateReceiptPdfAttachment,
   printReceiptInCleanFrame,
 } from '../lib/receiptPdf';
 import { getSupabaseClient } from '../services/supabaseClient';
@@ -80,40 +80,58 @@ export function ReceiptDialog({ payment, gym, onClose }: ReceiptDialogProps) {
 
     try {
       const sb = getSupabaseClient();
-      if (sb) {
-        const { data, error } = await sb.functions.invoke('send-receipt-email', {
-          body: {
-            to: cleanEmail,
-            subject: draft.subject,
-            html: draft.htmlBody,
-            text: draft.textBody,
-            gymName: gym.name,
-          },
+      if (!sb) {
+        setEmailStatus({
+          tone: 'error',
+          text: 'Direct email sending requires the Supabase backend connection.',
         });
-        if (!error && data?.sent) {
-          setEmailStatus({
-            tone: 'success',
-            text: `Receipt ${payment.receipt_number} sent to ${cleanEmail}.`,
-          });
-          return;
-        }
+        return;
       }
 
-      // Fallback when server-side email Edge Function isn't deployed/configured yet:
-      // download PDF receipt and open Gmail compose directly (instead of Windows Outlook mailto).
-      await downloadReceiptPdf(payment, gym).catch(() => {});
-      const opened = openGmailCompose(draft.gmailComposeUrl);
+      // Attach the actual generated PDF invoice to the direct server email.
+      const attachment = await generateReceiptPdfAttachment(payment, gym).catch(() => null);
+      const { data, error } = await sb.functions.invoke('send-receipt-email', {
+        body: {
+          to: cleanEmail,
+          subject: draft.subject,
+          html: draft.htmlBody,
+          text: draft.textBody,
+          gymName: gym.name,
+          pdfBase64: attachment?.base64,
+          pdfFilename: attachment?.filename,
+        },
+      });
+
+      if (!error && data?.sent) {
+        setEmailStatus({
+          tone: 'success',
+          text: attachment
+            ? `Invoice PDF (${attachment.filename}) emailed directly to ${cleanEmail}.`
+            : `Receipt ${payment.receipt_number} emailed directly to ${cleanEmail}.`,
+        });
+        return;
+      }
+
+      // Extract detailed server message when Edge Function returned HTTP 4xx/5xx JSON
+      let detail = 'Direct email sending is not configured yet.';
+      const maybeCtx = (error as { context?: Response } | null)?.context;
+      if (maybeCtx && typeof maybeCtx.json === 'function') {
+        const body = (await maybeCtx.json().catch(() => null)) as { error?: string } | null;
+        if (body?.error) detail = body.error;
+      } else if (error?.message) {
+        detail = error.message;
+      }
+
       setEmailStatus({
-        tone: 'info',
-        text: opened
-          ? `Opened Gmail for ${cleanEmail} and downloaded the receipt PDF. Attach the PDF and click Send.`
-          : `Receipt PDF downloaded. Click Open Gmail below to send to ${cleanEmail} (popup was blocked).`,
+        tone: 'error',
+        text: `${detail}`,
         gmailUrl: draft.gmailComposeUrl,
       });
     } catch (err) {
       setEmailStatus({
         tone: 'error',
-        text: err instanceof Error ? err.message : 'Unable to prepare email receipt right now.',
+        text: err instanceof Error ? err.message : 'Unable to send invoice email right now.',
+        gmailUrl: draft.gmailComposeUrl,
       });
     } finally {
       setSendingEmail(false);
@@ -228,7 +246,7 @@ export function ReceiptDialog({ payment, gym, onClose }: ReceiptDialogProps) {
                         className="btn btn-secondary btn-sm"
                         style={{ alignSelf: 'flex-start', textDecoration: 'none' }}
                       >
-                        Open Gmail
+                        Send Manually via Gmail Instead
                       </a>
                     ) : null}
                   </div>

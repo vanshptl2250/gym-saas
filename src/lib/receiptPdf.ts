@@ -404,8 +404,20 @@ export function renderReceiptToCanvas(
   return canvas;
 }
 
-/** Generates and triggers a clean browser file download for a valid single-page PDF receipt. */
-export async function downloadReceiptPdf(payment: PaymentView, gym: GymTenant): Promise<string> {
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return window.btoa(binary);
+}
+
+/** Generates a single-page receipt PDF in memory as bytes, filename, and base64 for email attachments. */
+export async function generateReceiptPdfAttachment(
+  payment: PaymentView,
+  gym: GymTenant,
+): Promise<{ pdfBytes: Uint8Array<ArrayBuffer>; filename: string; base64: string }> {
   const data = buildReceiptDocumentData(payment, gym);
   const logoImg = await loadBrandLogoBestEffort();
   const canvas = renderReceiptToCanvas(data, logoImg);
@@ -415,6 +427,12 @@ export async function downloadReceiptPdf(payment: PaymentView, gym: GymTenant): 
 
   const safeCode = data.receiptNumber.replace(/[^a-zA-Z0-9_-]+/g, '-');
   const filename = `Receipt-${safeCode}.pdf`;
+  return { pdfBytes, filename, base64: bytesToBase64(pdfBytes) };
+}
+
+/** Generates and triggers a clean browser file download for a valid single-page PDF receipt. */
+export async function downloadReceiptPdf(payment: PaymentView, gym: GymTenant): Promise<string> {
+  const { pdfBytes, filename } = await generateReceiptPdfAttachment(payment, gym);
   const blob = new Blob([pdfBytes], { type: 'application/pdf' });
   const blobUrl = URL.createObjectURL(blob);
 

@@ -12,7 +12,6 @@ import { formatPhoneDisplay } from '../lib/phone';
 import {
   buildRenewalEmailDraft,
   isValidEmailAddress,
-  openGmailCompose,
 } from '../lib/receiptEmail';
 import { gymService, ServiceError } from '../services/serviceManager';
 import { getSupabaseClient } from '../services/supabaseClient';
@@ -184,6 +183,7 @@ export function AssignMembershipDialog({
         });
 
         let sentViaServer = false;
+        let emailErrorMsg = '';
         try {
           const sb = getSupabaseClient();
           if (sb) {
@@ -197,18 +197,24 @@ export function AssignMembershipDialog({
               },
             });
             sentViaServer = Boolean(!fnErr && data?.sent);
+            if (!sentViaServer) {
+              const maybeCtx = (fnErr as { context?: Response } | null)?.context;
+              if (maybeCtx && typeof maybeCtx.json === 'function') {
+                const body = (await maybeCtx.json().catch(() => null)) as { error?: string } | null;
+                if (body?.error) emailErrorMsg = body.error;
+              }
+            }
           }
         } catch {
           sentViaServer = false;
         }
 
         if (sentViaServer) {
-          emailNotice = `Renewal email sent to ${recipientEmail}.`;
+          emailNotice = `Renewal email sent directly to ${recipientEmail}.`;
         } else {
-          const opened = openGmailCompose(draft.gmailComposeUrl);
-          emailNotice = opened
-            ? `Opened Gmail compose for ${recipientEmail}.`
-            : `Allow popups to open Gmail compose for ${recipientEmail}.`;
+          emailNotice = emailErrorMsg
+            ? `Email pending setup: ${emailErrorMsg}`
+            : `Renewal email could not be sent automatically yet (configure Resend secrets in Supabase).`;
         }
       }
 
