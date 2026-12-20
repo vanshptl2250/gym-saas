@@ -8,23 +8,28 @@ import {
 } from '../lib/date';
 import { formatInrFromPaise, paiseToInputString, parseInrToPaise } from '../lib/money';
 import { getRoleCapabilities } from '../lib/permissions';
+import { formatPhoneDisplay } from '../lib/phone';
+import { buildRenewalEmailDraft, isValidEmailAddress } from '../lib/receiptEmail';
 import { gymService, ServiceError } from '../services/serviceManager';
-import type { MemberSummary, MembershipPlan, PaymentMethod, UserRole } from '../types/domain';
+import { getSupabaseClient } from '../services/supabaseClient';
+import type { GymTenant, MemberSummary, MembershipPlan, PaymentMethod, UserRole } from '../types/domain';
 import { ModalDialog } from './ModalDialog';
 import { PageLoader } from './PageLoader';
 
 interface AssignMembershipDialogProps {
   open: boolean;
   userRole: UserRole;
+  gym?: GymTenant;
   member: MemberSummary | null;
   onOpenProfileInstead?: (() => void) | null;
   onClose: () => void;
-  onAssigned: () => void;
+  onAssigned: (emailNotice?: string) => void;
 }
 
 export function AssignMembershipDialog({
   open,
   userRole,
+  gym,
   member,
   onOpenProfileInstead,
   onClose,
@@ -47,6 +52,7 @@ export function AssignMembershipDialog({
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sendEmailOnAssign, setSendEmailOnAssign] = useState(true);
   const amountErrorId = useId();
 
   useEffect(() => {
@@ -83,6 +89,7 @@ export function AssignMembershipDialog({
       });
 
     setCollectNow(canRecordPayment);
+    setSendEmailOnAssign(Boolean(member.email && isValidEmailAddress(member.email)));
     setMethod('upi');
     setReference('');
     setNotes('');
@@ -152,7 +159,54 @@ export function AssignMembershipDialog({
         start_date: startDate,
         initial_payment: initialPaymentPayload,
       });
-      onAssigned();
+
+      let emailNotice: string | undefined;
+      const recipientEmail = member.email?.trim().toLowerCase() ?? '';
+      if (sendEmailOnAssign && isValidEmailAddress(recipientEmail)) {
+        const endDateIso = calculateMembershipEndDate(startDate, selectedPlan.duration_days);
+        const draft = buildRenewalEmailDraft({
+          memberName: member.full_name,
+          memberEmail: recipientEmail,
+          gymName: gym?.name ?? 'GYM OS',
+          gymCity: gym?.city ?? 'India',
+          gymPhone: gym ? formatPhoneDisplay(gym.phone, gym.phone_country_code) : '',
+          planName: selectedPlan.name,
+          startDateLabel: formatIndiaDate(startDate),
+          endDateLabel: formatIndiaDate(endDateIso),
+          isRenewal: Boolean(member.latest_membership),
+          paidAmountLabel: initialPaymentPayload
+            ? formatInrFromPaise(initialPaymentPayload.amount_paise, { showDecimals: 'always' })
+            : undefined,
+        });
+
+        let sentViaServer = false;
+        try {
+          const sb = getSupabaseClient();
+          if (sb) {
+            const { data, error: fnErr } = await sb.functions.invoke('send-receipt-email', {
+              body: {
+                to: recipientEmail,
+                subject: draft.subject,
+                html: draft.htmlBody,
+                text: draft.textBody,
+                gymName: gym?.name ?? 'GYM OS',
+              },
+            });
+            sentViaServer = Boolean(!fnErr && data?.sent);
+          }
+        } catch {
+          sentViaServer = false;
+        }
+
+        if (sentViaServer) {
+          emailNotice = `Renewal email sent to ${recipientEmail}.`;
+        } else {
+          window.location.href = draft.mailtoUrl;
+          emailNotice = `Opened renewal email draft for ${recipientEmail}.`;
+        }
+      }
+
+      onAssigned(emailNotice);
     } catch (err) {
       setError(err instanceof ServiceError ? err.message : 'Unable to assign membership.');
     } finally {
@@ -355,6 +409,20 @@ export function AssignMembershipDialog({
               )}
             </>
           )}
+
+          {member.email && isValidEmailAddress(member.email) ? (
+            <label className="radio-option">
+              <input
+                type="checkbox"
+                checked={sendEmailOnAssign}
+                onChange={(e) => setSendEmailOnAssign(e.target.checked)}
+              />
+              <span>
+                Email {member.latest_membership ? 'renewal' : 'activation'} confirmation to{' '}
+                <strong>{member.email}</strong>
+              </span>
+            </label>
+          ) : null}
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.625rem', flexWrap: 'wrap' }}>
             {onOpenProfileInstead ? (

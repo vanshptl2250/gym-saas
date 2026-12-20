@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildReceiptEmailDraft, isValidEmailAddress } from '../src/lib/receiptEmail.ts';
+import {
+  buildReceiptEmailDraft,
+  buildRenewalEmailDraft,
+  isValidEmailAddress,
+} from '../src/lib/receiptEmail.ts';
 import type { GymTenant, PaymentView } from '../src/types/domain';
 
 test('buildReceiptEmailDraft formats receipt email text, HTML escaping, and mailto link', () => {
@@ -49,4 +53,24 @@ test('buildReceiptEmailDraft formats receipt email text, HTML escaping, and mail
   assert.equal(draft.htmlBody.includes('IronPulse &lt;Studio&gt;'), true);
   assert.equal(draft.htmlBody.includes('IronPulse <Studio>'), false);
   assert.equal(draft.mailtoUrl.startsWith('mailto:aarav%40example.com?subject='), true);
+});
+
+test('buildRenewalEmailDraft formats renewal confirmation text, HTML escaping, and mailto link', () => {
+  const renewal = buildRenewalEmailDraft({
+    memberName: 'Aarav Patel',
+    memberEmail: 'aarav@gmail.com',
+    gymName: 'IronPulse <Studio>',
+    gymCity: 'Surat',
+    gymPhone: '+91 98765 43210',
+    planName: 'Quarterly Pro',
+    startDateLabel: '20 Dec 2026',
+    endDateLabel: '19 Mar 2027',
+    isRenewal: true,
+    paidAmountLabel: '₹3,999.00',
+  });
+  assert.equal(renewal.subject, 'Membership Renewed — Quarterly Pro | IronPulse <Studio>');
+  assert.equal(renewal.textBody.includes('₹3,999.00'), true);
+  assert.equal(renewal.textBody.includes('19 Mar 2027'), true);
+  assert.equal(renewal.htmlBody.includes('IronPulse &lt;Studio&gt;'), true);
+  assert.equal(renewal.mailtoUrl.startsWith('mailto:aarav%40gmail.com?subject='), true);
 });

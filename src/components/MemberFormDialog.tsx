@@ -77,10 +77,10 @@ export function MemberFormDialog({
   const phoneCheck = normalizePhoneInput(phone, countryCode);
   const phoneError = touched.phone && !phoneCheck.ok ? `Error: ${phoneCheck.error}` : null;
 
-  const emailTrimmed = email.trim();
+  const emailTrimmed = email.trim().toLowerCase();
   const emailError =
-    touched.email && emailTrimmed && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrimmed)
-      ? 'Error: Enter a valid email address or leave blank.'
+    touched.email && (!emailTrimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrimmed))
+      ? 'Error: Enter a valid email address (e.g. member@gmail.com).'
       : null;
 
   const joinedError =
@@ -100,7 +100,7 @@ export function MemberFormDialog({
       document.getElementById('mf-phone')?.focus();
       return;
     }
-    if (emailTrimmed && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrimmed)) {
+    if (!emailTrimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrimmed)) {
       document.getElementById('mf-email')?.focus();
       return;
     }
@@ -345,7 +345,7 @@ export function MemberFormDialog({
 
           <div className="field">
             <label htmlFor="mf-email" className="field-label">
-              Email <span className="field-optional">Optional</span>
+              Email <span aria-hidden="true">*</span>
             </label>
             <input
               id="mf-email"
@@ -356,8 +356,9 @@ export function MemberFormDialog({
               autoCorrect="off"
               spellCheck={false}
               enterKeyHint="next"
-              placeholder="member@example.com"
+              placeholder="member@gmail.com"
               className="field-input"
+              required
               value={email}
               onChange={(e) => {
                 setEmail(e.target.value);

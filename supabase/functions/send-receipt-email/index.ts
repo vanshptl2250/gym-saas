@@ -59,8 +59,8 @@ Deno.serve(async (req) => {
     .eq('auth_user_id', userData.user.id)
     .maybeSingle();
 
-  if (!profile || !profile.active || (profile.role !== 'owner' && profile.role !== 'manager')) {
-    return jsonResponse({ error: 'Forbidden: Only active gym owners or managers can email receipts.' }, 403);
+  if (!profile || !profile.active || !['owner', 'manager', 'receptionist'].includes(profile.role)) {
+    return jsonResponse({ error: 'Forbidden: Only active gym owners, managers, or receptionists can send member emails.' }, 403);
   }
 
   let payload: {

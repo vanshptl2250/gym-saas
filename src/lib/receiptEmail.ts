@@ -100,3 +100,91 @@ export function buildReceiptEmailDraft(
     mailtoUrl,
   };
 }
+
+export interface RenewalEmailInput {
+  memberName: string;
+  memberEmail: string;
+  gymName: string;
+  gymCity: string;
+  gymPhone: string;
+  planName: string;
+  startDateLabel: string;
+  endDateLabel: string;
+  isRenewal: boolean;
+  paidAmountLabel?: string;
+}
+
+export function buildRenewalEmailDraft(input: RenewalEmailInput): ReceiptEmailDraft {
+  const actionLabel = input.isRenewal ? 'Membership Renewed' : 'Membership Activated';
+  const subject = `${actionLabel} — ${input.planName} | ${input.gymName}`;
+
+  const textLines = [
+    `Hello ${input.memberName},`,
+    '',
+    input.isRenewal
+      ? `Your membership at ${input.gymName} has been renewed! Here are your updated plan details:`
+      : `Welcome to ${input.gymName}! Your membership is now active. Here are your plan details:`,
+    '',
+    `Plan: ${input.planName}`,
+    `Start Date: ${input.startDateLabel}`,
+    `Valid Until: ${input.endDateLabel}`,
+    ...(input.paidAmountLabel ? [`Amount Recorded: ${input.paidAmountLabel}`] : []),
+    '',
+    `Thank you for training with us!`,
+    '',
+    `— ${input.gymName}`,
+    `${input.gymCity} • ${input.gymPhone}`,
+  ];
+  const textBody = textLines.join('\n');
+
+  const paidRow = input.paidAmountLabel
+    ? `<tr>
+        <td style="padding:8px 0;border-bottom:1px solid #e5e7eb;color:#475569;font-size:14px;">Amount Recorded</td>
+        <td style="padding:8px 0;border-bottom:1px solid #e5e7eb;color:#0f172a;font-size:14px;font-weight:700;text-align:right;">${escapeHtml(input.paidAmountLabel)}</td>
+      </tr>`
+    : '';
+
+  const htmlBody = `
+  <div style="font-family:'Segoe UI',system-ui,-apple-system,sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;color:#0f172a;">
+    <div style="border-bottom:1px dashed #94a3b8;padding-bottom:14px;margin-bottom:14px;">
+      <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#1d4ed8;">${escapeHtml(actionLabel)}</div>
+      <div style="font-size:20px;font-weight:800;margin-top:4px;">${escapeHtml(input.gymName)}</div>
+      <div style="font-size:13px;color:#475569;margin-top:2px;">${escapeHtml(input.gymCity)} • ${escapeHtml(input.gymPhone)}</div>
+    </div>
+    <p style="font-size:14px;color:#334155;margin:0 0 12px;">
+      Hello <strong>${escapeHtml(input.memberName)}</strong>, ${
+        input.isRenewal
+          ? 'your membership has been renewed. Here are your updated plan details:'
+          : 'your membership is now active. Here are your plan details:'
+      }
+    </p>
+    <table style="width:100%;border-collapse:collapse;margin-bottom:14px;">
+      <tr>
+        <td style="padding:8px 0;border-bottom:1px solid #e5e7eb;color:#475569;font-size:14px;">Plan</td>
+        <td style="padding:8px 0;border-bottom:1px solid #e5e7eb;color:#0f172a;font-size:14px;font-weight:700;text-align:right;">${escapeHtml(input.planName)}</td>
+      </tr>
+      <tr>
+        <td style="padding:8px 0;border-bottom:1px solid #e5e7eb;color:#475569;font-size:14px;">Start Date</td>
+        <td style="padding:8px 0;border-bottom:1px solid #e5e7eb;color:#0f172a;font-size:14px;font-weight:600;text-align:right;">${escapeHtml(input.startDateLabel)}</td>
+      </tr>
+      <tr>
+        <td style="padding:8px 0;border-bottom:1px solid #e5e7eb;color:#475569;font-size:14px;">Valid Until</td>
+        <td style="padding:8px 0;border-bottom:1px solid #e5e7eb;color:#0f172a;font-size:14px;font-weight:600;text-align:right;">${escapeHtml(input.endDateLabel)}</td>
+      </tr>
+      ${paidRow}
+    </table>
+    <p style="margin:12px 0 0;font-size:13px;color:#475569;">
+      Thank you for training with <strong>${escapeHtml(input.gymName)}</strong>!
+    </p>
+  </div>`.trim();
+
+  const cleanRecipient = input.memberEmail.trim();
+  const mailtoUrl = `mailto:${encodeURIComponent(cleanRecipient)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(textBody)}`;
+
+  return {
+    subject,
+    textBody,
+    htmlBody,
+    mailtoUrl,
+  };
+}

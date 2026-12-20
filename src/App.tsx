@@ -878,6 +878,7 @@ export function App() {
           <AssignMembershipDialog
             open={Boolean(assignMember)}
             userRole={session.user.role}
+            gym={session.gym}
             member={assignMember}
             onOpenProfileInstead={
               assignFallbackProfileId
@@ -893,14 +894,14 @@ export function App() {
               setAssignMember(null);
               setAssignFallbackProfileId(null);
             }}
-            onAssigned={() => {
+            onAssigned={(emailNotice) => {
               const targetName = assignMember?.full_name ?? 'member';
               const targetId = assignFallbackProfileId ?? assignMember?.id;
               setAssignMember(null);
               setAssignFallbackProfileId(null);
               pushToast(
                 'success',
-                `Membership activated for ${targetName}. Account is now Active.`,
+                `Membership activated for ${targetName}. Account is now Active.${emailNotice ? ` ${emailNotice}` : ''}`,
               );
               bumpRefresh();
               if (assignFallbackProfileId && targetId) {
