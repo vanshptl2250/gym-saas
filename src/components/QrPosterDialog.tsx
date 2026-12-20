@@ -11,12 +11,28 @@ interface QrPosterDialogProps {
   onOpenScanner: () => void;
 }
 
-function printQrStandeeInCleanFrame(gym: GymTenant, qrDataUrl: string | null): boolean {
+async function waitForPrintImage(img: HTMLImageElement): Promise<void> {
+  if (!img.complete) {
+    await new Promise<void>((resolve) => {
+      const done = () => resolve();
+      img.addEventListener('load', done, { once: true });
+      img.addEventListener('error', done, { once: true });
+      window.setTimeout(done, 2000);
+    });
+  }
+  if (typeof img.decode === 'function') {
+    await img.decode().catch(() => {});
+  }
+}
+
+async function printQrStandeeInCleanFrame(gym: GymTenant, qrDataUrl: string | null): Promise<boolean> {
   if (typeof document === 'undefined' || !qrDataUrl) return false;
   const iframe = document.createElement('iframe');
   iframe.setAttribute('aria-hidden', 'true');
   iframe.tabIndex = -1;
-  iframe.style.cssText = 'position:fixed;inset:0;width:0;height:0;opacity:0;border:0;pointer-events:none;';
+  // Use a real offscreen box (not 0x0 / opacity:0) so Chromium paints the QR image for print preview
+  iframe.style.cssText =
+    'position:fixed;left:-10000px;top:0;width:800px;height:1000px;border:0;pointer-events:none;background:#fff;';
   document.body.appendChild(iframe);
 
   const cleanup = () => {
@@ -50,11 +66,13 @@ function printQrStandeeInCleanFrame(gym: GymTenant, qrDataUrl: string | null): b
     .standee {
       max-width: 420px; margin: 24px auto; padding: 32px 28px;
       border: 1.5px solid #cbd5e1; border-radius: 18px; text-align: center;
+      background: #fff;
     }
     .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #1366f1; }
     h1 { margin: 8px 0 4px; font-size: 24px; font-weight: 800; color: #0f172a; }
     .sub { margin: 0 0 20px; font-size: 13px; color: #475569; }
-    .qr-box { display: inline-flex; padding: 14px; border: 1px solid #e2e8f0; border-radius: 14px; background: #fff; }
+    .qr-box { display: inline-flex; align-items: center; justify-content: center; padding: 14px; border: 1px solid #e2e8f0; border-radius: 14px; background: #fff; }
+    .qr-box img { display: block; width: 240px; height: 240px; }
     ol { text-align: left; margin: 20px auto 0; max-width: 32ch; padding-left: 20px; font-size: 13px; line-height: 1.6; color: #334155; }
   `;
   doc.head.appendChild(style);
@@ -72,10 +90,10 @@ function printQrStandeeInCleanFrame(gym: GymTenant, qrDataUrl: string | null): b
   const qrBox = doc.createElement('div');
   qrBox.className = 'qr-box';
   const img = doc.createElement('img');
-  img.src = qrDataUrl;
   img.alt = `QR code for ${gym.name}`;
   img.width = 240;
   img.height = 240;
+  img.src = qrDataUrl;
   qrBox.appendChild(img);
   const ol = doc.createElement('ol');
   for (const text of [
@@ -89,6 +107,11 @@ function printQrStandeeInCleanFrame(gym: GymTenant, qrDataUrl: string | null): b
   }
   standee.append(eyebrow, h1, sub, qrBox, ol);
   doc.body.appendChild(standee);
+
+  await waitForPrintImage(img);
+  await new Promise<void>((resolve) => {
+    win.requestAnimationFrame(() => win.requestAnimationFrame(() => resolve()));
+  });
 
   win.addEventListener('afterprint', cleanup, { once: true });
   try {
@@ -109,6 +132,7 @@ export function QrPosterDialog({
 }: QrPosterDialogProps) {
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [qrError, setQrError] = useState<string | null>(null);
+  const [printing, setPrinting] = useState(false);
   const urlCodeId = useId();
 
   const { url: checkinUrl, redirectedFromPreviewOrLocal } = buildReceptionQrCheckinUrl(
@@ -126,7 +150,7 @@ export function QrPosterDialog({
     import('qrcode')
       .then((QRCode) =>
         QRCode.toDataURL(checkinUrl, {
-          width: 280,
+          width: 560,
           margin: 2,
           errorCorrectionLevel: 'M',
           color: {
@@ -146,6 +170,19 @@ export function QrPosterDialog({
       cancelled = true;
     };
   }, [open, checkinUrl]);
+
+  async function handlePrintStandee() {
+    if (!qrDataUrl || printing) return;
+    setPrinting(true);
+    try {
+      const printed = await printQrStandeeInCleanFrame(gym, qrDataUrl);
+      if (!printed) {
+        window.print();
+      }
+    } finally {
+      setPrinting(false);
+    }
+  }
 
   return (
     <ModalDialog
@@ -170,14 +207,10 @@ export function QrPosterDialog({
           <button
             type="button"
             className="btn btn-primary no-print"
-            disabled={!qrDataUrl}
-            onClick={() => {
-              if (!printQrStandeeInCleanFrame(gym, qrDataUrl)) {
-                window.print();
-              }
-            }}
+            disabled={!qrDataUrl || printing}
+            onClick={() => void handlePrintStandee()}
           >
-            Print QR Standee
+            {printing ? 'Preparing Print…' : 'Print QR Standee'}
           </button>
         </>
       }
