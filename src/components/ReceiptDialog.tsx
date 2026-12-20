@@ -2,14 +2,13 @@ import { useEffect, useState, type FormEvent } from 'react';
 import {
   buildReceiptEmailDraft,
   isValidEmailAddress,
+  openGmailCompose,
 } from '../lib/receiptEmail';
 import {
   buildReceiptDocumentData,
   downloadReceiptPdf,
-  generateReceiptPdfAttachment,
   printReceiptInCleanFrame,
 } from '../lib/receiptPdf';
-import { getSupabaseClient } from '../services/supabaseClient';
 import type { GymTenant, PaymentView } from '../types/domain';
 import { IconDownload, IconPrinter } from './Icons';
 import { ModalDialog } from './ModalDialog';
@@ -78,59 +77,30 @@ export function ReceiptDialog({ payment, gym, onClose }: ReceiptDialogProps) {
     setEmailStatus(null);
     const draft = buildReceiptEmailDraft(payment, gym, cleanEmail);
 
+    // Open Gmail synchronously inside the click/submit gesture so popup blockers allow it.
+    const opened = openGmailCompose(draft.gmailComposeUrl);
+
     try {
-      const sb = getSupabaseClient();
-      if (!sb) {
-        setEmailStatus({
-          tone: 'error',
-          text: 'Direct email sending requires the Supabase backend connection.',
-        });
-        return;
-      }
-
-      // Attach the actual generated PDF invoice to the direct server email.
-      const attachment = await generateReceiptPdfAttachment(payment, gym).catch(() => null);
-      const { data, error } = await sb.functions.invoke('send-receipt-email', {
-        body: {
-          to: cleanEmail,
-          subject: draft.subject,
-          html: draft.htmlBody,
-          text: draft.textBody,
-          gymName: gym.name,
-          pdfBase64: attachment?.base64,
-          pdfFilename: attachment?.filename,
-        },
-      });
-
-      if (!error && data?.sent) {
+      const filename = await downloadReceiptPdf(payment, gym);
+      if (opened) {
         setEmailStatus({
           tone: 'success',
-          text: attachment
-            ? `Invoice PDF (${attachment.filename}) emailed directly to ${cleanEmail}.`
-            : `Receipt ${payment.receipt_number} emailed directly to ${cleanEmail}.`,
+          text: `Downloaded ${filename} and opened Gmail for ${cleanEmail}. Attach the downloaded PDF in Gmail and click Send.`,
+          gmailUrl: draft.gmailComposeUrl,
         });
-        return;
+      } else {
+        setEmailStatus({
+          tone: 'info',
+          text: `Downloaded ${filename}. Your browser blocked the popup — click below to open Gmail for ${cleanEmail}, attach the PDF, and click Send.`,
+          gmailUrl: draft.gmailComposeUrl,
+        });
       }
-
-      // Extract detailed server message when Edge Function returned HTTP 4xx/5xx JSON
-      let detail = 'Direct email sending is not configured yet.';
-      const maybeCtx = (error as { context?: Response } | null)?.context;
-      if (maybeCtx && typeof maybeCtx.json === 'function') {
-        const body = (await maybeCtx.json().catch(() => null)) as { error?: string } | null;
-        if (body?.error) detail = body.error;
-      } else if (error?.message) {
-        detail = error.message;
-      }
-
+    } catch {
       setEmailStatus({
-        tone: 'error',
-        text: `${detail}`,
-        gmailUrl: draft.gmailComposeUrl,
-      });
-    } catch (err) {
-      setEmailStatus({
-        tone: 'error',
-        text: err instanceof Error ? err.message : 'Unable to send invoice email right now.',
+        tone: 'info',
+        text: opened
+          ? `Gmail opened for ${cleanEmail}, but the PDF could not download automatically. Click Download PDF below and attach it in Gmail.`
+          : `Click below to open Gmail for ${cleanEmail}, and use Download PDF below to attach the receipt.`,
         gmailUrl: draft.gmailComposeUrl,
       });
     } finally {
@@ -216,14 +186,14 @@ export function ReceiptDialog({ payment, gym, onClose }: ReceiptDialogProps) {
                     }}
                   />
                   <button type="submit" className="btn btn-primary btn-sm" disabled={sendingEmail}>
-                    {sendingEmail ? 'Sending…' : 'Send Email'}
+                    {sendingEmail ? 'Preparing PDF…' : 'Open in Gmail + PDF'}
                   </button>
                 </div>
-                {!payment?.member_email ? (
-                  <span className="field-hint">
-                    No email saved on this member profile yet — enter one above to send this receipt.
-                  </span>
-                ) : null}
+                <span className="field-hint">
+                  {payment?.member_email
+                    ? 'Downloads the receipt PDF and opens Gmail with To, Subject, and summary ready.'
+                    : 'No email saved on this member profile yet — enter one above to open Gmail and download the PDF.'}
+                </span>
               </div>
               {emailStatus ? (
                 <div
@@ -246,7 +216,7 @@ export function ReceiptDialog({ payment, gym, onClose }: ReceiptDialogProps) {
                         className="btn btn-secondary btn-sm"
                         style={{ alignSelf: 'flex-start', textDecoration: 'none' }}
                       >
-                        Send Manually via Gmail Instead
+                        {emailStatus.tone === 'success' ? 'Open Gmail Again' : 'Open Gmail'}
                       </a>
                     ) : null}
                   </div>

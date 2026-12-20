@@ -12,9 +12,9 @@ import { formatPhoneDisplay } from '../lib/phone';
 import {
   buildRenewalEmailDraft,
   isValidEmailAddress,
+  openGmailCompose,
 } from '../lib/receiptEmail';
 import { gymService, ServiceError } from '../services/serviceManager';
-import { getSupabaseClient } from '../services/supabaseClient';
 import type { GymTenant, MemberSummary, MembershipPlan, PaymentMethod, UserRole } from '../types/domain';
 import { ModalDialog } from './ModalDialog';
 import { PageLoader } from './PageLoader';
@@ -182,39 +182,11 @@ export function AssignMembershipDialog({
             : undefined,
         });
 
-        let sentViaServer = false;
-        let emailErrorMsg = '';
-        try {
-          const sb = getSupabaseClient();
-          if (sb) {
-            const { data, error: fnErr } = await sb.functions.invoke('send-receipt-email', {
-              body: {
-                to: recipientEmail,
-                subject: draft.subject,
-                html: draft.htmlBody,
-                text: draft.textBody,
-                gymName: gym?.name ?? 'GYM OS',
-              },
-            });
-            sentViaServer = Boolean(!fnErr && data?.sent);
-            if (!sentViaServer) {
-              const maybeCtx = (fnErr as { context?: Response } | null)?.context;
-              if (maybeCtx && typeof maybeCtx.json === 'function') {
-                const body = (await maybeCtx.json().catch(() => null)) as { error?: string } | null;
-                if (body?.error) emailErrorMsg = body.error;
-              }
-            }
-          }
-        } catch {
-          sentViaServer = false;
-        }
-
-        if (sentViaServer) {
-          emailNotice = `Renewal email sent directly to ${recipientEmail}.`;
+        const opened = openGmailCompose(draft.gmailComposeUrl);
+        if (opened) {
+          emailNotice = `Gmail opened with ${recipientEmail} pre-filled — click Send to deliver the confirmation.`;
         } else {
-          emailNotice = emailErrorMsg
-            ? `Email pending setup: ${emailErrorMsg}`
-            : `Renewal email could not be sent automatically yet (configure Resend secrets in Supabase).`;
+          emailNotice = `Plan saved. Popup blocked — open the member receipt to send email to ${recipientEmail} via Gmail.`;
         }
       }
 
@@ -430,7 +402,7 @@ export function AssignMembershipDialog({
                 onChange={(e) => setSendEmailOnAssign(e.target.checked)}
               />
               <span>
-                Email {member.latest_membership ? 'renewal' : 'activation'} confirmation to{' '}
+                Open Gmail to send {member.latest_membership ? 'renewal' : 'activation'} confirmation to{' '}
                 <strong>{member.email}</strong>
               </span>
             </label>
