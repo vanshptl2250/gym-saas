@@ -132,7 +132,7 @@ export const superAdminService = {
     if (!sb) {
       throw new ServiceError(
         'VALIDATION',
-        'Supabase URL and publishable key are not configured in .env.local.',
+        'Platform admin service is not configured yet. Please contact your administrator.',
       );
     }
 
@@ -190,7 +190,7 @@ export const superAdminService = {
     if (!sb) {
       throw new ServiceError('VALIDATION', 'Supabase connection is not configured.');
     }
-    if (newPassword.trim().length < 6) {
+    if (!newPassword.trim() || newPassword.length < 6) {
       throw new ServiceError('VALIDATION', 'Password must be at least 6 characters.');
     }
     const { error } = await sb.auth.updateUser({ password: newPassword });
@@ -318,7 +318,14 @@ export const superAdminService = {
       p_subscription_status: input.subscriptionStatus,
       p_billing_cycle: input.billingCycle,
     });
-    if (error) throw mapRpcError(error, 'Could not create gym workspace.');
+    if (error) {
+      throw mapRpcError(
+        error,
+        ownerUserId
+          ? `Could not finish creating the gym workspace. The login for ${cleanEmail} was already created—leave Password blank if you retry.`
+          : 'Could not create gym workspace.',
+      );
+    }
   },
 
   async upsertPlan(input: {

@@ -477,7 +477,11 @@ export function SuperAdminShell({
                       type="button"
                       className="sa-popover-item"
                       onClick={() => {
-                        bellPopoverRef.current?.hidePopover?.();
+                        try {
+                          bellPopoverRef.current?.hidePopover?.();
+                        } catch {
+                          // Ignore if popover is already closed
+                        }
                         onNavigateSection('support');
                       }}
                     >
@@ -528,7 +532,11 @@ export function SuperAdminShell({
                   type="button"
                   className="btn btn-secondary btn-sm"
                   onClick={() => {
-                    profilePopoverRef.current?.hidePopover?.();
+                    try {
+                      profilePopoverRef.current?.hidePopover?.();
+                    } catch {
+                      // Ignore if popover is already closed
+                    }
                     onNavigateSection('settings');
                   }}
                 >

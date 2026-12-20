@@ -128,8 +128,10 @@ function normalizePublicPlan(row: SaasPlan): SaasPlan {
 }
 
 const PUBLIC_CATALOG_TTL_MS = 300_000;
+const PUBLIC_CATALOG_ERROR_TTL_MS = 30_000;
 let cachedPublicCatalog: {
   fetchedAt: number;
+  ttlMs: number;
   value: { catalog: PublicSaasCatalog; fromDatabase: boolean };
 } | null = null;
 let publicCatalogPromise: Promise<{ catalog: PublicSaasCatalog; fromDatabase: boolean }> | null = null;
@@ -137,7 +139,7 @@ let publicCatalogPromise: Promise<{ catalog: PublicSaasCatalog; fromDatabase: bo
 export const publicCatalogService = {
   async getPublicCatalog(): Promise<{ catalog: PublicSaasCatalog; fromDatabase: boolean }> {
     const now = Date.now();
-    if (cachedPublicCatalog && now - cachedPublicCatalog.fetchedAt < PUBLIC_CATALOG_TTL_MS) {
+    if (cachedPublicCatalog && now - cachedPublicCatalog.fetchedAt < cachedPublicCatalog.ttlMs) {
       return cachedPublicCatalog.value;
     }
     if (publicCatalogPromise) {
@@ -159,13 +161,19 @@ export const publicCatalogService = {
       try {
         const { data, error } = await sb.rpc('get_public_saas_catalog');
         if (error || !data) {
-          return {
+          const fallback = {
             catalog: {
               plans: DEFAULT_PUBLIC_PLANS,
-              branding: null,
+              branding: DEFAULT_PUBLIC_BRANDING,
             },
             fromDatabase: false,
           };
+          cachedPublicCatalog = {
+            fetchedAt: Date.now(),
+            ttlMs: PUBLIC_CATALOG_ERROR_TTL_MS,
+            value: fallback,
+          };
+          return fallback;
         }
 
         const parsed = data as PublicSaasCatalog;
@@ -173,11 +181,15 @@ export const publicCatalogService = {
         const result = {
           catalog: {
             plans: plans.length > 0 ? plans : DEFAULT_PUBLIC_PLANS,
-            branding: parsed.branding ?? null,
+            branding: parsed.branding ?? DEFAULT_PUBLIC_BRANDING,
           },
           fromDatabase: true,
         };
-        cachedPublicCatalog = { fetchedAt: Date.now(), value: result };
+        cachedPublicCatalog = {
+          fetchedAt: Date.now(),
+          ttlMs: PUBLIC_CATALOG_TTL_MS,
+          value: result,
+        };
         return result;
       } finally {
         publicCatalogPromise = null;

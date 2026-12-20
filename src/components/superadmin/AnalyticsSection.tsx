@@ -163,7 +163,8 @@ export function AnalyticsSection({ snapshot }: AnalyticsSectionProps) {
           </h2>
           <div className="sa-bars-chart">
             {monthlySeries.map((pt) => {
-              const pct = Math.max(8, Math.round((pt.newGyms / maxGymsMonth) * 100));
+              const pct =
+                pt.newGyms > 0 ? Math.max(4, Math.round((pt.newGyms / maxGymsMonth) * 100)) : 0;
               return (
                 <div key={pt.key} className="sa-bar-col">
                   <span className="sa-bar-amt tabular-nums">{pt.newGyms}</span>
@@ -183,7 +184,10 @@ export function AnalyticsSection({ snapshot }: AnalyticsSectionProps) {
           </h2>
           <div className="sa-bars-chart">
             {monthlySeries.map((pt) => {
-              const pct = Math.max(8, Math.round((pt.revenuePaise / maxRevMonth) * 100));
+              const pct =
+                pt.revenuePaise > 0
+                  ? Math.max(4, Math.round((pt.revenuePaise / maxRevMonth) * 100))
+                  : 0;
               return (
                 <div key={pt.key} className="sa-bar-col">
                   <span className="sa-bar-amt tabular-nums">{formatInrFromPaise(pt.revenuePaise)}</span>

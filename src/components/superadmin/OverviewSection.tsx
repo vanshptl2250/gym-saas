@@ -150,7 +150,10 @@ export function OverviewSection({
 
           <div className="sa-bars-chart">
             {monthlySeries.map((pt) => {
-              const heightPct = Math.max(8, Math.round((pt.revenuePaise / maxMonthRev) * 100));
+              const heightPct =
+                pt.revenuePaise > 0
+                  ? Math.max(4, Math.round((pt.revenuePaise / maxMonthRev) * 100))
+                  : 0;
               return (
                 <div key={pt.key} className="sa-bar-col">
                   <span className="sa-bar-amt tabular-nums">

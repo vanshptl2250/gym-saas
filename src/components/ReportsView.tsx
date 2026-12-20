@@ -107,6 +107,7 @@ export function ReportsView({ refreshKey }: ReportsViewProps) {
               id="rep-from"
               type="date"
               className="field-input"
+              max={toDate || today}
               value={fromDate}
               onChange={(e) => setFromDate(e.target.value)}
             />
@@ -119,6 +120,8 @@ export function ReportsView({ refreshKey }: ReportsViewProps) {
               id="rep-to"
               type="date"
               className="field-input"
+              min={fromDate || undefined}
+              max={today}
               value={toDate}
               onChange={(e) => setToDate(e.target.value)}
             />

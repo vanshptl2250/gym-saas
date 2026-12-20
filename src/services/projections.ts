@@ -492,6 +492,7 @@ export function buildDashboardSummaryFromData(
 export function patchDashboardSummaryWithAttendance(
   summary: DashboardSummary,
   record: AttendanceView,
+  options?: { isNew?: boolean },
 ): DashboardSummary {
   const alreadyRecent = summary.recent_checkins.some((r) => r.id === record.id);
   const isToday = record.checkin_date_ist === summary.today_ist;
@@ -501,10 +502,18 @@ export function patchDashboardSummaryWithAttendance(
         .slice(0, 8)
     : summary.recent_checkins;
 
-  const nextTodayCount =
-    isToday && !alreadyRecent ? summary.today_checkins_count + 1 : summary.today_checkins_count;
+  const notTruncatedForToday = summary.today_checkins_count <= summary.recent_checkins.length;
+  const shouldIncrement =
+    options?.isNew === true
+      ? !alreadyRecent
+      : options?.isNew === false
+        ? false
+        : !alreadyRecent && (!isToday || notTruncatedForToday);
 
-  const nextSeries = !alreadyRecent
+  const nextTodayCount =
+    isToday && shouldIncrement ? summary.today_checkins_count + 1 : summary.today_checkins_count;
+
+  const nextSeries = shouldIncrement
     ? summary.attendance_series_14d.map((pt) =>
         pt.date === record.checkin_date_ist ? { ...pt, count: pt.count + 1 } : pt,
       )

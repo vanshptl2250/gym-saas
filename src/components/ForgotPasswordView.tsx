@@ -84,7 +84,7 @@ export function ForgotPasswordView({
 
     const sb = getSupabaseClient();
     if (!sb) {
-      setErrorMessage('Supabase authentication is not configured for this environment.');
+      setErrorMessage('Password recovery is unavailable right now. Please contact support.');
       return;
     }
 
@@ -121,7 +121,7 @@ export function ForgotPasswordView({
 
     const sb = getSupabaseClient();
     if (!sb) {
-      setErrorMessage('Supabase authentication is not configured for this environment.');
+      setErrorMessage('Password recovery is unavailable right now. Please contact support.');
       return;
     }
 
@@ -279,12 +279,25 @@ export function ForgotPasswordView({
                 </button>
               </form>
             ) : sent ? (
-              <div className="alert alert-success" role="status">
-                <IconCheck />
-                <span>
-                  If an account exists for <strong>{cleanEmail}</strong>, a recovery email has been
-                  dispatched. Open the Reset Password link in your inbox to set a new password.
-                </span>
+              <div className="form-stack">
+                <div className="alert alert-success" role="status">
+                  <IconCheck />
+                  <span>
+                    If an account exists for <strong>{cleanEmail}</strong>, a recovery email has been
+                    dispatched. Open the Reset Password link in your inbox to set a new password.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-secondary auth-submit-btn"
+                  onClick={() => {
+                    setSent(false);
+                    setErrorMessage(null);
+                    setTouched({});
+                  }}
+                >
+                  Use a different email or resend
+                </button>
               </div>
             ) : (
               <form className="form-stack" onSubmit={handleRequestSubmit} noValidate>

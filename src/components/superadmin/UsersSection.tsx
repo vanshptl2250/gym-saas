@@ -51,6 +51,7 @@ export function UsersSection({
   const [editRole, setEditRole] = useState('');
   const [editActive, setEditActive] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
 
   const [resetTarget, setResetTarget] = useState<UnifiedUserRow | null>(null);
   const [newPass, setNewPass] = useState('');
@@ -131,6 +132,11 @@ export function UsersSection({
   async function handleSaveEdit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!editing) return;
+    setEditError(null);
+    if (editName.trim().length < 2) {
+      setEditError('Enter a full name (minimum 2 characters).');
+      return;
+    }
     setSaving(true);
     try {
       await superAdminService.manageUser({
@@ -144,7 +150,7 @@ export function UsersSection({
       onNotify('success', `Updated ${editName.trim()}.`);
       onMutated();
     } catch (err) {
-      onNotify('error', err instanceof Error ? err.message : 'Unable to save user.');
+      setEditError(err instanceof Error ? err.message : 'Unable to save user.');
     } finally {
       setSaving(false);
     }
@@ -284,6 +290,7 @@ export function UsersSection({
                               setEditName(row.full_name);
                               setEditRole(row.role);
                               setEditActive(row.active);
+                              setEditError(null);
                             }}
                           >
                             Edit
@@ -414,7 +421,12 @@ export function UsersSection({
           </>
         }
       >
-        <form id="sa-edit-user" className="form-stack" onSubmit={handleSaveEdit}>
+        <form id="sa-edit-user" className="form-stack" onSubmit={handleSaveEdit} noValidate>
+          {editError ? (
+            <div className="alert alert-error" role="alert">
+              <span>{editError}</span>
+            </div>
+          ) : null}
           <div className="field">
             <label htmlFor="eu-name" className="field-label">Full name *</label>
             <input

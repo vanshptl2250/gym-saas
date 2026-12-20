@@ -31,7 +31,13 @@ export function buildReceptionQrCheckinUrl(
   let redirectedFromPreviewOrLocal = false;
 
   if (configured) {
-    targetOrigin = new URL(configured).origin;
+    try {
+      const normalized = /^https?:\/\//i.test(configured) ? configured : `https://${configured}`;
+      targetOrigin = new URL(normalized).origin;
+    } catch {
+      targetOrigin = DEFAULT_PUBLIC_APP_ORIGIN;
+      redirectedFromPreviewOrLocal = true;
+    }
   } else {
     const parsed = new URL(currentHref);
     if (isPreviewOrLocalOrigin(parsed.hostname)) {

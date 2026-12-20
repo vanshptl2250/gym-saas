@@ -44,12 +44,21 @@ export function ThemeToggle({ compact = false }: ThemeToggleProps) {
   useEffect(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
-      const next = saved === 'dark' ? 'dark' : 'light';
+      const prefersDark =
+        saved !== 'light' &&
+        saved !== 'dark' &&
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+      const next = saved === 'dark' || prefersDark ? 'dark' : 'light';
       syncMetaTheme(next);
       setIsDark(next === 'dark');
     } catch {
-      syncMetaTheme('light');
-      setIsDark(false);
+      const prefersDark =
+        typeof window !== 'undefined' &&
+        Boolean(window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+      const next = prefersDark ? 'dark' : 'light';
+      syncMetaTheme(next);
+      setIsDark(prefersDark);
     }
 
     const onStorage = (e: StorageEvent) => {

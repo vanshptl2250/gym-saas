@@ -447,41 +447,49 @@ export function AttendanceView({
               <thead>
                 <tr>
                   <th scope="col">Visitor Name</th>
-                  <th scope="col">Phone</th>
+                  {caps.manageMembers ? <th scope="col">Phone</th> : null}
                   <th scope="col">Address</th>
                   <th scope="col">Goal / Notes</th>
                   <th scope="col">Time (IST)</th>
-                  <th scope="col" className="num-col">Follow up</th>
+                  {caps.manageMembers ? (
+                    <th scope="col" className="num-col">Follow up</th>
+                  ) : null}
                 </tr>
               </thead>
               <tbody>
                 {dayTrialVisitors.map((v) => (
                   <tr key={v.id}>
                     <th scope="row">{v.full_name}</th>
-                    <td data-label="Phone" className="tabular-nums cell-nowrap">
-                      {formatPhoneDisplay(v.phone, '+91')}
-                    </td>
+                    {caps.manageMembers ? (
+                      <td data-label="Phone" className="tabular-nums cell-nowrap">
+                        {formatPhoneDisplay(v.phone, '+91')}
+                      </td>
+                    ) : null}
                     <td data-label="Address">{v.address || '—'}</td>
                     <td data-label="Goal / Notes">{v.notes || '—'}</td>
                     <td data-label="Time (IST)" className="tabular-nums cell-nowrap">
                       {formatIndiaTime(v.visited_at)}
                     </td>
-                    <td data-label="Follow up" className="num-col">
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => {
-                          const msg =
-                            `Hi ${v.full_name},\n\n` +
-                            `Thank you for visiting *${gym.name}* for a trial workout today! ` +
-                            `Feel free to reach out if you have any questions or would like to explore our membership plans.`;
-                          openWhatsAppChat(v.phone, '+91', msg);
-                        }}
-                      >
-                        <IconWhatsApp />
-                        <span>WhatsApp</span>
-                      </button>
-                    </td>
+                    {caps.manageMembers ? (
+                      <td data-label="Follow up" className="num-col">
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => {
+                            const msg =
+                              `Hi ${v.full_name},\n\n` +
+                              `Thank you for visiting *${gym.name}* for a trial workout today! ` +
+                              `Feel free to reach out if you have any questions or would like to explore our membership plans.`;
+                            if (!openWhatsAppChat(v.phone, '+91', msg)) {
+                              onNotify('error', `Invalid phone number for ${v.full_name}.`);
+                            }
+                          }}
+                        >
+                          <IconWhatsApp />
+                          <span>WhatsApp</span>
+                        </button>
+                      </td>
+                    ) : null}
                   </tr>
                 ))}
               </tbody>

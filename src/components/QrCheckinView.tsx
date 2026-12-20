@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { formatIndiaTime } from '../lib/date';
+import { normalizePhoneInput } from '../lib/phone';
 import { gymService, ServiceError } from '../services/serviceManager';
 import type { QrCheckinResult, QrGymInfo, QrTrialVisitorResult } from '../types/domain';
 import { IconCheck } from './Icons';
@@ -92,11 +93,12 @@ export function QrCheckinView({ gymId }: QrCheckinViewProps) {
       setError('Enter your full name (minimum 2 characters).');
       return;
     }
-    const phoneDigits = trialPhone.replace(/\D/g, '');
-    if (phoneDigits.length < 10) {
-      setError('Enter a valid 10-digit phone number.');
+    const phoneCheck = normalizePhoneInput(trialPhone);
+    if (!phoneCheck.ok) {
+      setError(phoneCheck.error);
       return;
     }
+    const phoneDigits = phoneCheck.digits10;
     if (trialAddress.trim().length < 2) {
       setError('Enter your address or locality.');
       return;
@@ -144,33 +146,39 @@ export function QrCheckinView({ gymId }: QrCheckinViewProps) {
             </p>
           </div>
 
-          <div
-            className="pill-row"
-            role="tablist"
-            aria-label="Check-in mode"
-            style={{ justifyContent: 'center', marginBlockEnd: '1rem' }}
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'member'}
-              className="filter-pill filter-pill-sm"
-              aria-pressed={mode === 'member'}
-              onClick={() => switchMode('member')}
-            >
-              Member Check-in
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'trial'}
-              className="filter-pill filter-pill-sm"
-              aria-pressed={mode === 'trial'}
-              onClick={() => switchMode('trial')}
-            >
-              Coming for a Trial?
-            </button>
-          </div>
+          {!loadingGym && !gymInfo ? (
+            <div className="alert alert-error" role="alert" style={{ marginBlockStart: '0.5rem' }}>
+              <span>
+                This check-in QR link is invalid or unavailable. Please scan the latest poster at reception.
+              </span>
+            </div>
+          ) : (
+            <>
+              <div
+                className="pill-row"
+                role="tablist"
+                aria-label="Check-in mode"
+                style={{ justifyContent: 'center', marginBlockEnd: '1rem' }}
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === 'member'}
+                  className="filter-pill filter-pill-sm"
+                  onClick={() => switchMode('member')}
+                >
+                  Member Check-in
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === 'trial'}
+                  className="filter-pill filter-pill-sm"
+                  onClick={() => switchMode('trial')}
+                >
+                  Coming for a Trial?
+                </button>
+              </div>
 
           {mode === 'member' ? (
             result ? (
@@ -344,6 +352,8 @@ export function QrCheckinView({ gymId }: QrCheckinViewProps) {
                 {submitting ? 'Recording…' : 'Submit Trial Visit'}
               </button>
             </form>
+          )}
+            </>
           )}
         </section>
       </main>

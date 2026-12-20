@@ -173,7 +173,6 @@ export function WhatsAppBroadcastDialog({
             role="tab"
             aria-selected={tab === 'group'}
             className="filter-pill"
-            aria-pressed={tab === 'group'}
             onClick={() => setTab('group')}
           >
             WhatsApp Group Broadcast
@@ -183,7 +182,6 @@ export function WhatsAppBroadcastDialog({
             role="tab"
             aria-selected={tab === 'expiry'}
             className="filter-pill"
-            aria-pressed={tab === 'expiry'}
             onClick={() => setTab('expiry')}
           >
             Individual Expiry Reminders ({members.filter((m) => m.validity === 'expired' || m.validity === 'expiring_soon').length})

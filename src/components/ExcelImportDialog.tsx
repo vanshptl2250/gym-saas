@@ -234,6 +234,8 @@ export function ExcelImportDialog({
       anchor.click();
       document.body.removeChild(anchor);
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      setParseError(err instanceof Error ? err.message : 'Unable to generate sample Excel file.');
     } finally {
       setDownloadingTemplate(false);
     }

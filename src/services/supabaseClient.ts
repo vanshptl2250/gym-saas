@@ -13,17 +13,22 @@ export const PLATFORM_ADMIN_AUTH_STORAGE_KEY = 'gym_os_platform_admin_auth';
 interface RecoveryUrlState {
   isRecovery: boolean;
   tokenHash: string | null;
+  isAdminPath: boolean;
 }
 
 function readInitialRecoveryState(): RecoveryUrlState {
   if (typeof window === 'undefined') {
-    return { isRecovery: false, tokenHash: null };
+    return { isRecovery: false, tokenHash: null, isAdminPath: false };
   }
   const search = new URLSearchParams(window.location.search);
   const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
   const typeParam = (hash.get('type') || search.get('type') || '').toLowerCase();
   const tokenHash = search.get('token_hash') || hash.get('token_hash');
   const pathLower = window.location.pathname.toLowerCase();
+  const isAdminPath =
+    pathLower === '/platform-admin' ||
+    pathLower.startsWith('/platform-admin/') ||
+    window.location.port === '5174';
   const isResetPath =
     pathLower.endsWith('/forgot-password') || pathLower.endsWith('/reset-password');
   const hasPkceCodeOnResetPath = Boolean(isResetPath && search.get('code'));
@@ -31,17 +36,18 @@ function readInitialRecoveryState(): RecoveryUrlState {
   return {
     isRecovery,
     tokenHash: typeParam === 'recovery' && tokenHash ? tokenHash : null,
+    isAdminPath,
   };
 }
 
 const initialRecovery = readInitialRecoveryState();
 
-let userRecoveryPending = initialRecovery.isRecovery;
-let userRecoveryTokenHash = initialRecovery.tokenHash;
+let userRecoveryPending = !initialRecovery.isAdminPath && initialRecovery.isRecovery;
+let userRecoveryTokenHash = !initialRecovery.isAdminPath ? initialRecovery.tokenHash : null;
 const userRecoveryListeners = new Set<() => void>();
 
-let adminRecoveryPending = initialRecovery.isRecovery;
-let adminRecoveryTokenHash = initialRecovery.tokenHash;
+let adminRecoveryPending = initialRecovery.isAdminPath && initialRecovery.isRecovery;
+let adminRecoveryTokenHash = initialRecovery.isAdminPath ? initialRecovery.tokenHash : null;
 const adminRecoveryListeners = new Set<() => void>();
 
 let cachedUserClient: SupabaseClient | null = null;
@@ -53,16 +59,15 @@ function notifyListeners(listeners: Set<() => void>): void {
   }
 }
 
+function urlHasRecoveryParam(): boolean {
+  if (typeof window === 'undefined') return false;
+  const search = new URLSearchParams(window.location.search);
+  const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  return (hash.get('type') || search.get('type') || '').toLowerCase() === 'recovery';
+}
+
 export function isUserRecoveryPending(): boolean {
-  if (typeof window !== 'undefined') {
-    const search = new URLSearchParams(window.location.search);
-    const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-    const typeParam = (hash.get('type') || search.get('type') || '').toLowerCase();
-    if (typeParam === 'recovery') {
-      userRecoveryPending = true;
-    }
-  }
-  return userRecoveryPending;
+  return userRecoveryPending || urlHasRecoveryParam();
 }
 
 export function subscribeUserRecovery(listener: () => void): () => void {
@@ -79,15 +84,7 @@ export function clearUserRecoveryPending(): void {
 }
 
 export function isAdminRecoveryPending(): boolean {
-  if (typeof window !== 'undefined') {
-    const search = new URLSearchParams(window.location.search);
-    const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-    const typeParam = (hash.get('type') || search.get('type') || '').toLowerCase();
-    if (typeParam === 'recovery') {
-      adminRecoveryPending = true;
-    }
-  }
-  return adminRecoveryPending;
+  return adminRecoveryPending || urlHasRecoveryParam();
 }
 
 export function subscribeAdminRecovery(listener: () => void): () => void {

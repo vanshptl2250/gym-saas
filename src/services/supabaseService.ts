@@ -109,7 +109,7 @@ function mapPgError(error: unknown, fallbackMessage: string): ServiceError {
     return new ServiceError('FORBIDDEN', 'Permission denied by database Row Level Security policy.');
   }
   if (msg.toLowerCase().includes('already checked in')) {
-    return new ServiceError('CONFLICT', msg.replace(/\btoday\b/i, 'on'));
+    return new ServiceError('CONFLICT', msg.replace(/\btoday\b/i, 'on that date'));
   }
   if (msg.toLowerCase().includes('only') && msg.toLowerCase().includes('owner')) {
     return new ServiceError('FORBIDDEN', msg);
@@ -459,17 +459,17 @@ export class SupabaseGymService implements GymDataService {
       )
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'plans', filter: `gym_id=eq.${gymId}` },
+        { event: '*', schema: 'public', table: 'membership_plans', filter: `gym_id=eq.${gymId}` },
         () => onRemoteChange(),
       )
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'member_plans', filter: `gym_id=eq.${gymId}` },
+        { event: '*', schema: 'public', table: 'member_memberships', filter: `gym_id=eq.${gymId}` },
         () => onRemoteChange(),
       )
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'staff_profiles', filter: `gym_id=eq.${gymId}` },
+        { event: '*', schema: 'public', table: 'user_profiles', filter: `gym_id=eq.${gymId}` },
         () => onRemoteChange(),
       )
       .on(
@@ -544,7 +544,7 @@ export class SupabaseGymService implements GymDataService {
     if (!sb) {
       throw new ServiceError(
         'VALIDATION',
-        'Supabase URL and publishable key are not configured in .env.local.',
+        'Workspace service is not configured yet. Please contact your administrator.',
       );
     }
     return sb;
@@ -952,12 +952,15 @@ export class SupabaseGymService implements GymDataService {
           return m;
         });
 
-        if (expiredActiveIds.length > 0) {
+        if (expiredActiveIds.length > 0 && getRoleCapabilities(session.user.role).manageMembers) {
           void sb
             .from('members')
             .update({ status: 'inactive' })
             .in('id', expiredActiveIds)
-            .then(() => {});
+            .then(
+              () => {},
+              () => {},
+            );
         }
 
         const dataset: GymDataset = {
@@ -1845,16 +1848,17 @@ export class SupabaseGymService implements GymDataService {
     const sb = this.client();
     const cleanGymId = gymId.trim();
     const fullName = input.full_name.trim();
-    const phoneDigits = input.phone.replace(/\D/g, '');
+    const phoneCheck = normalizePhoneInput(input.phone);
     const address = input.address.trim();
     const notes = (input.notes ?? '').trim();
 
     if (fullName.length < 2) {
       throw new ServiceError('VALIDATION', 'Enter your full name (minimum 2 characters).');
     }
-    if (phoneDigits.length < 10) {
-      throw new ServiceError('VALIDATION', 'Enter a valid 10-digit phone number.');
+    if (!phoneCheck.ok) {
+      throw new ServiceError('VALIDATION', phoneCheck.error);
     }
+    const phoneDigits = phoneCheck.digits10;
     if (address.length < 2) {
       throw new ServiceError('VALIDATION', 'Enter your address or locality.');
     }
@@ -1986,7 +1990,7 @@ export class SupabaseGymService implements GymDataService {
       name: patch.name.trim(),
       city: patch.city.trim() || 'India',
       phone: phoneCheck.digits10,
-      duplicate_checkin_rule: 'block_same_day',
+      duplicate_checkin_rule: patch.duplicate_checkin_rule ?? 'block_same_day',
     };
 
     let { data, error } = await sb
@@ -2098,7 +2102,10 @@ export class SupabaseGymService implements GymDataService {
             : 'Manager & Trainer roles require running supabase/migrations/007_role_based_access.sql in your Supabase SQL Editor.',
         );
       }
-      throw mapPgError(rpcErr, 'Could not link staff account to this gym.');
+      throw mapPgError(
+        rpcErr,
+        `Login account created for ${cleanEmail}, but linking the staff profile to this gym failed. Please retry or contact support.`,
+      );
     }
 
     const createdProfile = profileData as UserProfile;

@@ -82,6 +82,10 @@ export function StaffView({
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const createFormId = useId();
+  const createNameErrorId = useId();
+  const createEmailErrorId = useId();
+  const createPassErrorId = useId();
+  const createConfirmErrorId = useId();
   const editFormId = useId();
   const editNameErrorId = useId();
   const editEmailErrorId = useId();
@@ -201,7 +205,7 @@ export function StaffView({
       : null;
 
   const resetPasswordError =
-    resetTouched.password && resetPassword.trim().length < 6
+    resetTouched.password && (!resetPassword.trim() || resetPassword.length < 6)
       ? 'Error: Password must be at least 6 characters.'
       : null;
   const resetConfirmError =
@@ -348,7 +352,7 @@ export function StaffView({
     setResetTouched({ password: true, confirmPassword: true });
     setResetError(null);
 
-    if (resetPassword.trim().length < 6) {
+    if (!resetPassword.trim() || resetPassword.length < 6) {
       document.getElementById('reset-new-pass')?.focus();
       return;
     }
@@ -726,8 +730,9 @@ export function StaffView({
                   if (dirty.fullName) setTouched((t) => ({ ...t, fullName: true }));
                 }}
                 aria-invalid={nameError ? 'true' : 'false'}
+                aria-describedby={nameError ? createNameErrorId : undefined}
               />
-              {nameError ? <div className="field-error">{nameError}</div> : null}
+              {nameError ? <div id={createNameErrorId} className="field-error">{nameError}</div> : null}
             </div>
 
             <div className="field">
@@ -774,8 +779,9 @@ export function StaffView({
                 if (dirty.email) setTouched((t) => ({ ...t, email: true }));
               }}
               aria-invalid={emailError ? 'true' : 'false'}
+              aria-describedby={emailError ? createEmailErrorId : undefined}
             />
-            {emailError ? <div className="field-error">{emailError}</div> : null}
+            {emailError ? <div id={createEmailErrorId} className="field-error">{emailError}</div> : null}
           </div>
 
           <div className="form-row">
@@ -798,8 +804,9 @@ export function StaffView({
                   if (dirty.password) setTouched((t) => ({ ...t, password: true }));
                 }}
                 aria-invalid={passwordError ? 'true' : 'false'}
+                aria-describedby={passwordError ? createPassErrorId : undefined}
               />
-              {passwordError ? <div className="field-error">{passwordError}</div> : null}
+              {passwordError ? <div id={createPassErrorId} className="field-error">{passwordError}</div> : null}
             </div>
 
             <div className="field">
@@ -823,8 +830,9 @@ export function StaffView({
                   }
                 }}
                 aria-invalid={confirmError ? 'true' : 'false'}
+                aria-describedby={confirmError ? createConfirmErrorId : undefined}
               />
-              {confirmError ? <div className="field-error">{confirmError}</div> : null}
+              {confirmError ? <div id={createConfirmErrorId} className="field-error">{confirmError}</div> : null}
             </div>
           </div>
         </form>

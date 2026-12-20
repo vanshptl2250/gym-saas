@@ -181,7 +181,16 @@ export function MemberFormDialog({
   );
 
   return (
-    <ModalDialog open={open} title={dialogTitle} onClose={onClose} wide footer={modalFooter}>
+    <ModalDialog
+      open={open}
+      title={dialogTitle}
+      onClose={() => {
+        if (!saving) onClose();
+      }}
+      allowLightDismiss={!saving}
+      wide
+      footer={modalFooter}
+    >
       {createdMember ? (
         <div className="form-stack">
           <div className="alert alert-success" role="status">

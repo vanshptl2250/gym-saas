@@ -169,6 +169,14 @@ export function GymsSection({
     e.preventDefault();
     if (!editingGym) return;
     setEditError(null);
+    if (editName.trim().length < 2) {
+      setEditError('Enter a gym name (minimum 2 characters).');
+      return;
+    }
+    if (editCity.trim().length < 2) {
+      setEditError('Enter a city / location (minimum 2 characters).');
+      return;
+    }
     setSavingEdit(true);
     try {
       await superAdminService.updateGym({

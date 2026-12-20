@@ -137,7 +137,9 @@ export function DashboardView({
     try {
       const targetDate = checkinDate || getTodayIstIso();
       const record = await gymService.checkInMember(member.id, checkinNote, targetDate);
-      setSummary((prev) => (prev ? patchDashboardSummaryWithAttendance(prev, record) : prev));
+      setSummary((prev) =>
+        prev ? patchDashboardSummaryWithAttendance(prev, record, { isNew: true }) : prev,
+      );
       setCheckinNote('');
       setCheckinError(null);
       setCheckinModalOpen(false);

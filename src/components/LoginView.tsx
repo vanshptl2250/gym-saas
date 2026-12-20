@@ -73,10 +73,12 @@ export function LoginView({
   const minPasswordLen = authTab === 'signup' ? 6 : 4;
   const passwordInvalid = Boolean(touched.password) && password.trim().length < minPasswordLen;
 
-  function switchAuthMode(next: 'signin' | 'signup') {
+  function switchAuthMode(next: 'signin' | 'signup', options?: { preserveInfo?: boolean }) {
     setTouched({});
     setErrorMessage(null);
-    setInfoMessage(null);
+    if (!options?.preserveInfo) {
+      setInfoMessage(null);
+    }
     setLiveAnnouncement('');
     if (onSwitchMode) {
       onSwitchMode(next);
@@ -121,7 +123,7 @@ export function LoginView({
           setInfoMessage(
             'Account created. Confirm the link in your inbox, then sign in to finish setup.',
           );
-          switchAuthMode('signin');
+          switchAuthMode('signin', { preserveInfo: true });
           return;
         }
         if (res.session) {

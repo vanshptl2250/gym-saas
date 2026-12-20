@@ -217,6 +217,8 @@ export function SupportSection({
                     setReplyText('');
                     onNotify('success', `Resolved ${resolved.ticket_number}.`);
                     onMutated();
+                  } catch (err) {
+                    onNotify('error', err instanceof Error ? err.message : 'Unable to resolve ticket.');
                   } finally {
                     setSaving(false);
                   }

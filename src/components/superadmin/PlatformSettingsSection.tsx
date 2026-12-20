@@ -38,6 +38,21 @@ export function PlatformSettingsSection({
   async function handleSave(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!isSuperAdmin) return;
+    const parsedTrialDays = Number(trialDays.trim());
+    const parsedGraceDays = Number(graceDays.trim());
+    const parsedSessionMins = Number(sessionMins.trim());
+    if (trialDays.trim() === '' || !Number.isFinite(parsedTrialDays) || parsedTrialDays < 0) {
+      onNotify('error', 'Default trial days must be 0 or greater.');
+      return;
+    }
+    if (graceDays.trim() === '' || !Number.isFinite(parsedGraceDays) || parsedGraceDays < 0) {
+      onNotify('error', 'Grace period days must be 0 or greater.');
+      return;
+    }
+    if (sessionMins.trim() === '' || !Number.isFinite(parsedSessionMins) || parsedSessionMins < 15) {
+      onNotify('error', 'Session timeout must be at least 15 minutes.');
+      return;
+    }
     setSaving(true);
     try {
       await superAdminService.updateSettings({
@@ -45,11 +60,11 @@ export function PlatformSettingsSection({
         support_email: supportEmail.trim().toLowerCase(),
         currency: currency.trim() || 'INR',
         timezone: timezone.trim() || 'Asia/Kolkata',
-        default_trial_days: Math.max(0, Number(trialDays) || 14),
-        grace_period_days: Math.max(0, Number(graceDays) || 7),
+        default_trial_days: Math.floor(parsedTrialDays),
+        grace_period_days: Math.floor(parsedGraceDays),
         auto_renew_enabled: autoRenew,
         enforce_strong_passwords: strongPass,
-        session_timeout_minutes: Math.max(15, Number(sessionMins) || 480),
+        session_timeout_minutes: Math.floor(parsedSessionMins),
         require_admin_2fa: require2fa,
         maintenance_mode: maintenanceMode,
         platform_status: platformStatus,

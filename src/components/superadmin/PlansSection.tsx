@@ -105,6 +105,27 @@ export function PlansSection({
       return;
     }
 
+    const parsedTrial = Number(trialDays.trim() || '0');
+    if (!Number.isFinite(parsedTrial) || parsedTrial < 0) {
+      setErrorMsg('Trial days must be 0 or greater.');
+      return;
+    }
+    const parsedMaxMembers = maxMembers.trim() ? Number(maxMembers.trim()) : null;
+    if (parsedMaxMembers !== null && (!Number.isInteger(parsedMaxMembers) || parsedMaxMembers < 1)) {
+      setErrorMsg('Max members must be a whole number of at least 1 (or leave blank for unlimited).');
+      return;
+    }
+    const parsedMaxTrainers = maxTrainers.trim() ? Number(maxTrainers.trim()) : null;
+    if (parsedMaxTrainers !== null && (!Number.isInteger(parsedMaxTrainers) || parsedMaxTrainers < 1)) {
+      setErrorMsg('Max trainers must be a whole number of at least 1 (or leave blank for unlimited).');
+      return;
+    }
+    const parsedMaxBranches = Number(maxBranches.trim() || '1');
+    if (!Number.isInteger(parsedMaxBranches) || parsedMaxBranches < 1) {
+      setErrorMsg('Max branches must be a whole number of at least 1.');
+      return;
+    }
+
     setSaving(true);
     try {
       await superAdminService.upsertPlan({
@@ -114,10 +135,10 @@ export function PlansSection({
         tagline: tagline.trim(),
         monthlyPricePaise: monthlyCheck.paise,
         yearlyPricePaise: yearlyCheck.paise,
-        trialDays: Math.max(0, Number(trialDays) || 0),
-        maxMembers: maxMembers.trim() ? Math.max(1, Number(maxMembers) || 1) : null,
-        maxTrainers: maxTrainers.trim() ? Math.max(1, Number(maxTrainers) || 1) : null,
-        maxBranches: Math.max(1, Number(maxBranches) || 1),
+        trialDays: Math.floor(parsedTrial),
+        maxMembers: parsedMaxMembers,
+        maxTrainers: parsedMaxTrainers,
+        maxBranches: parsedMaxBranches,
         features: featuresText
           .split(/\r?\n/)
           .map((line) => line.trim())

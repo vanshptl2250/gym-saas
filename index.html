@@ -19,6 +19,8 @@
         var savedScheme = localStorage.getItem('color-scheme');
         if (savedScheme === 'dark' || savedScheme === 'light') {
           document.querySelector('meta[name="color-scheme"]').content = savedScheme;
+        } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+          document.querySelector('meta[name="color-scheme"]').content = 'dark';
         }
       } catch (e) {}
       window.__gymOsDeferredPrompt = null;

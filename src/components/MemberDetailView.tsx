@@ -94,7 +94,10 @@ export function MemberDetailView({
 
   useEffect(() => {
     let cancelled = false;
-    setLoading((prev) => prev && (!detail || detail.member.id !== memberId));
+    const isDifferentMember = !detail || detail.member.id !== memberId;
+    if (isDifferentMember) {
+      setLoading(true);
+    }
     setError(null);
     gymService
       .getMemberDetail(memberId)
@@ -761,7 +764,11 @@ export function MemberDetailView({
               type="submit"
               className="btn btn-primary btn-sm"
               style={{ alignSelf: 'flex-end' }}
-              disabled={checkingIn || !attDate || (!caps.backfillAttendance && member.status !== 'active')}
+              disabled={
+                checkingIn ||
+                !attDate ||
+                (member.status !== 'active' && (!caps.backfillAttendance || attDate >= todayIst))
+              }
             >
               {checkingIn ? 'Saving…' : 'Mark Attendance'}
             </button>

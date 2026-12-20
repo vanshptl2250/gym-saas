@@ -1003,7 +1003,7 @@ export function LandingPage({
 
       <ModalDialog
         open={Boolean(legalDialog)}
-        title={legalDialog === 'privacy' ? 'GYM OS — Privacy Policy' : 'GYM OS — Terms of Service'}
+        title={legalDialog === 'privacy' ? `${brandName} — Privacy Policy` : `${brandName} — Terms of Service`}
         wide
         onClose={() => setLegalDialog(null)}
         footer={

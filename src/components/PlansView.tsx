@@ -28,6 +28,7 @@ export function PlansView({ refreshKey, userRole, onNotify, onDataMutated }: Pla
   const [description, setDescription] = useState('');
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [priceTouched, setPriceTouched] = useState(false);
   const priceErrorId = useId();
 
   const [editingPlan, setEditingPlan] = useState<MembershipPlan | null>(null);
@@ -136,6 +137,7 @@ export function PlansView({ refreshKey, userRole, onNotify, onDataMutated }: Pla
       return;
     }
     if (!parsedPrice.ok) {
+      setPriceTouched(true);
       setFormError(parsedPrice.error);
       return;
     }
@@ -151,6 +153,7 @@ export function PlansView({ refreshKey, userRole, onNotify, onDataMutated }: Pla
       setName('');
       setDurationDays('30');
       setPriceInput('2500');
+      setPriceTouched(false);
       setDescription('');
       setCreateOpen(false);
       onNotify('success', `Created plan "${created.name}".`);
@@ -324,10 +327,11 @@ export function PlansView({ refreshKey, userRole, onNotify, onDataMutated }: Pla
                 required
                 value={priceInput}
                 onChange={(e) => setPriceInput(e.target.value)}
-                aria-invalid={!parsedPrice.ok ? 'true' : 'false'}
-                aria-describedby={!parsedPrice.ok ? priceErrorId : undefined}
+                onBlur={() => setPriceTouched(true)}
+                aria-invalid={priceTouched && !parsedPrice.ok ? 'true' : 'false'}
+                aria-describedby={priceTouched && !parsedPrice.ok ? priceErrorId : undefined}
               />
-              {!parsedPrice.ok ? (
+              {priceTouched && !parsedPrice.ok ? (
                 <div id={priceErrorId} className="field-error">
                   Error: {parsedPrice.error}
                 </div>
