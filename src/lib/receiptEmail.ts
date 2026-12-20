@@ -6,6 +6,22 @@ export interface ReceiptEmailDraft {
   textBody: string;
   htmlBody: string;
   mailtoUrl: string;
+  gmailComposeUrl: string;
+}
+
+function buildGmailComposeUrl(to: string, subject: string, body: string): string {
+  return (
+    `https://mail.google.com/mail/?view=cm&fs=1` +
+    `&to=${encodeURIComponent(to)}` +
+    `&su=${encodeURIComponent(subject)}` +
+    `&body=${encodeURIComponent(body)}`
+  );
+}
+
+export function openGmailCompose(gmailComposeUrl: string): boolean {
+  if (typeof window === 'undefined') return false;
+  const popup = window.open(gmailComposeUrl, '_blank', 'noopener,noreferrer');
+  return Boolean(popup);
 }
 
 function escapeHtml(value: string): string {
@@ -92,12 +108,14 @@ export function buildReceiptEmailDraft(
 
   const cleanRecipient = recipientEmail.trim();
   const mailtoUrl = `mailto:${encodeURIComponent(cleanRecipient)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(textBody)}`;
+  const gmailComposeUrl = buildGmailComposeUrl(cleanRecipient, subject, textBody);
 
   return {
     subject,
     textBody,
     htmlBody,
     mailtoUrl,
+    gmailComposeUrl,
   };
 }
 
@@ -180,11 +198,13 @@ export function buildRenewalEmailDraft(input: RenewalEmailInput): ReceiptEmailDr
 
   const cleanRecipient = input.memberEmail.trim();
   const mailtoUrl = `mailto:${encodeURIComponent(cleanRecipient)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(textBody)}`;
+  const gmailComposeUrl = buildGmailComposeUrl(cleanRecipient, subject, textBody);
 
   return {
     subject,
     textBody,
     htmlBody,
     mailtoUrl,
+    gmailComposeUrl,
   };
 }

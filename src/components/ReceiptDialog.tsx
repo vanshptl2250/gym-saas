@@ -1,5 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { buildReceiptEmailDraft, isValidEmailAddress } from '../lib/receiptEmail';
+import {
+  buildReceiptEmailDraft,
+  isValidEmailAddress,
+  openGmailCompose,
+} from '../lib/receiptEmail';
 import {
   buildReceiptDocumentData,
   downloadReceiptPdf,
@@ -23,7 +27,11 @@ export function ReceiptDialog({ payment, gym, onClose }: ReceiptDialogProps) {
   const [emailPanelOpen, setEmailPanelOpen] = useState(false);
   const [recipientEmail, setRecipientEmail] = useState('');
   const [sendingEmail, setSendingEmail] = useState(false);
-  const [emailStatus, setEmailStatus] = useState<{ tone: 'success' | 'info' | 'error'; text: string } | null>(null);
+  const [emailStatus, setEmailStatus] = useState<{
+    tone: 'success' | 'info' | 'error';
+    text: string;
+    gmailUrl?: string;
+  } | null>(null);
 
   useEffect(() => {
     setPdfError(null);
@@ -92,12 +100,15 @@ export function ReceiptDialog({ payment, gym, onClose }: ReceiptDialogProps) {
       }
 
       // Fallback when server-side email Edge Function isn't deployed/configured yet:
-      // download PDF receipt and open pre-filled email draft in the default mail client.
+      // download PDF receipt and open Gmail compose directly (instead of Windows Outlook mailto).
       await downloadReceiptPdf(payment, gym).catch(() => {});
-      window.location.href = draft.mailtoUrl;
+      const opened = openGmailCompose(draft.gmailComposeUrl);
       setEmailStatus({
         tone: 'info',
-        text: `Opened email draft for ${cleanEmail} and downloaded the receipt PDF. Attach the PDF and click Send.`,
+        text: opened
+          ? `Opened Gmail for ${cleanEmail} and downloaded the receipt PDF. Attach the PDF and click Send.`
+          : `Receipt PDF downloaded. Click Open Gmail below to send to ${cleanEmail} (popup was blocked).`,
+        gmailUrl: draft.gmailComposeUrl,
       });
     } catch (err) {
       setEmailStatus({
@@ -207,7 +218,20 @@ export function ReceiptDialog({ payment, gym, onClose }: ReceiptDialogProps) {
                   }`}
                   role={emailStatus.tone === 'error' ? 'alert' : 'status'}
                 >
-                  <span>{emailStatus.text}</span>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                    <span>{emailStatus.text}</span>
+                    {emailStatus.gmailUrl ? (
+                      <a
+                        href={emailStatus.gmailUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn btn-secondary btn-sm"
+                        style={{ alignSelf: 'flex-start', textDecoration: 'none' }}
+                      >
+                        Open Gmail
+                      </a>
+                    ) : null}
+                  </div>
                 </div>
               ) : null}
             </form>

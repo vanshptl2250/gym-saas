@@ -9,7 +9,11 @@ import {
 import { formatInrFromPaise, paiseToInputString, parseInrToPaise } from '../lib/money';
 import { getRoleCapabilities } from '../lib/permissions';
 import { formatPhoneDisplay } from '../lib/phone';
-import { buildRenewalEmailDraft, isValidEmailAddress } from '../lib/receiptEmail';
+import {
+  buildRenewalEmailDraft,
+  isValidEmailAddress,
+  openGmailCompose,
+} from '../lib/receiptEmail';
 import { gymService, ServiceError } from '../services/serviceManager';
 import { getSupabaseClient } from '../services/supabaseClient';
 import type { GymTenant, MemberSummary, MembershipPlan, PaymentMethod, UserRole } from '../types/domain';
@@ -201,8 +205,10 @@ export function AssignMembershipDialog({
         if (sentViaServer) {
           emailNotice = `Renewal email sent to ${recipientEmail}.`;
         } else {
-          window.location.href = draft.mailtoUrl;
-          emailNotice = `Opened renewal email draft for ${recipientEmail}.`;
+          const opened = openGmailCompose(draft.gmailComposeUrl);
+          emailNotice = opened
+            ? `Opened Gmail compose for ${recipientEmail}.`
+            : `Allow popups to open Gmail compose for ${recipientEmail}.`;
         }
       }
 

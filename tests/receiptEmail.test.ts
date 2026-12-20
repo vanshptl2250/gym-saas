@@ -53,6 +53,12 @@ test('buildReceiptEmailDraft formats receipt email text, HTML escaping, and mail
   assert.equal(draft.htmlBody.includes('IronPulse &lt;Studio&gt;'), true);
   assert.equal(draft.htmlBody.includes('IronPulse <Studio>'), false);
   assert.equal(draft.mailtoUrl.startsWith('mailto:aarav%40example.com?subject='), true);
+  assert.equal(
+    draft.gmailComposeUrl.startsWith(
+      'https://mail.google.com/mail/?view=cm&fs=1&to=aarav%40example.com&su=',
+    ),
+    true,
+  );
 });
 
 test('buildRenewalEmailDraft formats renewal confirmation text, HTML escaping, and mailto link', () => {
@@ -73,4 +79,10 @@ test('buildRenewalEmailDraft formats renewal confirmation text, HTML escaping, a
   assert.equal(renewal.textBody.includes('19 Mar 2027'), true);
   assert.equal(renewal.htmlBody.includes('IronPulse &lt;Studio&gt;'), true);
   assert.equal(renewal.mailtoUrl.startsWith('mailto:aarav%40gmail.com?subject='), true);
+  assert.equal(
+    renewal.gmailComposeUrl.startsWith(
+      'https://mail.google.com/mail/?view=cm&fs=1&to=aarav%40gmail.com&su=',
+    ),
+    true,
+  );
 });
