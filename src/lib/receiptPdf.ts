@@ -18,36 +18,63 @@ export interface ReceiptDocumentData {
   gymSubline: string;
   receiptNumber: string;
   dateLabel: string;
+  memberName: string;
+  memberCode: string;
+  memberPhone?: string;
+  memberEmail?: string;
+  planName: string;
+  paymentMode: string;
+  reference: string;
+  recordedBy: string;
+  recordedAt: string;
+  notes?: string;
   rows: ReceiptRowData[];
   totalLabel: string;
   totalAmount: string;
   disclaimer: string;
 }
 
-/** Builds structured, UI-aligned receipt fields shared between Canvas PDF and print views. */
+/** Builds structured, UI-aligned invoice/receipt fields shared across PDF, print HTML, and preview views. */
 export function buildReceiptDocumentData(payment: PaymentView, gym: GymTenant): ReceiptDocumentData {
   const isReversal = payment.entry_type === 'reversal';
+  const memberPhone = payment.member_phone
+    ? formatPhoneDisplay(payment.member_phone, payment.member_phone_country_code)
+    : undefined;
+  const memberEmail = payment.member_email?.trim() || undefined;
+  const planName = payment.plan_name ?? 'General account payment';
+  const paymentMode = formatPaymentMethod(payment.method, 'long');
+  const reference = payment.reference || '—';
+  const recordedAt = formatIndiaDateTime(payment.created_at);
+  const notes = payment.notes?.trim() || undefined;
+
   const rows: ReceiptRowData[] = [
     { label: 'Member', value: `${payment.member_name} (${payment.member_code})` },
   ];
 
-  if (payment.member_phone) {
+  if (memberPhone) {
     rows.push({
       label: 'Mobile',
-      value: formatPhoneDisplay(payment.member_phone, payment.member_phone_country_code),
+      value: memberPhone,
+    });
+  }
+
+  if (memberEmail) {
+    rows.push({
+      label: 'Email',
+      value: memberEmail,
     });
   }
 
   rows.push(
-    { label: 'Membership Plan', value: payment.plan_name ?? 'General account payment' },
-    { label: 'Payment Mode', value: formatPaymentMethod(payment.method, 'long') },
-    { label: 'Reference / UTR', value: payment.reference || '—', mono: true },
+    { label: 'Membership Plan', value: planName },
+    { label: 'Payment Mode', value: paymentMode },
+    { label: 'Reference / UTR', value: reference, mono: true },
     { label: 'Recorded By', value: payment.recorded_by_name },
-    { label: 'Recorded At (IST)', value: formatIndiaDateTime(payment.created_at) },
+    { label: 'Recorded At (IST)', value: recordedAt },
   );
 
-  if (payment.notes) {
-    rows.push({ label: 'Notes', value: payment.notes });
+  if (notes) {
+    rows.push({ label: 'Notes', value: notes });
   }
 
   return {
@@ -58,11 +85,21 @@ export function buildReceiptDocumentData(payment: PaymentView, gym: GymTenant): 
     gymSubline: `${gym.city} • ${formatPhoneDisplay(gym.phone, gym.phone_country_code)}`,
     receiptNumber: payment.receipt_number,
     dateLabel: formatIndiaDate(payment.payment_date),
+    memberName: payment.member_name,
+    memberCode: payment.member_code,
+    memberPhone,
+    memberEmail,
+    planName,
+    paymentMode,
+    reference,
+    recordedBy: payment.recorded_by_name,
+    recordedAt,
+    notes,
     rows,
     totalLabel: isReversal ? 'Reversed Amount' : 'Amount Received',
     totalAmount: formatInrFromPaise(payment.amount_paise, { showDecimals: 'always' }),
     disclaimer:
-      'Manual reception entry only — not payment gateway verified. Keep this receipt for desk reconciliation.',
+      'Manual reception entry only — not payment gateway verified. Keep this invoice for desk reconciliation.',
   };
 }
 
@@ -214,43 +251,23 @@ function loadBrandLogoBestEffort(): Promise<HTMLImageElement | null> {
   });
 }
 
-/** Draws the receipt onto a crisp white high-DPI 2D canvas and returns it. */
+/** Draws a crisp A4 structured HTML-style table invoice onto a high-DPI 2D canvas. */
 export function renderReceiptToCanvas(
   data: ReceiptDocumentData,
   logoImg: HTMLImageElement | null = null,
 ): HTMLCanvasElement {
-  const canvasWidth = 1120;
-  const outerPad = 48;
-  const cardX = outerPad;
-  const cardW = canvasWidth - outerPad * 2;
-  const innerX = cardX + 48;
-  const innerRight = cardX + cardW - 48;
-  const innerW = innerRight - innerX;
+  // Exact A4 proportions at ~150 DPI for crisp, sharp PDF rendering
+  const canvasWidth = 1240;
+  const canvasHeight = 1754;
+  const padX = 72;
+  const padTop = 64;
+  const contentW = canvasWidth - padX * 2;
+  const rightX = padX + contentW;
 
-  const measureCanvas = document.createElement('canvas');
-  const mCtx = measureCanvas.getContext('2d');
-  if (!mCtx) {
-    throw new Error('2D canvas rendering is not supported in this browser.');
-  }
-
-  mCtx.font = '600 24px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
-  const rowLayout = data.rows.map((row) => {
-    const maxValW = Math.round(innerW * 0.58);
-    const wrapped = wrapCanvasText(mCtx, row.value, maxValW);
-    const height = Math.max(60, 26 + wrapped.length * 32);
-    return { row, wrapped, height };
-  });
-
-  mCtx.font = '500 21px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
-  const disclaimerLines = wrapCanvasText(mCtx, data.disclaimer, innerW - 48);
-  const disclaimerHeight = 36 + disclaimerLines.length * 29;
-  const rowsHeight = rowLayout.reduce((sum, item) => sum + item.height, 0);
-
-  const headerHeight = 166;
-  const totalBlockHeight = 92;
-  const footerBrandHeight = 56;
-  const cardHeight = 48 + headerHeight + rowsHeight + 36 + totalBlockHeight + 32 + disclaimerHeight + footerBrandHeight + 36;
-  const canvasHeight = Math.max(980, outerPad * 2 + cardHeight);
+  const accentHex = data.isReversal ? '#dc2626' : '#1152d4';
+  const accentSoftHex = data.isReversal ? '#fef2f2' : '#eff6ff';
+  const badgeBg = data.isReversal ? '#fee2e2' : '#dcfce7';
+  const badgeInk = data.isReversal ? '#b91c1c' : '#047857';
 
   const canvas = document.createElement('canvas');
   canvas.width = canvasWidth;
@@ -260,146 +277,347 @@ export function renderReceiptToCanvas(
     throw new Error('2D canvas context could not be initialized.');
   }
 
+  // Page background
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, canvasWidth, canvasHeight);
 
-  // Outer receipt border frame
-  drawRoundedRect(ctx, cardX, outerPad, cardW, cardHeight, 22);
-  ctx.fillStyle = '#ffffff';
-  ctx.fill();
-  ctx.lineWidth = 2;
+  // Outer A4 invoice frame border
   ctx.strokeStyle = '#cbd5e1';
-  ctx.stroke();
+  ctx.lineWidth = 2;
+  ctx.strokeRect(28, 28, canvasWidth - 56, canvasHeight - 56);
 
-  let cursorY = outerPad + 54;
+  // Top color stripe
+  ctx.fillStyle = accentHex;
+  ctx.fillRect(28, 28, canvasWidth - 56, 12);
 
-  // Title eyebrow + Optional FIT SYNC brand mark
+  let y = padTop + 26;
+
+  // Header Left: Optional brand logo + Gym Name + Subline
   if (logoImg) {
-    ctx.drawImage(logoImg, 40, 340, 944, 440, innerX, cursorY - 12, 92, 43);
+    ctx.drawImage(logoImg, 40, 340, 944, 440, padX, y, 112, 52);
+    y += 66;
   }
-  ctx.fillStyle = '#1152d4';
-  ctx.font = '700 20px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
-  ctx.textBaseline = 'top';
   ctx.textAlign = 'start';
-  ctx.fillText(data.title.toUpperCase(), logoImg ? innerX + 108 : innerX, cursorY);
-
-  // Gym Name + Subline
-  cursorY += 36;
+  ctx.textBaseline = 'top';
   ctx.fillStyle = '#0f172a';
   ctx.font = '800 38px "Bricolage Grotesque", "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
-  const gymLines = wrapCanvasText(ctx, data.gymName, innerW * 0.56);
-  ctx.fillText(gymLines[0], innerX, cursorY);
-
+  const gymLines = wrapCanvasText(ctx, data.gymName, contentW * 0.56);
+  ctx.fillText(gymLines[0], padX, y);
+  const gymSubY = y + 48;
   ctx.fillStyle = '#475569';
-  ctx.font = '500 22px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
-  ctx.fillText(data.gymSubline, innerX, cursorY + 48);
+  ctx.font = '500 21px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
+  ctx.fillText(data.gymSubline, padX, gymSubY);
 
-  // Right header: badge, receipt number, date
-  const badgeY = outerPad + 44;
-  ctx.font = '700 20px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
+  // Header Right: Eyebrow title + Badge + Invoice # + Date
+  const headerTopY = padTop + 26;
+  ctx.textAlign = 'end';
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = accentHex;
+  ctx.font = '800 18px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
+  ctx.fillText(data.title.toUpperCase(), rightX, headerTopY);
+
+  ctx.font = '700 18px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
   const badgePadX = 18;
-  const badgeW = Math.ceil(ctx.measureText(data.badgeText).width + badgePadX * 2);
-  drawRoundedRect(ctx, innerRight - badgeW, badgeY, badgeW, 38, 19);
-  ctx.fillStyle = data.isReversal ? '#fee2e2' : '#dcfce7';
+  const badgeW = Math.ceil(ctx.measureText(data.badgeText.toUpperCase()).width + badgePadX * 2);
+  const badgeY = headerTopY + 32;
+  drawRoundedRect(ctx, rightX - badgeW, badgeY, badgeW, 34, 17);
+  ctx.fillStyle = badgeBg;
   ctx.fill();
-  ctx.fillStyle = data.isReversal ? '#dc2626' : '#047857';
+  ctx.fillStyle = badgeInk;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(data.badgeText, innerRight - badgeW / 2, badgeY + 19);
+  ctx.fillText(data.badgeText.toUpperCase(), rightX - badgeW / 2, badgeY + 17);
 
   ctx.textAlign = 'end';
   ctx.textBaseline = 'top';
   ctx.fillStyle = '#0f172a';
-  ctx.font = '700 26px "JetBrains Mono", Consolas, monospace';
-  ctx.fillText(data.receiptNumber, innerRight, badgeY + 52);
+  ctx.font = '700 28px "JetBrains Mono", Consolas, monospace';
+  ctx.fillText(data.receiptNumber, rightX, badgeY + 48);
 
   ctx.fillStyle = '#475569';
-  ctx.font = '500 22px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
-  ctx.fillText(data.dateLabel, innerRight, badgeY + 86);
+  ctx.font = '500 21px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
+  ctx.fillText(`Date: ${data.dateLabel}`, rightX, badgeY + 86);
 
-  cursorY = outerPad + 48 + headerHeight - 16;
-
-  // Dashed divider
-  ctx.save();
-  ctx.setLineDash([10, 8]);
-  ctx.lineWidth = 2;
+  // Horizontal rule below header
+  y = Math.max(gymSubY + 52, badgeY + 132);
   ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(innerX, cursorY);
-  ctx.lineTo(innerRight, cursorY);
+  ctx.moveTo(padX, y);
+  ctx.lineTo(rightX, y);
   ctx.stroke();
-  ctx.restore();
 
-  cursorY += 22;
+  y += 38;
 
-  // Structured data rows
-  for (const item of rowLayout) {
+  // Two-column structured metadata grid (Bill To | Payment Details)
+  const colGap = 28;
+  const colW = Math.floor((contentW - colGap) / 2);
+  const leftBoxX = padX;
+  const rightBoxX = padX + colW + colGap;
+
+  const billToLines: Array<{ label: string; value: string }> = [
+    { label: 'Member ID', value: data.memberCode },
+    ...(data.memberPhone ? [{ label: 'Phone', value: data.memberPhone }] : []),
+    ...(data.memberEmail ? [{ label: 'Email', value: data.memberEmail }] : []),
+  ];
+  const metaLines: Array<{ label: string; value: string; mono?: boolean }> = [
+    { label: 'Payment Mode', value: data.paymentMode },
+    { label: 'Reference / UTR', value: data.reference, mono: true },
+    { label: 'Recorded By', value: data.recordedBy },
+    { label: 'Recorded (IST)', value: data.recordedAt },
+  ];
+
+  const boxH = Math.max(
+    182,
+    88 + Math.max(billToLines.length + 1, metaLines.length) * 34,
+  );
+
+  // Left card: BILL TO
+  drawRoundedRect(ctx, leftBoxX, y, colW, boxH, 12);
+  ctx.fillStyle = '#f8fafc';
+  ctx.fill();
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.textAlign = 'start';
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = accentHex;
+  ctx.font = '800 16px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
+  ctx.fillText('BILL TO', leftBoxX + 24, y + 22);
+
+  ctx.fillStyle = '#0f172a';
+  ctx.font = '800 24px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
+  const nameLines = wrapCanvasText(ctx, data.memberName, colW - 48);
+  ctx.fillText(nameLines[0], leftBoxX + 24, y + 50);
+
+  let bY = y + 90;
+  for (const item of billToLines) {
+    ctx.fillStyle = '#64748b';
+    ctx.font = '500 18px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
+    ctx.fillText(`${item.label}:`, leftBoxX + 24, bY);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '600 18px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
+    const valLines = wrapCanvasText(ctx, item.value, colW - 150);
+    ctx.fillText(valLines[0], leftBoxX + 128, bY);
+    bY += 32;
+  }
+
+  // Right card: PAYMENT DETAILS
+  drawRoundedRect(ctx, rightBoxX, y, colW, boxH, 12);
+  ctx.fillStyle = '#f8fafc';
+  ctx.fill();
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.textAlign = 'start';
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = accentHex;
+  ctx.font = '800 16px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
+  ctx.fillText('PAYMENT DETAILS', rightBoxX + 24, y + 22);
+
+  let mY = y + 54;
+  for (const item of metaLines) {
     ctx.textAlign = 'start';
-    ctx.textBaseline = 'top';
-    ctx.fillStyle = '#475569';
-    ctx.font = '500 23px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
-    ctx.fillText(item.row.label, innerX, cursorY + 12);
-
+    ctx.fillStyle = '#64748b';
+    ctx.font = '500 18px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
+    ctx.fillText(item.label, rightBoxX + 24, mY);
     ctx.textAlign = 'end';
     ctx.fillStyle = '#0f172a';
-    ctx.font = item.row.mono
-      ? '600 23px "JetBrains Mono", Consolas, monospace'
-      : '600 24px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
-    item.wrapped.forEach((line, idx) => {
-      ctx.fillText(line, innerRight, cursorY + 12 + idx * 32);
-    });
+    ctx.font = item.mono
+      ? '700 17px "JetBrains Mono", Consolas, monospace'
+      : '600 18px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
+    const valLines = wrapCanvasText(ctx, item.value, colW - 185);
+    ctx.fillText(valLines[0], rightBoxX + colW - 24, mY);
+    mY += 34;
+  }
 
-    cursorY += item.height;
-    ctx.strokeStyle = '#f1f5f9';
-    ctx.lineWidth = 1.5;
+  y += boxH + 46;
+
+  // Structured Itemized Invoice Table
+  const cIdxX = padX;
+  const cIdxW = 74;
+  const cDescX = cIdxX + cIdxW;
+  const cDescW = contentW - cIdxW - 210 - 230;
+  const cModeX = cDescX + cDescW;
+  const cModeW = 210;
+  const cAmtX = cModeX + cModeW;
+  const cAmtW = 230;
+
+  const tableHeaderH = 56;
+  ctx.font = '700 22px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
+  const descLines = wrapCanvasText(ctx, data.planName, cDescW - 36);
+  ctx.font = '500 18px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
+  const noteLines = data.notes ? wrapCanvasText(ctx, `Note: ${data.notes}`, cDescW - 36) : [];
+  const itemRowH = Math.max(96, 40 + descLines.length * 30 + (noteLines.length ? 10 + noteLines.length * 25 : 0));
+
+  // Table Header Bar
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(padX, y, contentW, tableHeaderH);
+
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '700 16px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('#', cIdxX + cIdxW / 2, y + tableHeaderH / 2);
+  ctx.textAlign = 'start';
+  ctx.fillText('DESCRIPTION', cDescX + 18, y + tableHeaderH / 2);
+  ctx.fillText('MODE', cModeX + 16, y + tableHeaderH / 2);
+  ctx.textAlign = 'end';
+  ctx.fillText('AMOUNT (INR)', cAmtX + cAmtW - 22, y + tableHeaderH / 2);
+
+  // Item Row
+  const rowTopY = y + tableHeaderH;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(padX, rowTopY, contentW, itemRowH);
+
+  // Table Border + Internal Vertical Dividers
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(padX, y, contentW, tableHeaderH + itemRowH);
+
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.lineWidth = 1.5;
+  for (const vx of [cDescX, cModeX, cAmtX]) {
     ctx.beginPath();
-    ctx.moveTo(innerX, cursorY - 2);
-    ctx.lineTo(innerRight, cursorY - 2);
+    ctx.moveTo(vx, rowTopY);
+    ctx.lineTo(vx, rowTopY + itemRowH);
     ctx.stroke();
   }
 
-  cursorY += 28;
+  // Row Content
+  ctx.textBaseline = 'top';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#475569';
+  ctx.font = '600 21px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
+  ctx.fillText('1', cIdxX + cIdxW / 2, rowTopY + 26);
 
-  // Highlighted INR total bar
-  drawRoundedRect(ctx, innerX, cursorY, innerW, totalBlockHeight, 14);
-  ctx.fillStyle = '#f1f5f9';
-  ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = '#cbd5e1';
-  ctx.stroke();
+  ctx.textAlign = 'start';
+  ctx.fillStyle = '#0f172a';
+  ctx.font = '700 22px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
+  descLines.forEach((line, idx) => {
+    ctx.fillText(line, cDescX + 18, rowTopY + 24 + idx * 30);
+  });
+
+  if (noteLines.length > 0) {
+    const noteStartY = rowTopY + 32 + descLines.length * 30;
+    ctx.fillStyle = '#64748b';
+    ctx.font = '500 18px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
+    noteLines.forEach((line, idx) => {
+      ctx.fillText(line, cDescX + 18, noteStartY + idx * 25);
+    });
+  }
+
+  ctx.fillStyle = '#334155';
+  ctx.font = '600 20px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
+  const modeLines = wrapCanvasText(ctx, data.paymentMode, cModeW - 28);
+  ctx.fillText(modeLines[0], cModeX + 16, rowTopY + 26);
+
+  ctx.textAlign = 'end';
+  ctx.fillStyle = '#0f172a';
+  ctx.font = '700 23px "JetBrains Mono", Consolas, monospace';
+  ctx.fillText(data.totalAmount, cAmtX + cAmtW - 22, rowTopY + 26);
+
+  y = rowTopY + itemRowH + 38;
+
+  // Right-aligned Totals Box
+  const totalsW = 460;
+  const totalsX = rightX - totalsW;
 
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'start';
+  ctx.fillStyle = '#475569';
+  ctx.font = '500 20px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
+  ctx.fillText('Subtotal', totalsX + 20, y + 22);
+  ctx.textAlign = 'end';
   ctx.fillStyle = '#0f172a';
-  ctx.font = '800 30px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
-  ctx.fillText(data.totalLabel, innerX + 28, cursorY + totalBlockHeight / 2);
+  ctx.font = '600 20px "JetBrains Mono", Consolas, monospace';
+  ctx.fillText(data.totalAmount, rightX - 20, y + 22);
+
+  y += 50;
+
+  ctx.fillStyle = accentSoftHex;
+  ctx.fillRect(totalsX, y, totalsW, 74);
+  ctx.strokeStyle = accentHex;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(totalsX, y);
+  ctx.lineTo(rightX, y);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(totalsX, y, totalsW, 74);
+
+  ctx.textAlign = 'start';
+  ctx.fillStyle = '#0f172a';
+  ctx.font = '800 22px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
+  ctx.fillText(data.totalLabel, totalsX + 20, y + 37);
 
   ctx.textAlign = 'end';
-  ctx.font = '800 36px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
-  ctx.fillText(data.totalAmount, innerRight - 28, cursorY + totalBlockHeight / 2);
+  ctx.fillStyle = accentHex;
+  ctx.font = '800 28px "JetBrains Mono", Consolas, monospace';
+  ctx.fillText(data.totalAmount, rightX - 20, y + 37);
 
-  cursorY += totalBlockHeight + 28;
+  // Bottom anchored section: Disclaimer left + Signature right
+  ctx.font = '500 18px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
+  const disclaimerW = contentW - 360;
+  const disclaimerLines = wrapCanvasText(ctx, data.disclaimer, disclaimerW - 44);
+  const disclaimerH = Math.max(92, 36 + disclaimerLines.length * 26);
+  const footerBlockY = canvasHeight - 230;
 
-  // Disclaimer banner
-  drawRoundedRect(ctx, innerX, cursorY, innerW, disclaimerHeight, 14);
-  ctx.fillStyle = '#fef3c7';
+  drawRoundedRect(ctx, padX, footerBlockY, disclaimerW, disclaimerH, 10);
+  ctx.fillStyle = '#fefce8';
   ctx.fill();
-  ctx.lineWidth = 2;
   ctx.strokeStyle = '#fcd34d';
+  ctx.lineWidth = 1.5;
   ctx.stroke();
 
   ctx.textAlign = 'start';
   ctx.textBaseline = 'top';
   ctx.fillStyle = '#78350f';
-  ctx.font = '500 21px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
+  ctx.font = '600 17px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
   disclaimerLines.forEach((line, idx) => {
-    ctx.fillText(line, innerX + 24, cursorY + 18 + idx * 29);
+    ctx.fillText(line, padX + 22, footerBlockY + 20 + idx * 26);
   });
 
-  cursorY += disclaimerHeight + 28;
+  // Signature block on right
+  const sigW = 280;
+  const sigX = rightX - sigW;
+  const sigLineY = footerBlockY + 54;
+  ctx.strokeStyle = '#475569';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(sigX, sigLineY);
+  ctx.lineTo(rightX, sigLineY);
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#334155';
+  ctx.font = '700 17px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
+  ctx.fillText('Authorized Signature', sigX + sigW / 2, sigLineY + 12);
   ctx.fillStyle = '#64748b';
-  ctx.font = '500 18px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
-  ctx.fillText('FIT SYNC · GYM OS Desk Reconciliation Receipt', innerX, cursorY);
+  ctx.font = '500 16px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
+  ctx.fillText('FIT SYNC · GYM OS Desk', sigX + sigW / 2, sigLineY + 36);
+
+  // Micro footer line
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(padX, canvasHeight - 96);
+  ctx.lineTo(rightX, canvasHeight - 96);
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#64748b';
+  ctx.font = '500 17px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
+  ctx.fillText(
+    `Computer-generated invoice • ${data.gymName} • ${data.receiptNumber}`,
+    canvasWidth / 2,
+    canvasHeight - 64,
+  );
 
   return canvas;
 }
@@ -494,7 +712,7 @@ export function printReceiptInCleanFrame(payment: PaymentView, gym: GymTenant): 
 
   const style = doc.createElement('style');
   style.textContent = `
-    @page { size: auto; margin: 14mm; }
+    @page { size: A4; margin: 12mm; }
     * { box-sizing: border-box; }
     html, body {
       margin: 0;
@@ -507,76 +725,147 @@ export function printReceiptInCleanFrame(payment: PaymentView, gym: GymTenant): 
       -webkit-print-color-adjust: exact;
     }
     .sheet {
-      max-width: 680px;
+      max-width: 780px;
       margin: 0 auto;
-      padding: 24px;
       border: 1px solid #cbd5e1;
-      border-radius: 14px;
+      border-top: 6px solid ${data.isReversal ? '#dc2626' : '#1152d4'};
       background: #ffffff;
+      padding: 28px 32px;
     }
     .head {
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
-      gap: 16px;
-      padding-bottom: 16px;
-      margin-bottom: 14px;
-      border-bottom: 1px dashed #94a3b8;
+      gap: 20px;
+      padding-bottom: 18px;
+      margin-bottom: 20px;
+      border-bottom: 1px solid #cbd5e1;
     }
     .eyebrow {
       font-size: 11px;
-      font-weight: 700;
+      font-weight: 800;
       letter-spacing: 0.08em;
       text-transform: uppercase;
-      color: #1152d4;
-      margin-bottom: 4px;
+      color: ${data.isReversal ? '#dc2626' : '#1152d4'};
+      margin-bottom: 6px;
     }
-    .gym-name { font-size: 20px; font-weight: 800; color: #0f172a; }
-    .gym-sub { font-size: 13px; color: #475569; margin-top: 2px; }
+    .gym-name { font-size: 22px; font-weight: 800; color: #0f172a; }
+    .gym-sub { font-size: 13px; color: #475569; margin-top: 4px; }
     .head-right { text-align: right; }
     .badge {
       display: inline-block;
       padding: 3px 10px;
       border-radius: 999px;
-      font-size: 11px;
-      font-weight: 700;
-      margin-bottom: 4px;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 6px;
     }
     .badge-ok { background: #dcfce7; color: #047857; }
-    .badge-rev { background: #fee2e2; color: #dc2626; }
-    .rec-no { font-family: ui-monospace, Consolas, monospace; font-weight: 700; font-size: 14px; }
-    .rec-date { font-size: 13px; color: #475569; }
-    dl { margin: 0; display: grid; gap: 6px; }
-    .row {
-      display: flex;
-      justify-content: space-between;
+    .badge-rev { background: #fee2e2; color: #b91c1c; }
+    .rec-no { font-family: ui-monospace, Consolas, monospace; font-weight: 700; font-size: 16px; }
+    .rec-date { font-size: 13px; color: #475569; margin-top: 2px; }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
       gap: 16px;
-      padding: 6px 0;
-      border-bottom: 1px solid #f1f5f9;
-      font-size: 14px;
+      margin-bottom: 22px;
     }
-    dt { color: #475569; }
-    dd { margin: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
-    .mono { font-family: ui-monospace, Consolas, monospace; }
-    .total {
-      margin-top: 14px;
-      padding: 12px 14px;
+    .meta-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
       border-radius: 8px;
-      background: #f1f5f9;
-      border: 1px solid #cbd5e1;
+      padding: 14px 16px;
+    }
+    .meta-heading {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: ${data.isReversal ? '#dc2626' : '#1152d4'};
+      margin-bottom: 8px;
+    }
+    .member-name { font-size: 15px; font-weight: 800; margin-bottom: 6px; }
+    .meta-row {
       display: flex;
       justify-content: space-between;
-      font-size: 18px;
+      gap: 10px;
+      font-size: 12px;
+      padding: 2px 0;
+    }
+    .meta-label { color: #64748b; }
+    .meta-val { color: #0f172a; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+    .mono { font-family: ui-monospace, Consolas, monospace; }
+    table.items {
+      width: 100%;
+      border-collapse: collapse;
+      border: 1px solid #cbd5e1;
+      margin-bottom: 18px;
+    }
+    table.items thead th {
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 10px 12px;
+      text-align: left;
+    }
+    table.items thead th.num,
+    table.items tbody td.num { text-align: right; }
+    table.items thead th.idx,
+    table.items tbody td.idx { text-align: center; width: 44px; }
+    table.items tbody td {
+      padding: 14px 12px;
+      border-top: 1px solid #cbd5e1;
+      border-left: 1px solid #e2e8f0;
+      font-size: 13px;
+      vertical-align: top;
+    }
+    table.items tbody td:first-child { border-left: 0; }
+    .item-title { font-weight: 700; color: #0f172a; }
+    .item-note { font-size: 12px; color: #64748b; margin-top: 4px; }
+    .totals-wrap { display: flex; justify-content: flex-end; margin-bottom: 32px; }
+    table.totals { width: 280px; border-collapse: collapse; }
+    table.totals td { padding: 8px 12px; font-size: 13px; }
+    table.totals td:last-child { text-align: right; font-family: ui-monospace, Consolas, monospace; font-weight: 600; }
+    table.totals tr.grand td {
+      background: ${data.isReversal ? '#fef2f2' : '#eff6ff'};
+      border-top: 2px solid ${data.isReversal ? '#dc2626' : '#1152d4'};
+      border-bottom: 1px solid #cbd5e1;
       font-weight: 800;
+      font-size: 15px;
+      padding: 11px 12px;
+    }
+    table.totals tr.grand td:last-child { color: ${data.isReversal ? '#dc2626' : '#1152d4'}; }
+    .foot-grid {
+      display: grid;
+      grid-template-columns: 1fr 200px;
+      gap: 24px;
+      align-items: end;
+      margin-top: 28px;
     }
     .disclaimer {
-      margin-top: 14px;
       padding: 10px 12px;
-      border-radius: 8px;
-      background: #fef3c7;
+      border-radius: 6px;
+      background: #fefce8;
       border: 1px solid #fcd34d;
-      font-size: 12px;
+      font-size: 11px;
       color: #78350f;
+      line-height: 1.45;
+    }
+    .sig-box { text-align: center; padding-top: 32px; }
+    .sig-line { border-top: 1px solid #475569; padding-top: 6px; font-size: 11px; font-weight: 700; color: #334155; }
+    .sig-sub { font-size: 10px; color: #64748b; margin-top: 2px; }
+    .micro-foot {
+      margin-top: 24px;
+      padding-top: 12px;
+      border-top: 1px solid #e2e8f0;
+      text-align: center;
+      font-size: 10px;
+      color: #64748b;
     }
   `;
   doc.head.appendChild(style);
@@ -588,19 +877,19 @@ export function printReceiptInCleanFrame(payment: PaymentView, gym: GymTenant): 
   head.className = 'head';
 
   const headLeft = doc.createElement('div');
-  const eyebrow = doc.createElement('div');
-  eyebrow.className = 'eyebrow';
-  eyebrow.textContent = data.title;
   const gymNameEl = doc.createElement('div');
   gymNameEl.className = 'gym-name';
   gymNameEl.textContent = data.gymName;
   const gymSubEl = doc.createElement('div');
   gymSubEl.className = 'gym-sub';
   gymSubEl.textContent = data.gymSubline;
-  headLeft.append(eyebrow, gymNameEl, gymSubEl);
+  headLeft.append(gymNameEl, gymSubEl);
 
   const headRight = doc.createElement('div');
   headRight.className = 'head-right';
+  const eyebrow = doc.createElement('div');
+  eyebrow.className = 'eyebrow';
+  eyebrow.textContent = data.title;
   const badge = doc.createElement('span');
   badge.className = `badge ${data.isReversal ? 'badge-rev' : 'badge-ok'}`;
   badge.textContent = data.badgeText;
@@ -609,37 +898,135 @@ export function printReceiptInCleanFrame(payment: PaymentView, gym: GymTenant): 
   recNo.textContent = data.receiptNumber;
   const recDate = doc.createElement('div');
   recDate.className = 'rec-date';
-  recDate.textContent = data.dateLabel;
-  headRight.append(badge, recNo, recDate);
-
+  recDate.textContent = `Date: ${data.dateLabel}`;
+  headRight.append(eyebrow, badge, recNo, recDate);
   head.append(headLeft, headRight);
 
-  const dl = doc.createElement('dl');
-  for (const row of data.rows) {
-    const rowEl = doc.createElement('div');
-    rowEl.className = 'row';
-    const dt = doc.createElement('dt');
-    dt.textContent = row.label;
-    const dd = doc.createElement('dd');
-    if (row.mono) dd.className = 'mono';
-    dd.textContent = row.value;
-    rowEl.append(dt, dd);
-    dl.appendChild(rowEl);
+  const makeMetaRow = (label: string, value: string, mono = false) => {
+    const row = doc.createElement('div');
+    row.className = 'meta-row';
+    const lbl = doc.createElement('span');
+    lbl.className = 'meta-label';
+    lbl.textContent = label;
+    const val = doc.createElement('span');
+    val.className = mono ? 'meta-val mono' : 'meta-val';
+    val.textContent = value;
+    row.append(lbl, val);
+    return row;
+  };
+
+  const metaGrid = doc.createElement('div');
+  metaGrid.className = 'meta-grid';
+
+  const billBox = doc.createElement('div');
+  billBox.className = 'meta-box';
+  const billHeading = doc.createElement('div');
+  billHeading.className = 'meta-heading';
+  billHeading.textContent = 'Bill To';
+  const memberNameEl = doc.createElement('div');
+  memberNameEl.className = 'member-name';
+  memberNameEl.textContent = data.memberName;
+  billBox.append(billHeading, memberNameEl, makeMetaRow('Member ID', data.memberCode));
+  if (data.memberPhone) billBox.appendChild(makeMetaRow('Phone', data.memberPhone));
+  if (data.memberEmail) billBox.appendChild(makeMetaRow('Email', data.memberEmail));
+
+  const payBox = doc.createElement('div');
+  payBox.className = 'meta-box';
+  const payHeading = doc.createElement('div');
+  payHeading.className = 'meta-heading';
+  payHeading.textContent = 'Payment Details';
+  payBox.append(
+    payHeading,
+    makeMetaRow('Payment Mode', data.paymentMode),
+    makeMetaRow('Reference / UTR', data.reference, true),
+    makeMetaRow('Recorded By', data.recordedBy),
+    makeMetaRow('Recorded (IST)', data.recordedAt),
+  );
+  metaGrid.append(billBox, payBox);
+
+  const table = doc.createElement('table');
+  table.className = 'items';
+  const thead = doc.createElement('thead');
+  const htr = doc.createElement('tr');
+  for (const [text, cls] of [
+    ['#', 'idx'],
+    ['Description', ''],
+    ['Mode', ''],
+    ['Amount (INR)', 'num'],
+  ]) {
+    const th = doc.createElement('th');
+    if (cls) th.className = cls;
+    th.textContent = text;
+    htr.appendChild(th);
   }
+  thead.appendChild(htr);
 
-  const totalEl = doc.createElement('div');
-  totalEl.className = 'total';
-  const totalLbl = doc.createElement('span');
-  totalLbl.textContent = data.totalLabel;
-  const totalAmt = doc.createElement('span');
-  totalAmt.textContent = data.totalAmount;
-  totalEl.append(totalLbl, totalAmt);
+  const tbody = doc.createElement('tbody');
+  const btr = doc.createElement('tr');
+  const tdIdx = doc.createElement('td');
+  tdIdx.className = 'idx';
+  tdIdx.textContent = '1';
+  const tdDesc = doc.createElement('td');
+  const itemTitle = doc.createElement('div');
+  itemTitle.className = 'item-title';
+  itemTitle.textContent = data.planName;
+  tdDesc.appendChild(itemTitle);
+  if (data.notes) {
+    const itemNote = doc.createElement('div');
+    itemNote.className = 'item-note';
+    itemNote.textContent = `Note: ${data.notes}`;
+    tdDesc.appendChild(itemNote);
+  }
+  const tdMode = doc.createElement('td');
+  tdMode.textContent = data.paymentMode;
+  const tdAmt = doc.createElement('td');
+  tdAmt.className = 'num mono';
+  tdAmt.textContent = data.totalAmount;
+  btr.append(tdIdx, tdDesc, tdMode, tdAmt);
+  tbody.appendChild(btr);
+  table.append(thead, tbody);
 
+  const totalsWrap = doc.createElement('div');
+  totalsWrap.className = 'totals-wrap';
+  const totalsTable = doc.createElement('table');
+  totalsTable.className = 'totals';
+  const subTr = doc.createElement('tr');
+  const subL = doc.createElement('td');
+  subL.textContent = 'Subtotal';
+  const subV = doc.createElement('td');
+  subV.textContent = data.totalAmount;
+  subTr.append(subL, subV);
+  const grandTr = doc.createElement('tr');
+  grandTr.className = 'grand';
+  const grandL = doc.createElement('td');
+  grandL.textContent = data.totalLabel;
+  const grandV = doc.createElement('td');
+  grandV.textContent = data.totalAmount;
+  grandTr.append(grandL, grandV);
+  totalsTable.append(subTr, grandTr);
+  totalsWrap.appendChild(totalsTable);
+
+  const footGrid = doc.createElement('div');
+  footGrid.className = 'foot-grid';
   const disclaimerEl = doc.createElement('div');
   disclaimerEl.className = 'disclaimer';
   disclaimerEl.textContent = data.disclaimer;
+  const sigBox = doc.createElement('div');
+  sigBox.className = 'sig-box';
+  const sigLine = doc.createElement('div');
+  sigLine.className = 'sig-line';
+  sigLine.textContent = 'Authorized Signature';
+  const sigSub = doc.createElement('div');
+  sigSub.className = 'sig-sub';
+  sigSub.textContent = 'FIT SYNC · GYM OS Desk';
+  sigBox.append(sigLine, sigSub);
+  footGrid.append(disclaimerEl, sigBox);
 
-  sheet.append(head, dl, totalEl, disclaimerEl);
+  const microFoot = doc.createElement('div');
+  microFoot.className = 'micro-foot';
+  microFoot.textContent = `Computer-generated invoice • ${data.gymName} • ${data.receiptNumber}`;
+
+  sheet.append(head, metaGrid, table, totalsWrap, footGrid, microFoot);
   doc.body.appendChild(sheet);
 
   win.addEventListener('afterprint', cleanup, { once: true });

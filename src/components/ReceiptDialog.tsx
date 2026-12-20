@@ -113,6 +113,7 @@ export function ReceiptDialog({ payment, gym, onClose }: ReceiptDialogProps) {
       open={Boolean(payment)}
       title={docData?.title ?? 'Payment Receipt'}
       onClose={onClose}
+      wide
       footer={
         <>
           <button type="button" className="btn btn-secondary" onClick={onClose}>
@@ -225,50 +226,122 @@ export function ReceiptDialog({ payment, gym, onClose }: ReceiptDialogProps) {
             </form>
           ) : null}
 
-          <div className="receipt-sheet receipt-print-area">
-            <div className="receipt-head">
+          <div
+            className={`receipt-sheet receipt-print-area invoice-sheet ${
+              docData.isReversal ? 'invoice-reversal' : ''
+            }`}
+          >
+            <div className="invoice-head">
               <div>
-                <div style={{ fontSize: '1.125rem', fontWeight: 800 }}>{docData.gymName}</div>
-                <div style={{ fontSize: '0.84375rem', color: 'var(--text-secondary)' }}>
-                  {docData.gymSubline}
-                </div>
+                <div className="invoice-gym-name">{docData.gymName}</div>
+                <div className="invoice-gym-sub">{docData.gymSubline}</div>
               </div>
-              <div style={{ textAlign: 'end' }}>
+              <div className="invoice-head-right">
+                <div className="invoice-eyebrow">{docData.title}</div>
                 <span
                   className={`badge ${docData.isReversal ? 'badge-danger' : 'badge-success'}`}
                   style={{ marginBlockEnd: '0.25rem' }}
                 >
                   {docData.badgeText}
                 </span>
-                <div className="mono" style={{ fontWeight: 700, fontSize: '0.92rem' }}>
-                  {docData.receiptNumber}
+                <div className="mono invoice-rec-no">{docData.receiptNumber}</div>
+                <div className="invoice-rec-date">Date: {docData.dateLabel}</div>
+              </div>
+            </div>
+
+            <div className="invoice-meta-grid">
+              <div className="invoice-meta-box">
+                <div className="invoice-meta-heading">Bill To</div>
+                <div className="invoice-member-name">{docData.memberName}</div>
+                <div className="invoice-meta-row">
+                  <span>Member ID</span>
+                  <strong className="mono">{docData.memberCode}</strong>
                 </div>
-                <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
-                  {docData.dateLabel}
+                {docData.memberPhone ? (
+                  <div className="invoice-meta-row">
+                    <span>Phone</span>
+                    <strong>{docData.memberPhone}</strong>
+                  </div>
+                ) : null}
+                {docData.memberEmail ? (
+                  <div className="invoice-meta-row">
+                    <span>Email</span>
+                    <strong>{docData.memberEmail}</strong>
+                  </div>
+                ) : null}
+              </div>
+
+              <div className="invoice-meta-box">
+                <div className="invoice-meta-heading">Payment Details</div>
+                <div className="invoice-meta-row">
+                  <span>Mode</span>
+                  <strong>{docData.paymentMode}</strong>
+                </div>
+                <div className="invoice-meta-row">
+                  <span>Reference / UTR</span>
+                  <strong className="mono">{docData.reference}</strong>
+                </div>
+                <div className="invoice-meta-row">
+                  <span>Recorded By</span>
+                  <strong>{docData.recordedBy}</strong>
+                </div>
+                <div className="invoice-meta-row">
+                  <span>Recorded (IST)</span>
+                  <strong>{docData.recordedAt}</strong>
                 </div>
               </div>
             </div>
 
-            <dl className="receipt-rows">
-              {docData.rows.map((row) => (
-                <div key={row.label} className="receipt-row">
-                  <dt>{row.label}</dt>
-                  <dd
-                    className={row.mono ? 'mono' : 'tabular-nums'}
-                    style={row.label === 'Notes' ? { fontWeight: 400 } : undefined}
-                  >
-                    {row.value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-
-            <div className="receipt-total tabular-nums">
-              <span>{docData.totalLabel}</span>
-              <span>{docData.totalAmount}</span>
+            <div className="invoice-table-wrap">
+              <table className="invoice-table">
+                <thead>
+                  <tr>
+                    <th className="invoice-col-idx">#</th>
+                    <th>Description</th>
+                    <th>Mode</th>
+                    <th className="invoice-col-num">Amount (INR)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td className="invoice-col-idx">1</td>
+                    <td>
+                      <div className="invoice-item-title">{docData.planName}</div>
+                      {docData.notes ? (
+                        <div className="invoice-item-note">Note: {docData.notes}</div>
+                      ) : null}
+                    </td>
+                    <td>{docData.paymentMode}</td>
+                    <td className="invoice-col-num mono tabular-nums">{docData.totalAmount}</td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
 
-            <div className="receipt-disclaimer">{docData.disclaimer}</div>
+            <div className="invoice-totals-wrap">
+              <table className="invoice-totals">
+                <tbody>
+                  <tr>
+                    <td>Subtotal</td>
+                    <td className="mono tabular-nums">{docData.totalAmount}</td>
+                  </tr>
+                  <tr className="invoice-grand-row">
+                    <td>{docData.totalLabel}</td>
+                    <td className="mono tabular-nums">{docData.totalAmount}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div className="invoice-foot-grid">
+              <div className="receipt-disclaimer" style={{ marginBlockStart: 0 }}>
+                {docData.disclaimer}
+              </div>
+              <div className="invoice-sig-box">
+                <div className="invoice-sig-line">Authorized Signature</div>
+                <div className="invoice-sig-sub">FIT SYNC · GYM OS Desk</div>
+              </div>
+            </div>
           </div>
         </div>
       ) : null}

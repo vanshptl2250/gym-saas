@@ -3670,6 +3670,236 @@ progress.loading-spinner.loading-spinner-sm:indeterminate {
   color: var(--alert-warn-ink);
 }
 
+/* Structured A4 Business Invoice Preview */
+.invoice-sheet {
+  --invoice-accent: var(--accent);
+  --invoice-accent-soft: var(--accent-soft);
+  border-block-start: 5px solid var(--invoice-accent);
+  padding: 1.4rem 1.5rem;
+}
+
+.invoice-sheet.invoice-reversal {
+  --invoice-accent: var(--danger);
+  --invoice-accent-soft: var(--danger-soft);
+}
+
+.invoice-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding-block-end: 1rem;
+  margin-block-end: 1.1rem;
+  border-block-end: 1px solid var(--border-strong);
+}
+
+.invoice-gym-name {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.invoice-gym-sub {
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  margin-block-start: 0.2rem;
+}
+
+.invoice-head-right {
+  text-align: end;
+}
+
+.invoice-eyebrow {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--invoice-accent);
+  margin-block-end: 0.3rem;
+}
+
+.invoice-rec-no {
+  font-weight: 700;
+  font-size: 0.96rem;
+}
+
+.invoice-rec-date {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.invoice-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+  margin-block-end: 1.1rem;
+}
+
+.invoice-meta-box {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 0.85rem 1rem;
+}
+
+.invoice-meta-heading {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--invoice-accent);
+  margin-block-end: 0.45rem;
+}
+
+.invoice-member-name {
+  font-size: 0.96rem;
+  font-weight: 800;
+  margin-block-end: 0.4rem;
+}
+
+.invoice-meta-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.65rem;
+  font-size: 0.81rem;
+  padding-block: 0.14rem;
+  color: var(--text-secondary);
+}
+
+.invoice-meta-row strong {
+  color: var(--text-primary);
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+.invoice-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  margin-block-end: 0.95rem;
+}
+
+.invoice-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.invoice-table thead th {
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 0.62rem 0.75rem;
+  text-align: start;
+}
+
+.invoice-table tbody td {
+  padding: 0.8rem 0.75rem;
+  border-block-start: 1px solid var(--border-subtle);
+  border-inline-start: 1px solid var(--border-subtle);
+  vertical-align: top;
+}
+
+.invoice-table tbody td:first-child {
+  border-inline-start: 0;
+}
+
+.invoice-col-idx {
+  inline-size: 44px;
+  text-align: center !important;
+}
+
+.invoice-col-num {
+  text-align: end !important;
+  white-space: nowrap;
+}
+
+.invoice-item-title {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.invoice-item-note {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin-block-start: 0.2rem;
+}
+
+.invoice-totals-wrap {
+  display: flex;
+  justify-content: flex-end;
+  margin-block-end: 1.15rem;
+}
+
+.invoice-totals {
+  inline-size: min(100%, 280px);
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.invoice-totals td {
+  padding: 0.45rem 0.7rem;
+}
+
+.invoice-totals td:last-child {
+  text-align: end;
+  font-weight: 600;
+}
+
+.invoice-grand-row td {
+  background: var(--invoice-accent-soft);
+  border-block-start: 2px solid var(--invoice-accent);
+  border-block-end: 1px solid var(--border-strong);
+  font-size: 0.98rem;
+  font-weight: 800;
+  padding: 0.65rem 0.7rem;
+}
+
+.invoice-grand-row td:last-child {
+  color: var(--invoice-accent);
+}
+
+.invoice-foot-grid {
+  display: grid;
+  grid-template-columns: 1fr 190px;
+  gap: 1.25rem;
+  align-items: end;
+}
+
+.invoice-sig-box {
+  text-align: center;
+  padding-block-start: 1.5rem;
+}
+
+.invoice-sig-line {
+  border-block-start: 1px solid var(--border-strong);
+  padding-block-start: 0.35rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.invoice-sig-sub {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  margin-block-start: 0.1rem;
+}
+
+@media (max-width: 600px) {
+  .invoice-meta-grid,
+  .invoice-foot-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .invoice-head-right {
+    text-align: start;
+  }
+}
+
 /* Redesigned Blue Studio Dashboard & Charts */
 .dash-stack {
   display: flex;
