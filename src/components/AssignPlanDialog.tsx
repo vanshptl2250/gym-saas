@@ -182,12 +182,8 @@ export function AssignMembershipDialog({
             : undefined,
         });
 
-        const opened = openGmailCompose(draft.gmailComposeUrl);
-        if (opened) {
-          emailNotice = `Gmail opened with ${recipientEmail} pre-filled — click Send to deliver the confirmation.`;
-        } else {
-          emailNotice = `Plan saved. Popup blocked — open the member receipt to send email to ${recipientEmail} via Gmail.`;
-        }
+        openGmailCompose(draft.gmailComposeUrl);
+        emailNotice = `Gmail opened with ${recipientEmail} pre-filled — click Send to deliver the confirmation.`;
       }
 
       onAssigned(emailNotice);

@@ -27,9 +27,8 @@ export function ReceiptDialog({ payment, gym, onClose }: ReceiptDialogProps) {
   const [recipientEmail, setRecipientEmail] = useState('');
   const [sendingEmail, setSendingEmail] = useState(false);
   const [emailStatus, setEmailStatus] = useState<{
-    tone: 'success' | 'info' | 'error';
+    tone: 'error';
     text: string;
-    gmailUrl?: string;
   } | null>(null);
 
   useEffect(() => {
@@ -78,30 +77,14 @@ export function ReceiptDialog({ payment, gym, onClose }: ReceiptDialogProps) {
     const draft = buildReceiptEmailDraft(payment, gym, cleanEmail);
 
     // Open Gmail synchronously inside the click/submit gesture so popup blockers allow it.
-    const opened = openGmailCompose(draft.gmailComposeUrl);
+    openGmailCompose(draft.gmailComposeUrl);
 
     try {
-      const filename = await downloadReceiptPdf(payment, gym);
-      if (opened) {
-        setEmailStatus({
-          tone: 'success',
-          text: `Downloaded ${filename} and opened Gmail for ${cleanEmail}. Attach the downloaded PDF in Gmail and click Send.`,
-          gmailUrl: draft.gmailComposeUrl,
-        });
-      } else {
-        setEmailStatus({
-          tone: 'info',
-          text: `Downloaded ${filename}. Your browser blocked the popup — click below to open Gmail for ${cleanEmail}, attach the PDF, and click Send.`,
-          gmailUrl: draft.gmailComposeUrl,
-        });
-      }
-    } catch {
+      await downloadReceiptPdf(payment, gym);
+    } catch (err) {
       setEmailStatus({
-        tone: 'info',
-        text: opened
-          ? `Gmail opened for ${cleanEmail}, but the PDF could not download automatically. Click Download PDF below and attach it in Gmail.`
-          : `Click below to open Gmail for ${cleanEmail}, and use Download PDF below to attach the receipt.`,
-        gmailUrl: draft.gmailComposeUrl,
+        tone: 'error',
+        text: err instanceof Error ? err.message : 'Unable to download receipt PDF right now.',
       });
     } finally {
       setSendingEmail(false);
@@ -197,30 +180,8 @@ export function ReceiptDialog({ payment, gym, onClose }: ReceiptDialogProps) {
                 </span>
               </div>
               {emailStatus ? (
-                <div
-                  className={`alert ${
-                    emailStatus.tone === 'success'
-                      ? 'alert-success'
-                      : emailStatus.tone === 'error'
-                        ? 'alert-error'
-                        : 'alert-info'
-                  }`}
-                  role={emailStatus.tone === 'error' ? 'alert' : 'status'}
-                >
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-                    <span>{emailStatus.text}</span>
-                    {emailStatus.gmailUrl ? (
-                      <a
-                        href={emailStatus.gmailUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="btn btn-secondary btn-sm"
-                        style={{ alignSelf: 'flex-start', textDecoration: 'none' }}
-                      >
-                        {emailStatus.tone === 'success' ? 'Open Gmail Again' : 'Open Gmail'}
-                      </a>
-                    ) : null}
-                  </div>
+                <div className="alert alert-error" role="alert">
+                  <span>{emailStatus.text}</span>
                 </div>
               ) : null}
             </form>
