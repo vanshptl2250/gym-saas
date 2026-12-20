@@ -233,6 +233,11 @@ export function App() {
           setGymSuspended(true);
           return;
         }
+        if (accessStatus === 'user_disabled') {
+          await gymService.signOut().catch(() => {});
+          pushToast('error', 'Your staff account has been disabled by your Gym Owner.');
+          return;
+        }
         const pending = await gymService.getPendingWorkspaceSetup?.();
         if (pending) {
           setWorkspacePrompt(pending);

@@ -52,6 +52,13 @@ export const gymService: GymDataService = {
     getActiveService().getPendingWorkspaceSetup?.() ?? Promise.resolve(null),
   signInWithCredentials: (email, password) =>
     getActiveService().signInWithCredentials(email, password),
+  signInWithGoogle: (redirectTo) => {
+    const svc = getActiveService();
+    if (!svc.signInWithGoogle) {
+      throw new ServiceError('VALIDATION', 'Google sign-in is unavailable.');
+    }
+    return svc.signInWithGoogle(redirectTo);
+  },
   signUpOwner: (input) => {
     const svc = getActiveService();
     if (!svc.signUpOwner) {

@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import type { SchemaHealth, WorkspaceSetupPrompt } from '../services/gymService';
 import { gymService, ServiceError } from '../services/serviceManager';
 import type { SessionContext } from '../types/domain';
@@ -25,8 +25,11 @@ export function LoginView({
   onNeedsWorkspaceSetup,
 }: LoginViewProps) {
   const [authTab, setAuthTab] = useState<'signin' | 'signup'>(initialTab);
+  const prevInitialTabRef = useRef<'signin' | 'signup'>(initialTab);
 
   useEffect(() => {
+    if (prevInitialTabRef.current === initialTab) return;
+    prevInitialTabRef.current = initialTab;
     setAuthTab(initialTab);
     setTouched({});
     setErrorMessage(null);
@@ -41,6 +44,7 @@ export function LoginView({
     password?: boolean;
   }>({});
   const [submitting, setSubmitting] = useState(false);
+  const [googleSubmitting, setGoogleSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [schemaHealth, setSchemaHealth] = useState<SchemaHealth>({ ready: true });
@@ -66,6 +70,37 @@ export function LoginView({
     checkSchema();
   }, []);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const search = new URLSearchParams(window.location.search);
+      const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+      const typeParam = (hash.get('type') || search.get('type') || '').toLowerCase();
+      if (typeParam === 'recovery') return;
+
+      const rawError = search.get('error') || hash.get('error');
+      const rawDesc = search.get('error_description') || hash.get('error_description');
+      if (!rawError && !rawDesc) return;
+
+      if (rawError === 'access_denied') {
+        setErrorMessage('Google sign-in was cancelled. You can try again anytime.');
+      } else {
+        setErrorMessage(rawDesc || 'Unable to sign in with Google. Please try again.');
+      }
+
+      const url = new URL(window.location.href);
+      for (const key of ['error', 'error_code', 'error_description']) {
+        url.searchParams.delete(key);
+        hash.delete(key);
+      }
+      const nextHash = hash.toString();
+      url.hash = nextHash ? `#${nextHash}` : '';
+      window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+    } catch {
+      // Ignore URL parsing errors.
+    }
+  }, []);
+
   const emailTrimmed = email.trim();
   const fullNameInvalid = Boolean(touched.fullName) && fullName.trim().length < 2;
   const emailInvalid =
@@ -84,6 +119,27 @@ export function LoginView({
       onSwitchMode(next);
     } else {
       setAuthTab(next);
+    }
+  }
+
+  async function handleGoogleSignIn() {
+    setErrorMessage(null);
+    setInfoMessage(null);
+    setGoogleSubmitting(true);
+    try {
+      if (!gymService.signInWithGoogle) {
+        throw new ServiceError('UNAUTHORIZED', 'Google sign-in is unavailable.');
+      }
+      const redirectTo =
+        typeof window !== 'undefined' ? `${window.location.origin}/desk` : undefined;
+      await gymService.signInWithGoogle(redirectTo);
+    } catch (err) {
+      setGoogleSubmitting(false);
+      setErrorMessage(
+        err instanceof ServiceError
+          ? err.message
+          : 'Unable to start Google sign-in. Please try again.',
+      );
     }
   }
 
@@ -415,7 +471,7 @@ export function LoginView({
               <button
                 type="submit"
                 className="btn btn-primary auth-submit-btn"
-                disabled={submitting || !schemaHealth.ready}
+                disabled={submitting || googleSubmitting || !schemaHealth.ready}
               >
                 {submitting
                   ? authTab === 'signup'
@@ -426,6 +482,44 @@ export function LoginView({
                     : 'Sign in'}
               </button>
             </form>
+
+            <div className="auth-divider" role="separator" aria-label="Or continue with Google">
+              <span>or</span>
+            </div>
+
+            <button
+              type="button"
+              className="auth-google-btn"
+              onClick={handleGoogleSignIn}
+              disabled={submitting || googleSubmitting || !schemaHealth.ready}
+            >
+              <svg
+                className="auth-google-icon"
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path
+                  fill="#4285F4"
+                  d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47a5.54 5.54 0 0 1-2.4 3.63v3.01h3.88c2.27-2.09 3.54-5.17 3.54-8.88Z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M12 24c3.24 0 5.95-1.07 7.94-2.9l-3.88-3.01c-1.07.72-2.45 1.15-4.06 1.15-3.13 0-5.78-2.11-6.73-4.96H1.26v3.11A12 12 0 0 0 12 24Z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M5.27 14.28A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.37-2.28V6.61H1.26A12 12 0 0 0 0 12c0 1.94.46 3.77 1.26 5.39l4.01-3.11Z"
+                />
+                <path
+                  fill="#EA4335"
+                  d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.26 6.61l4.01 3.11c.95-2.85 3.6-4.96 6.73-4.96Z"
+                />
+              </svg>
+              <span>{googleSubmitting ? 'Redirecting to Google…' : 'Continue with Google'}</span>
+            </button>
           </section>
 
           <div className="auth-switch-bar">

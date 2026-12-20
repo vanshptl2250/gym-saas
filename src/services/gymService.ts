@@ -116,6 +116,7 @@ export interface GymDataService {
   getMyGymAccessStatus?(): Promise<'active' | 'suspended' | 'user_disabled' | 'none'>;
   getPendingWorkspaceSetup?(): Promise<WorkspaceSetupPrompt | null>;
   signInWithCredentials(email: string, password: string): Promise<SessionContext>;
+  signInWithGoogle?(redirectTo?: string): Promise<void>;
   signUpOwner?(input: { full_name: string; email: string; password: string }): Promise<SignUpResult>;
   createGymWorkspace?(input: {
     gym_name: string;

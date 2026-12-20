@@ -729,7 +729,10 @@ export class SupabaseGymService implements GymDataService {
       return null;
     }
 
-    const metaName = (authUser.user_metadata?.full_name as string | undefined) ?? '';
+    const metaName =
+      (authUser.user_metadata?.full_name as string | undefined) ??
+      (authUser.user_metadata?.name as string | undefined) ??
+      '';
     return {
       email: authUser.email ?? '',
       suggestedName: metaName,
@@ -768,6 +771,33 @@ export class SupabaseGymService implements GymDataService {
       );
     }
     return session;
+  }
+
+  async signInWithGoogle(redirectTo?: string): Promise<void> {
+    const sb = this.client();
+    this.invalidateAll();
+    const targetRedirect =
+      redirectTo ??
+      (typeof window !== 'undefined' ? `${window.location.origin}/desk` : undefined);
+    const { error } = await sb.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        ...(targetRedirect ? { redirectTo: targetRedirect } : {}),
+        queryParams: {
+          prompt: 'select_account',
+        },
+      },
+    });
+    if (error) {
+      const msg = error.message || '';
+      if (/provider is not enabled|unsupported provider/i.test(msg)) {
+        throw new ServiceError(
+          'UNAUTHORIZED',
+          'Google sign-in is not enabled yet. Enable the Google provider in Supabase Authentication settings.',
+        );
+      }
+      throw new ServiceError('UNAUTHORIZED', msg || 'Unable to start Google sign-in.');
+    }
   }
 
   async signUpOwner(input: {
