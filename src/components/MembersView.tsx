@@ -11,12 +11,15 @@ import { PaymentStatusPill, ValidityStatusBadge } from './Badges';
 import { IconMembers, IconPlus, IconSearch, IconUpload, IconWhatsApp } from './Icons';
 import { PageLoader } from './PageLoader';
 
+const loadExcelImportDialog = () => import('./ExcelImportDialog');
+const loadWhatsAppBroadcastDialog = () => import('./WhatsAppBroadcastDialog');
+
 const ExcelImportDialog = lazy(() =>
-  import('./ExcelImportDialog').then((m) => ({ default: m.ExcelImportDialog })),
+  loadExcelImportDialog().then((m) => ({ default: m.ExcelImportDialog })),
 );
 
 const WhatsAppBroadcastDialog = lazy(() =>
-  import('./WhatsAppBroadcastDialog').then((m) => ({ default: m.WhatsAppBroadcastDialog })),
+  loadWhatsAppBroadcastDialog().then((m) => ({ default: m.WhatsAppBroadcastDialog })),
 );
 
 interface MembersViewProps {
@@ -86,6 +89,20 @@ export function MembersView({
       cancelled = true;
     };
   }, [refreshKey]);
+
+  useEffect(() => {
+    if (!caps.manageMembers) return;
+    const warm = () => {
+      void loadExcelImportDialog();
+      void loadWhatsAppBroadcastDialog();
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(warm, { timeout: 2000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = window.setTimeout(warm, 600);
+    return () => window.clearTimeout(timer);
+  }, [caps.manageMembers]);
 
   const filteredTrialVisitors = useMemo(() => {
     const query = search.trim().toLowerCase();

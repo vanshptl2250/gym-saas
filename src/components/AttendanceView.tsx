@@ -58,6 +58,19 @@ export function AttendanceView({
   const [hasLoaded, setHasLoaded] = useState(false);
 
   useEffect(() => {
+    if (!caps.viewQrPoster) return;
+    const warmQr = () => {
+      void import('qrcode');
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(warmQr, { timeout: 2000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = window.setTimeout(warmQr, 600);
+    return () => window.clearTimeout(timer);
+  }, [caps.viewQrPoster]);
+
+  useEffect(() => {
     let cancelled = false;
     setLoading(!hasLoaded);
     setError(null);

@@ -99,22 +99,28 @@ function prefetchRouteModule(targetRoute: AppRoute) {
       break;
   }
 }
+const loadMemberFormDialog = () => import('./components/MemberFormDialog');
+const loadAssignPlanDialog = () => import('./components/AssignPlanDialog');
+const loadRecordPaymentDialog = () => import('./components/RecordPaymentDialog');
+const loadReceiptDialog = () => import('./components/ReceiptDialog');
+const loadQrCheckinView = () => import('./components/QrCheckinView');
+
 const MemberFormDialog = lazy(() =>
-  import('./components/MemberFormDialog').then((m) => ({ default: m.MemberFormDialog })),
+  loadMemberFormDialog().then((m) => ({ default: m.MemberFormDialog })),
 );
 const AssignMembershipDialog = lazy(() =>
-  import('./components/AssignPlanDialog').then((m) => ({
+  loadAssignPlanDialog().then((m) => ({
     default: m.AssignMembershipDialog,
   })),
 );
 const RecordPaymentDialog = lazy(() =>
-  import('./components/RecordPaymentDialog').then((m) => ({ default: m.RecordPaymentDialog })),
+  loadRecordPaymentDialog().then((m) => ({ default: m.RecordPaymentDialog })),
 );
 const ReceiptDialog = lazy(() =>
-  import('./components/ReceiptDialog').then((m) => ({ default: m.ReceiptDialog })),
+  loadReceiptDialog().then((m) => ({ default: m.ReceiptDialog })),
 );
 const QrCheckinView = lazy(() =>
-  import('./components/QrCheckinView').then((m) => ({ default: m.QrCheckinView })),
+  loadQrCheckinView().then((m) => ({ default: m.QrCheckinView })),
 );
 
 function readQrGymIdFromUrl(): string | null {
@@ -308,16 +314,19 @@ export function App() {
     const onVisibility = () => {
       if (document.visibilityState !== 'visible') return;
       const ageMs = gymService.getDatasetAgeMs?.() ?? null;
-      if (ageMs === null || ageMs >= 5_000) {
-        triggerFullSync(3_000);
+      if (ageMs === null || ageMs >= 30_000) {
+        triggerFullSync(10_000);
       }
     };
 
     const intervalId = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
-        triggerFullSync(9_000);
+        const ageMs = gymService.getDatasetAgeMs?.() ?? null;
+        if (ageMs === null || ageMs >= 55_000) {
+          triggerFullSync(55_000);
+        }
       }
-    }, 10_000);
+    }, 60_000);
 
     window.addEventListener('focus', onVisibility);
     document.addEventListener('visibilitychange', onVisibility);
@@ -378,7 +387,7 @@ export function App() {
       if (document.visibilityState === 'visible') {
         void checkAccess();
       }
-    }, 5000);
+    }, 60_000);
 
     window.addEventListener('focus', onFocusOrVisible);
     document.addEventListener('visibilitychange', onFocusOrVisible);
@@ -393,18 +402,33 @@ export function App() {
   }, [session?.gym.id, session?.user.auth_user_id, pushToast]);
 
   useEffect(() => {
-    if (!sessionKey) return;
-    const warmCoreRoutes = () => {
+    if (!sessionKey || !session) return;
+    const role = session.user.role;
+    const roleCaps = getRoleCapabilities(role);
+    const warmCoreWorkspace = () => {
       prefetchRouteModule('attendance');
       prefetchRouteModule('members');
+      prefetchRouteModule('member-detail');
+      if (roleCaps.managePlans) prefetchRouteModule('plans');
+      if (roleCaps.viewFinancials) prefetchRouteModule('payments');
+      if (roleCaps.viewReports) prefetchRouteModule('reports');
+      if (roleCaps.manageStaff) prefetchRouteModule('staff');
+      if (roleCaps.manageSettings) prefetchRouteModule('settings');
+
+      if (roleCaps.manageMembers) void loadMemberFormDialog();
+      if (roleCaps.assignPlans) void loadAssignPlanDialog();
+      if (roleCaps.recordPayments) {
+        void loadRecordPaymentDialog();
+        void loadReceiptDialog();
+      }
     };
     if (typeof window.requestIdleCallback === 'function') {
-      const id = window.requestIdleCallback(warmCoreRoutes, { timeout: 2500 });
+      const id = window.requestIdleCallback(warmCoreWorkspace, { timeout: 1500 });
       return () => window.cancelIdleCallback(id);
     }
-    const timer = window.setTimeout(warmCoreRoutes, 900);
+    const timer = window.setTimeout(warmCoreWorkspace, 300);
     return () => window.clearTimeout(timer);
-  }, [sessionKey]);
+  }, [sessionKey, session?.user.role]);
 
   const caps = session ? getRoleCapabilities(session.user.role) : null;
   const effectiveRoute: AppRoute =

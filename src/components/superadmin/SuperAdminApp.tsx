@@ -146,9 +146,11 @@ export function SuperAdminApp() {
   useEffect(() => {
     if (!admin) return;
     let timerId: number | undefined;
+    let lastSyncAt = Date.now();
     const scheduleSilentSync = () => {
       if (timerId !== undefined) window.clearTimeout(timerId);
       timerId = window.setTimeout(() => {
+        lastSyncAt = Date.now();
         void loadAdminSnapshot({ silent: true });
       }, 350);
     };
@@ -156,16 +158,18 @@ export function SuperAdminApp() {
     const unsubRealtime = superAdminService.subscribePlatformRealtime(scheduleSilentSync);
 
     const onVisibleOrFocus = () => {
-      if (document.visibilityState === 'visible') {
+      if (document.visibilityState === 'visible' && Date.now() - lastSyncAt >= 15_000) {
+        lastSyncAt = Date.now();
         void loadAdminSnapshot({ silent: true });
       }
     };
 
     const intervalId = window.setInterval(() => {
-      if (document.visibilityState === 'visible') {
+      if (document.visibilityState === 'visible' && Date.now() - lastSyncAt >= 55_000) {
+        lastSyncAt = Date.now();
         void loadAdminSnapshot({ silent: true });
       }
-    }, 10_000);
+    }, 60_000);
 
     window.addEventListener('focus', onVisibleOrFocus);
     document.addEventListener('visibilitychange', onVisibleOrFocus);

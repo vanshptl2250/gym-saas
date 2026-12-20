@@ -24,8 +24,9 @@ import { MemberQuickLookup } from './MemberQuickLookup';
 import { ModalDialog } from './ModalDialog';
 import { PageLoader } from './PageLoader';
 
+const loadWhatsAppBroadcastDialog = () => import('./WhatsAppBroadcastDialog');
 const WhatsAppBroadcastDialog = lazy(() =>
-  import('./WhatsAppBroadcastDialog').then((m) => ({ default: m.WhatsAppBroadcastDialog })),
+  loadWhatsAppBroadcastDialog().then((m) => ({ default: m.WhatsAppBroadcastDialog })),
 );
 
 interface DashboardViewProps {
@@ -123,6 +124,19 @@ export function DashboardView({
         .catch(() => setFallbackMembers([]));
     }
   }, [checkinModalOpen, allMembers.length]);
+
+  useEffect(() => {
+    if (!caps.manageMembers) return;
+    const warm = () => {
+      void loadWhatsAppBroadcastDialog();
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(warm, { timeout: 2000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = window.setTimeout(warm, 600);
+    return () => window.clearTimeout(timer);
+  }, [caps.manageMembers]);
 
   function openCheckinModal() {
     setCheckinDate(getTodayIstIso());
@@ -383,6 +397,8 @@ export function DashboardView({
               <button
                 type="button"
                 className="btn btn-quick-white"
+                onMouseEnter={() => void loadWhatsAppBroadcastDialog()}
+                onFocus={() => void loadWhatsAppBroadcastDialog()}
                 onClick={() => setBroadcastOpen(true)}
               >
                 <IconWhatsApp />
