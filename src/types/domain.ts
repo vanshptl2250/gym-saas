@@ -150,6 +150,7 @@ export interface PaymentView extends Payment {
   member_code: string;
   member_phone: string;
   member_phone_country_code: string;
+  member_email?: string;
   plan_name?: string;
   is_reversed: boolean;
   recorded_by_name: string;

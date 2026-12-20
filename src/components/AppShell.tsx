@@ -84,8 +84,30 @@ export function AppShell({
 
   const currentNavId = activeRoute === 'member-detail' ? 'members' : activeRoute;
   const todayLabel = formatIndiaDate(getTodayIstIso());
+  const dismissedAlertsKey = `gymos:dismissed_desk_alerts:${session.gym.id}`;
+  const [dismissedAlertKeys, setDismissedAlertKeys] = useState<string[]>(() => {
+    try {
+      const raw = window.localStorage.getItem(dismissedAlertsKey);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+    } catch {
+      return [];
+    }
+  });
 
-  const alertMembers = useMemo(
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(dismissedAlertsKey);
+      const parsed = raw ? JSON.parse(raw) : [];
+      setDismissedAlertKeys(
+        Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [],
+      );
+    } catch {
+      setDismissedAlertKeys([]);
+    }
+  }, [dismissedAlertsKey]);
+
+  const rawAlertMembers = useMemo(
     () =>
       caps.manageMembers
         ? quickMembers
@@ -99,6 +121,24 @@ export function AppShell({
         : [],
     [quickMembers, caps.manageMembers, caps.viewFinancials],
   );
+
+  const getAlertKey = (m: MemberSummary) => `${m.id}:${m.validity}:${m.outstanding_dues_paise}`;
+  const dismissedSet = useMemo(() => new Set(dismissedAlertKeys), [dismissedAlertKeys]);
+  const alertMembers = useMemo(
+    () => rawAlertMembers.filter((m) => !dismissedSet.has(getAlertKey(m))),
+    [rawAlertMembers, dismissedSet],
+  );
+
+  function handleClearDeskAlerts() {
+    if (alertMembers.length === 0) return;
+    const next = Array.from(new Set([...dismissedAlertKeys, ...alertMembers.map(getAlertKey)]));
+    setDismissedAlertKeys(next);
+    try {
+      window.localStorage.setItem(dismissedAlertsKey, JSON.stringify(next));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
 
   useEffect(() => {
     const drawer = drawerDialogRef.current;
@@ -415,11 +455,26 @@ export function AppShell({
                   ? `Renewals & Dues (${alertMembers.length})`
                   : `Renewals (${alertMembers.length})`}
               </strong>
-              <span className="badge badge-info">{todayLabel}</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                {alertMembers.length > 0 ? (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    style={{ paddingBlock: '0.15rem', paddingInline: '0.45rem', fontSize: '0.78rem' }}
+                    onClick={handleClearDeskAlerts}
+                  >
+                    Clear all
+                  </button>
+                ) : (
+                  <span className="badge badge-info">{todayLabel}</span>
+                )}
+              </div>
             </div>
             {alertMembers.length === 0 ? (
               <p style={{ margin: '0.5rem 0 0', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                All active memberships are up to date.
+                {rawAlertMembers.length > 0
+                  ? 'All notifications cleared.'
+                  : 'All active memberships are up to date.'}
               </p>
             ) : (
               <div className="popover-list">

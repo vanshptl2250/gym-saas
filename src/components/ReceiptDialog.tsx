@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { buildReceiptEmailDraft, isValidEmailAddress } from '../lib/receiptEmail';
 import {
   buildReceiptDocumentData,
   downloadReceiptPdf,
   printReceiptInCleanFrame,
 } from '../lib/receiptPdf';
+import { getSupabaseClient } from '../services/supabaseClient';
 import type { GymTenant, PaymentView } from '../types/domain';
 import { IconDownload, IconPrinter } from './Icons';
 import { ModalDialog } from './ModalDialog';
@@ -17,6 +19,19 @@ interface ReceiptDialogProps {
 export function ReceiptDialog({ payment, gym, onClose }: ReceiptDialogProps) {
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
+
+  const [emailPanelOpen, setEmailPanelOpen] = useState(false);
+  const [recipientEmail, setRecipientEmail] = useState('');
+  const [sendingEmail, setSendingEmail] = useState(false);
+  const [emailStatus, setEmailStatus] = useState<{ tone: 'success' | 'info' | 'error'; text: string } | null>(null);
+
+  useEffect(() => {
+    setPdfError(null);
+    setEmailPanelOpen(false);
+    setRecipientEmail(payment?.member_email ?? '');
+    setSendingEmail(false);
+    setEmailStatus(null);
+  }, [payment?.id, payment?.member_email]);
 
   const docData = payment ? buildReceiptDocumentData(payment, gym) : null;
 
@@ -42,6 +57,58 @@ export function ReceiptDialog({ payment, gym, onClose }: ReceiptDialogProps) {
     }
   }
 
+  async function handleSendEmail(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!payment || sendingEmail) return;
+    const cleanEmail = recipientEmail.trim().toLowerCase();
+    if (!isValidEmailAddress(cleanEmail)) {
+      setEmailStatus({ tone: 'error', text: 'Enter a valid member email address.' });
+      return;
+    }
+
+    setSendingEmail(true);
+    setEmailStatus(null);
+    const draft = buildReceiptEmailDraft(payment, gym, cleanEmail);
+
+    try {
+      const sb = getSupabaseClient();
+      if (sb) {
+        const { data, error } = await sb.functions.invoke('send-receipt-email', {
+          body: {
+            to: cleanEmail,
+            subject: draft.subject,
+            html: draft.htmlBody,
+            text: draft.textBody,
+            gymName: gym.name,
+          },
+        });
+        if (!error && data?.sent) {
+          setEmailStatus({
+            tone: 'success',
+            text: `Receipt ${payment.receipt_number} sent to ${cleanEmail}.`,
+          });
+          return;
+        }
+      }
+
+      // Fallback when server-side email Edge Function isn't deployed/configured yet:
+      // download PDF receipt and open pre-filled email draft in the default mail client.
+      await downloadReceiptPdf(payment, gym).catch(() => {});
+      window.location.href = draft.mailtoUrl;
+      setEmailStatus({
+        tone: 'info',
+        text: `Opened email draft for ${cleanEmail} and downloaded the receipt PDF. Attach the PDF and click Send.`,
+      });
+    } catch (err) {
+      setEmailStatus({
+        tone: 'error',
+        text: err instanceof Error ? err.message : 'Unable to prepare email receipt right now.',
+      });
+    } finally {
+      setSendingEmail(false);
+    }
+  }
+
   return (
     <ModalDialog
       open={Boolean(payment)}
@@ -51,6 +118,17 @@ export function ReceiptDialog({ payment, gym, onClose }: ReceiptDialogProps) {
         <>
           <button type="button" className="btn btn-secondary" onClick={onClose}>
             Close
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={!payment}
+            onClick={() => {
+              setEmailPanelOpen((prev) => !prev);
+              setEmailStatus(null);
+            }}
+          >
+            {emailPanelOpen ? 'Hide Email' : 'Email Receipt'}
           </button>
           <button
             type="button"
@@ -79,6 +157,60 @@ export function ReceiptDialog({ payment, gym, onClose }: ReceiptDialogProps) {
             <div className="alert alert-error no-print" role="alert">
               <span>{pdfError}</span>
             </div>
+          ) : null}
+
+          {emailPanelOpen ? (
+            <form
+              className="card no-print form-stack"
+              style={{ padding: '0.85rem 1rem', background: 'var(--bg-subtle)', gap: '0.6rem' }}
+              onSubmit={(e) => void handleSendEmail(e)}
+              noValidate
+            >
+              <div className="field">
+                <label htmlFor="receipt-email-to" className="field-label">
+                  Send receipt to member email
+                </label>
+                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <input
+                    id="receipt-email-to"
+                    type="email"
+                    className="field-input"
+                    style={{ flex: '1 1 220px' }}
+                    placeholder="member@example.com"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    value={recipientEmail}
+                    onChange={(e) => {
+                      setRecipientEmail(e.target.value);
+                      if (emailStatus?.tone === 'error') setEmailStatus(null);
+                    }}
+                  />
+                  <button type="submit" className="btn btn-primary btn-sm" disabled={sendingEmail}>
+                    {sendingEmail ? 'Sending…' : 'Send Email'}
+                  </button>
+                </div>
+                {!payment?.member_email ? (
+                  <span className="field-hint">
+                    No email saved on this member profile yet — enter one above to send this receipt.
+                  </span>
+                ) : null}
+              </div>
+              {emailStatus ? (
+                <div
+                  className={`alert ${
+                    emailStatus.tone === 'success'
+                      ? 'alert-success'
+                      : emailStatus.tone === 'error'
+                        ? 'alert-error'
+                        : 'alert-info'
+                  }`}
+                  role={emailStatus.tone === 'error' ? 'alert' : 'status'}
+                >
+                  <span>{emailStatus.text}</span>
+                </div>
+              ) : null}
+            </form>
           ) : null}
 
           <div className="receipt-sheet receipt-print-area">
