@@ -1712,6 +1712,15 @@
   flex-shrink: 0;
 }
 
+.lp-plan-features li.is-locked {
+  color: var(--text-muted);
+  opacity: 0.78;
+}
+
+.lp-plan-features li.is-locked svg {
+  color: var(--danger);
+}
+
 /* About & Contact */
 .lp-about-contact-grid {
   display: grid;

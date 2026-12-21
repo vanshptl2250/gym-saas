@@ -1,12 +1,14 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { triggerOsShortcutDownload } from '../lib/desktopShortcut';
 import { formatInrFromPaise } from '../lib/money';
+import { getPlanTierEntitlements } from '../lib/planFeatures';
 import type { PublicMarketingSection } from '../lib/router';
 import { DEFAULT_PUBLIC_PLANS, publicCatalogService } from '../services/publicCatalogService';
 import type { BillingCycle, PublicBranding, SaasPlan } from '../types/platform';
 import {
   IconAttendance,
   IconCheck,
+  IconClose,
   IconDownload,
   IconMembers,
   IconMenu,
@@ -836,12 +838,44 @@ export function LandingPage({
                       </div>
 
                       <ul className="lp-plan-features">
-                        {plan.features.map((feat) => (
-                          <li key={feat}>
-                            <IconCheck width="15" height="15" />
-                            <span>{feat}</span>
-                          </li>
-                        ))}
+                        {(() => {
+                          const cardEnt = getPlanTierEntitlements(plan.slug);
+                          const matrix = [
+                            { label: 'QR Attendance', on: cardEnt.qrAttendance },
+                            { label: 'Custom Gym Logo', on: cardEnt.customLogo },
+                            { label: 'WhatsApp Broadcast', on: cardEnt.whatsappBroadcast },
+                            { label: 'Reports & Analytics', on: cardEnt.reports },
+                            { label: 'Excel Bulk Import', on: cardEnt.excelImport },
+                          ];
+                          return matrix.map((item) => (
+                            <li key={item.label} className={item.on ? undefined : 'is-locked'}>
+                              {item.on ? (
+                                <IconCheck width="15" height="15" />
+                              ) : (
+                                <IconClose width="15" height="15" />
+                              )}
+                              <span>
+                                {item.label}:{' '}
+                                <strong style={{ color: item.on ? 'var(--success)' : 'var(--danger)' }}>
+                                  {item.on ? 'Included' : 'Locked'}
+                                </strong>
+                              </span>
+                            </li>
+                          ));
+                        })()}
+                        {plan.features
+                          .filter(
+                            (f) =>
+                              !/qr doorway attendance|custom gym logo|whatsapp broadcast|operational revenue reports|excel \/ csv bulk/i.test(
+                                f,
+                              ),
+                          )
+                          .map((feat) => (
+                            <li key={feat}>
+                              <IconCheck width="15" height="15" />
+                              <span>{feat}</span>
+                            </li>
+                          ))}
                       </ul>
 
                       {isBasicTrialCard ? (

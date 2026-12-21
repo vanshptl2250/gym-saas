@@ -7,7 +7,7 @@ import { getRazorpayKeyId, openRazorpayCheckout } from '../services/razorpayServ
 import { gymService, ServiceError } from '../services/serviceManager';
 import type { GymPlanLimits, SessionContext } from '../types/domain';
 import type { BillingCycle, SaasPlan } from '../types/platform';
-import { IconBolt, IconCheck, IconQrCode } from './Icons';
+import { IconBolt, IconCheck, IconClose, IconQrCode } from './Icons';
 import { ModalDialog } from './ModalDialog';
 import { PageLoader } from './PageLoader';
 
@@ -377,11 +377,18 @@ export function MyPlanView({ refreshKey, session, onNotify }: MyPlanViewProps) {
                         fontSize: '0.8rem',
                       }}
                     >
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                        {item.on ? (
+                          <IconCheck width="14" height="14" style={{ color: 'var(--success)', flexShrink: 0 }} />
+                        ) : (
+                          <IconClose width="14" height="14" style={{ color: 'var(--danger)', flexShrink: 0 }} />
+                        )}
                         {item.label === 'QR Attendance' ? <IconQrCode width="14" height="14" /> : null}
-                        {item.label}
+                        <span style={item.on ? undefined : { color: 'var(--text-muted)' }}>
+                          {item.label}
+                        </span>
                       </span>
-                      <span className={`badge ${item.on ? 'badge-success' : 'badge-warning'}`}>
+                      <span className={`badge ${item.on ? 'badge-success' : 'badge-danger'}`}>
                         {item.on ? 'Unlocked' : 'Locked'}
                       </span>
                     </div>
@@ -478,11 +485,15 @@ export function MyPlanView({ refreshKey, session, onNotify }: MyPlanViewProps) {
                       { label: 'Excel Bulk Import', on: cardEnt.excelImport },
                     ];
                     return matrix.map((item) => (
-                      <li key={item.label}>
-                        <IconCheck width="15" height="15" />
+                      <li key={item.label} className={item.on ? undefined : 'is-locked'}>
+                        {item.on ? (
+                          <IconCheck width="15" height="15" />
+                        ) : (
+                          <IconClose width="15" height="15" />
+                        )}
                         <span>
                           {item.label}:{' '}
-                          <strong style={{ color: item.on ? 'var(--success)' : 'var(--text-muted)' }}>
+                          <strong style={{ color: item.on ? 'var(--success)' : 'var(--danger)' }}>
                             {item.on ? 'Included' : 'Locked'}
                           </strong>
                         </span>

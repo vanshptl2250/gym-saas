@@ -201,13 +201,13 @@ export function MembersView({
               disabled={whatsappLocked}
               title={
                 whatsappLocked
-                  ? 'WhatsApp Broadcast is available on Pro and Enterprise plans only'
+                  ? 'WhatsApp Broadcast is available on Enterprise plan only'
                   : undefined
               }
               onClick={() => setBroadcastOpen(true)}
             >
               <IconWhatsApp />
-              <span>{whatsappLocked ? 'WhatsApp (Pro Only)' : 'WhatsApp Broadcast'}</span>
+              <span>{whatsappLocked ? 'WhatsApp (Enterprise Only)' : 'WhatsApp Broadcast'}</span>
             </button>
             <button
               type="button"
@@ -436,7 +436,7 @@ export function MembersView({
                           disabled={whatsappLocked}
                           title={
                             whatsappLocked
-                              ? 'WhatsApp reminders require Pro or Enterprise plan'
+                              ? 'WhatsApp reminders require Enterprise plan'
                               : 'Send expiry reminder on WhatsApp'
                           }
                           aria-label={
@@ -603,7 +603,7 @@ export function MembersView({
                               disabled={whatsappLocked}
                               title={
                                 whatsappLocked
-                                  ? 'WhatsApp reminders require Pro or Enterprise plan'
+                                  ? 'WhatsApp reminders require Enterprise plan'
                                   : 'Message trial visitor on WhatsApp'
                               }
                               onClick={() => {

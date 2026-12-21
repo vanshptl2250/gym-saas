@@ -337,7 +337,7 @@ export function MemberDetailView({
                 disabled={waLocked}
                 title={
                   waLocked
-                    ? 'WhatsApp reminders require Pro or Enterprise plan'
+                    ? 'WhatsApp reminders require Enterprise plan'
                     : undefined
                 }
                 onClick={() => {
@@ -358,7 +358,7 @@ export function MemberDetailView({
                 <IconWhatsApp />
                 <span>
                   {waLocked
-                    ? 'WhatsApp (Pro Only)'
+                    ? 'WhatsApp (Enterprise Only)'
                     : member.validity === 'expired' || member.validity === 'expiring_soon'
                       ? 'Send Expiry WhatsApp'
                       : 'WhatsApp'}

@@ -431,7 +431,7 @@ export function DashboardView({
                 disabled={whatsappLocked}
                 title={
                   whatsappLocked
-                    ? 'WhatsApp Broadcast is available on Pro and Enterprise plans only'
+                    ? 'WhatsApp Broadcast is available on Enterprise plan only'
                     : undefined
                 }
                 onMouseEnter={() => {
@@ -443,7 +443,7 @@ export function DashboardView({
                 onClick={() => setBroadcastOpen(true)}
               >
                 <IconWhatsApp />
-                <span>{whatsappLocked ? 'WhatsApp (Pro Only)' : 'WhatsApp Broadcast'}</span>
+                <span>{whatsappLocked ? 'WhatsApp (Enterprise Only)' : 'WhatsApp Broadcast'}</span>
               </button>
             ) : (
               <button
@@ -630,7 +630,7 @@ export function DashboardView({
                           disabled={whatsappLocked}
                           title={
                             whatsappLocked
-                              ? 'WhatsApp reminders require Pro or Enterprise plan'
+                              ? 'WhatsApp reminders require Enterprise plan'
                               : 'Send expiry reminder on WhatsApp'
                           }
                           aria-label={

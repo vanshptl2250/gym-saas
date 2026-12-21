@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { formatInrFromPaise, parseInrToPaise } from '../../lib/money';
+import { getPlanTierEntitlements } from '../../lib/planFeatures';
 import { superAdminService } from '../../services/superAdminService';
 import type { PlatformSettings, SaasPlan } from '../../types/platform';
-import { IconCheck, IconPlus } from '../Icons';
+import { IconCheck, IconClose, IconPlus } from '../Icons';
 import { ModalDialog } from '../ModalDialog';
 
 interface PlansSectionProps {
@@ -386,12 +387,44 @@ export function PlansSection({
             </div>
 
             <ul className="lp-plan-features" style={{ marginBlockEnd: '1rem' }}>
-              {plan.features.map((f) => (
-                <li key={f}>
-                  <IconCheck width="15" height="15" />
-                  <span>{f}</span>
-                </li>
-              ))}
+              {(() => {
+                const cardEnt = getPlanTierEntitlements(plan.slug);
+                const matrix = [
+                  { label: 'QR Attendance', on: cardEnt.qrAttendance },
+                  { label: 'Custom Gym Logo', on: cardEnt.customLogo },
+                  { label: 'WhatsApp Broadcast', on: cardEnt.whatsappBroadcast },
+                  { label: 'Reports & Analytics', on: cardEnt.reports },
+                  { label: 'Excel Bulk Import', on: cardEnt.excelImport },
+                ];
+                return matrix.map((item) => (
+                  <li key={item.label} className={item.on ? undefined : 'is-locked'}>
+                    {item.on ? (
+                      <IconCheck width="15" height="15" />
+                    ) : (
+                      <IconClose width="15" height="15" />
+                    )}
+                    <span>
+                      {item.label}:{' '}
+                      <strong style={{ color: item.on ? 'var(--success)' : 'var(--danger)' }}>
+                        {item.on ? 'Included' : 'Locked'}
+                      </strong>
+                    </span>
+                  </li>
+                ));
+              })()}
+              {plan.features
+                .filter(
+                  (f) =>
+                    !/qr doorway attendance|custom gym logo|whatsapp broadcast|operational revenue reports|excel \/ csv bulk/i.test(
+                      f,
+                    ),
+                )
+                .map((f) => (
+                  <li key={f}>
+                    <IconCheck width="15" height="15" />
+                    <span>{f}</span>
+                  </li>
+                ))}
             </ul>
 
             {isSuperAdmin ? (

@@ -80,7 +80,6 @@ export const DEFAULT_PUBLIC_PLANS: SaasPlan[] = [
       'Up to 3 gym branches',
       'QR doorway attendance & trial visitor QR',
       'Custom gym logo on desk, invoices & QR',
-      'WhatsApp broadcast & expiry reminders',
       'Operational revenue reports & analytics',
       'Excel / CSV bulk member import',
       'Priority support & role-based access',

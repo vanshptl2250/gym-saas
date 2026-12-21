@@ -22,7 +22,7 @@ test('plan feature entitlements differentiate Free, Basic, Pro, and Enterprise c
   assert.deepEqual(getPlanTierEntitlements('pro'), {
     qrAttendance: true,
     customLogo: true,
-    whatsappBroadcast: true,
+    whatsappBroadcast: false,
     reports: true,
     excelImport: true,
   });

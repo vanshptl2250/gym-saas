@@ -10,13 +10,14 @@ export interface PlanFeatureEntitlements {
 
 export function getPlanTierEntitlements(planSlug?: string | null): PlanFeatureEntitlements {
   const slug = (planSlug ?? '').trim().toLowerCase();
-  const isProOrAbove = slug === 'pro' || slug === 'enterprise';
+  const isEnterprise = slug === 'enterprise';
+  const isProOrAbove = slug === 'pro' || isEnterprise;
   const isBasicOrAbove = isProOrAbove || slug === 'basic';
 
   return {
     qrAttendance: isProOrAbove,
     customLogo: isProOrAbove,
-    whatsappBroadcast: isProOrAbove,
+    whatsappBroadcast: isEnterprise,
     reports: isBasicOrAbove,
     excelImport: isBasicOrAbove,
   };
