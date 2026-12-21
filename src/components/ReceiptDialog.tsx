@@ -193,9 +193,16 @@ export function ReceiptDialog({ payment, gym, onClose }: ReceiptDialogProps) {
             }`}
           >
             <div className="invoice-head">
-              <div>
-                <div className="invoice-gym-name">{docData.gymName}</div>
-                <div className="invoice-gym-sub">{docData.gymSubline}</div>
+              <div className="invoice-head-brand">
+                <img
+                  src={docData.gymLogoUrl || '/images/fitsync-logo.png'}
+                  alt={`${docData.gymName} logo`}
+                  className={docData.gymLogoUrl ? 'invoice-logo-custom' : 'invoice-logo-default'}
+                />
+                <div>
+                  <div className="invoice-gym-name">{docData.gymName}</div>
+                  <div className="invoice-gym-sub">{docData.gymSubline}</div>
+                </div>
               </div>
               <div className="invoice-head-right">
                 <div className="invoice-eyebrow">{docData.title}</div>

@@ -3694,6 +3694,88 @@ progress.loading-spinner.loading-spinner-sm:indeterminate {
   border-block-end: 1px solid var(--border-strong);
 }
 
+.invoice-head-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-inline-size: 0;
+}
+
+.invoice-logo-custom {
+  inline-size: 52px;
+  block-size: 52px;
+  object-fit: contain;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: #ffffff;
+  padding: 3px;
+  flex-shrink: 0;
+}
+
+.invoice-logo-default {
+  inline-size: 62px;
+  block-size: 38px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.brand-logo-img-custom {
+  object-fit: contain !important;
+  border-radius: 6px;
+  background: #ffffff;
+  padding: 2px;
+}
+
+.gym-logo-uploader {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  flex-wrap: wrap;
+}
+
+.gym-logo-preview-box {
+  inline-size: 72px;
+  block-size: 72px;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background: #ffffff;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: 6px;
+  flex-shrink: 0;
+}
+
+.gym-logo-preview-custom {
+  max-inline-size: 100%;
+  max-block-size: 100%;
+  object-fit: contain;
+}
+
+.gym-logo-preview-default {
+  max-inline-size: 100%;
+  max-block-size: 100%;
+  object-fit: contain;
+}
+
+.gym-logo-meta {
+  flex: 1 1 200px;
+  min-inline-size: 0;
+}
+
+.qr-poster-logo {
+  display: block;
+  max-inline-size: 104px;
+  max-block-size: 60px;
+  object-fit: contain;
+  margin: 0 auto 0.5rem;
+  border-radius: 10px;
+}
+
 .invoice-gym-name {
   font-size: 1.25rem;
   font-weight: 800;

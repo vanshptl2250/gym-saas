@@ -16,6 +16,7 @@ export interface ReceiptDocumentData {
   isReversal: boolean;
   gymName: string;
   gymSubline: string;
+  gymLogoUrl?: string | null;
   receiptNumber: string;
   dateLabel: string;
   memberName: string;
@@ -83,6 +84,7 @@ export function buildReceiptDocumentData(payment: PaymentView, gym: GymTenant): 
     isReversal,
     gymName: gym.name,
     gymSubline: `${gym.city} • ${formatPhoneDisplay(gym.phone, gym.phone_country_code)}`,
+    gymLogoUrl: gym.logo_url ?? null,
     receiptNumber: payment.receipt_number,
     dateLabel: formatIndiaDate(payment.payment_date),
     memberName: payment.member_name,
@@ -234,9 +236,12 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
-function loadBrandLogoBestEffort(): Promise<HTMLImageElement | null> {
+function loadSingleImage(src: string, crossOrigin: boolean, timeoutMs: number): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     const img = new Image();
+    if (crossOrigin) {
+      img.crossOrigin = 'anonymous';
+    }
     let settled = false;
     const finish = (val: HTMLImageElement | null) => {
       if (settled) return;
@@ -244,17 +249,31 @@ function loadBrandLogoBestEffort(): Promise<HTMLImageElement | null> {
       window.clearTimeout(timer);
       resolve(val);
     };
-    const timer = window.setTimeout(() => finish(null), 500);
+    const timer = window.setTimeout(() => finish(null), timeoutMs);
     img.onload = () => finish(img.naturalWidth > 0 ? img : null);
     img.onerror = () => finish(null);
-    img.src = '/images/fitsync-logo.png';
+    img.src = src;
   });
+}
+
+async function loadBrandLogoBestEffort(
+  customLogoUrl?: string | null,
+): Promise<{ img: HTMLImageElement; isCustom: boolean } | null> {
+  if (customLogoUrl) {
+    const customImg = await loadSingleImage(customLogoUrl, true, 2500);
+    if (customImg) {
+      return { img: customImg, isCustom: true };
+    }
+  }
+  const fallbackImg = await loadSingleImage('/images/fitsync-logo.png', false, 600);
+  return fallbackImg ? { img: fallbackImg, isCustom: false } : null;
 }
 
 /** Draws a crisp A4 structured HTML-style table invoice onto a high-DPI 2D canvas. */
 export function renderReceiptToCanvas(
   data: ReceiptDocumentData,
   logoImg: HTMLImageElement | null = null,
+  isCustomLogo = false,
 ): HTMLCanvasElement {
   // Exact A4 proportions at ~150 DPI for crisp, sharp PDF rendering
   const canvasWidth = 1240;
@@ -294,8 +313,18 @@ export function renderReceiptToCanvas(
 
   // Header Left: Optional brand logo + Gym Name + Subline
   if (logoImg) {
-    ctx.drawImage(logoImg, 40, 340, 944, 440, padX, y, 112, 52);
-    y += 66;
+    if (isCustomLogo && logoImg.naturalWidth > 0 && logoImg.naturalHeight > 0) {
+      const maxW = 148;
+      const maxH = 60;
+      const scale = Math.min(maxW / logoImg.naturalWidth, maxH / logoImg.naturalHeight);
+      const drawW = Math.max(1, Math.round(logoImg.naturalWidth * scale));
+      const drawH = Math.max(1, Math.round(logoImg.naturalHeight * scale));
+      ctx.drawImage(logoImg, padX, y, drawW, drawH);
+      y += drawH + 16;
+    } else {
+      ctx.drawImage(logoImg, 40, 340, 944, 440, padX, y, 112, 52);
+      y += 66;
+    }
   }
   ctx.textAlign = 'start';
   ctx.textBaseline = 'top';
@@ -637,8 +666,8 @@ export async function generateReceiptPdfAttachment(
   gym: GymTenant,
 ): Promise<{ pdfBytes: Uint8Array<ArrayBuffer>; filename: string; base64: string }> {
   const data = buildReceiptDocumentData(payment, gym);
-  const logoImg = await loadBrandLogoBestEffort();
-  const canvas = renderReceiptToCanvas(data, logoImg);
+  const logoResult = await loadBrandLogoBestEffort(data.gymLogoUrl);
+  const canvas = renderReceiptToCanvas(data, logoResult?.img ?? null, logoResult?.isCustom ?? false);
   const jpegDataUrl = canvas.toDataURL('image/jpeg', 0.94);
   const jpegBytes = decodeDataUrlToBytes(jpegDataUrl);
   const pdfBytes = buildSinglePagePdfFromJpeg(jpegBytes, canvas.width, canvas.height);
@@ -749,6 +778,8 @@ export function printReceiptInCleanFrame(payment: PaymentView, gym: GymTenant): 
       color: ${data.isReversal ? '#dc2626' : '#1152d4'};
       margin-bottom: 6px;
     }
+    .head-brand { display: flex; align-items: center; gap: 14px; }
+    .head-logo { max-width: 72px; max-height: 52px; object-fit: contain; border-radius: 8px; flex-shrink: 0; }
     .gym-name { font-size: 22px; font-weight: 800; color: #0f172a; }
     .gym-sub { font-size: 13px; color: #475569; margin-top: 4px; }
     .head-right { text-align: right; }
@@ -877,13 +908,26 @@ export function printReceiptInCleanFrame(payment: PaymentView, gym: GymTenant): 
   head.className = 'head';
 
   const headLeft = doc.createElement('div');
+  headLeft.className = 'head-brand';
+  let logoToWait: HTMLImageElement | null = null;
+  if (data.gymLogoUrl) {
+    const logoEl = doc.createElement('img');
+    logoEl.className = 'head-logo';
+    logoEl.alt = `${data.gymName} logo`;
+    logoEl.crossOrigin = 'anonymous';
+    logoEl.src = data.gymLogoUrl;
+    headLeft.appendChild(logoEl);
+    if (!logoEl.complete) logoToWait = logoEl;
+  }
+  const headBrandText = doc.createElement('div');
   const gymNameEl = doc.createElement('div');
   gymNameEl.className = 'gym-name';
   gymNameEl.textContent = data.gymName;
   const gymSubEl = doc.createElement('div');
   gymSubEl.className = 'gym-sub';
   gymSubEl.textContent = data.gymSubline;
-  headLeft.append(gymNameEl, gymSubEl);
+  headBrandText.append(gymNameEl, gymSubEl);
+  headLeft.appendChild(headBrandText);
 
   const headRight = doc.createElement('div');
   headRight.className = 'head-right';
@@ -1030,6 +1074,27 @@ export function printReceiptInCleanFrame(payment: PaymentView, gym: GymTenant): 
   doc.body.appendChild(sheet);
 
   win.addEventListener('afterprint', cleanup, { once: true });
+  const triggerPrint = () => {
+    try {
+      win.focus();
+      win.print();
+    } catch {
+      cleanup();
+    }
+  };
+  if (logoToWait) {
+    let printed = false;
+    const once = () => {
+      if (printed) return;
+      printed = true;
+      window.clearTimeout(waitTimer);
+      triggerPrint();
+    };
+    const waitTimer = window.setTimeout(once, 800);
+    logoToWait.addEventListener('load', once, { once: true });
+    logoToWait.addEventListener('error', once, { once: true });
+    return true;
+  }
   try {
     win.focus();
     win.print();

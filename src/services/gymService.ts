@@ -162,7 +162,10 @@ export interface GymDataService {
     phone: string;
     phone_country_code?: string;
     duplicate_checkin_rule?: DuplicateCheckinRule;
+    logo_url?: string | null;
   }): Promise<GymTenant>;
+  uploadGymLogo?(file: File): Promise<GymTenant>;
+  removeGymLogo?(): Promise<GymTenant>;
   createStaffAccount?(input: {
     full_name: string;
     email: string;

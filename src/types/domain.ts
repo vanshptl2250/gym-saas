@@ -20,6 +20,7 @@ export interface GymTenant {
   city: string;
   phone: string;
   phone_country_code: string;
+  logo_url?: string | null;
   timezone: 'Asia/Kolkata';
   currency: 'INR';
   duplicate_checkin_rule: DuplicateCheckinRule;
@@ -113,6 +114,7 @@ export interface QrGymInfo {
   gym_id: string;
   gym_name: string;
   city: string;
+  logo_url?: string | null;
 }
 
 export interface QrCheckinResult {

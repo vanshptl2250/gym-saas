@@ -333,7 +333,11 @@ export function AppShell({
             aria-label={`${session.gym.name} — Go to Dashboard`}
           >
             <span className="brand-badge" aria-hidden="true">
-              <img src="/images/fitsync-logo.png" alt="" className="brand-logo-img" />
+              <img
+                src={session.gym.logo_url || '/images/fitsync-logo.png'}
+                alt=""
+                className={session.gym.logo_url ? 'brand-logo-img brand-logo-img-custom' : 'brand-logo-img'}
+              />
             </span>
             <span className="truncate-line">{session.gym.name}</span>
           </button>
@@ -367,7 +371,11 @@ export function AppShell({
             aria-label="Gym OS — Go to Dashboard"
           >
             <span className="brand-badge" aria-hidden="true">
-              <img src="/images/fitsync-logo.png" alt="" className="brand-logo-img" />
+              <img
+                src={session.gym.logo_url || '/images/fitsync-logo.png'}
+                alt=""
+                className={session.gym.logo_url ? 'brand-logo-img brand-logo-img-custom' : 'brand-logo-img'}
+              />
             </span>
             <div style={{ minInlineSize: 0, textAlign: 'start' }}>
               <div style={{ fontSize: '1.15rem', fontWeight: 800, lineHeight: 1.15 }}>Gym OS</div>
@@ -593,7 +601,11 @@ export function AppShell({
                 aria-label="Gym OS — Go to Dashboard"
               >
                 <span className="brand-badge" aria-hidden="true">
-                  <img src="/images/fitsync-logo.png" alt="" className="brand-logo-img" />
+                  <img
+                    src={session.gym.logo_url || '/images/fitsync-logo.png'}
+                    alt=""
+                    className={session.gym.logo_url ? 'brand-logo-img brand-logo-img-custom' : 'brand-logo-img'}
+                  />
                 </span>
                 <div style={{ minInlineSize: 0, textAlign: 'start' }}>
                   <div style={{ fontWeight: 800 }}>Gym OS</div>

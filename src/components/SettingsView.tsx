@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   DEFAULT_COUNTRY_NAME,
   formatGymLocation,
@@ -46,7 +46,10 @@ export function SettingsView({
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [removingLogo, setRemovingLogo] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -78,6 +81,51 @@ export function SettingsView({
   const isOwner = userRole === 'owner';
   const phoneCheck = normalizePhoneInput(phone, countryCode);
   const phoneError = phoneTouched && !phoneCheck.ok ? `Error: ${phoneCheck.error}` : null;
+
+  async function handleLogoSelected(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setError(null);
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      setError('Please select a PNG, JPG, or WebP image file.');
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setError('Logo image must be 2 MB or smaller.');
+      return;
+    }
+    setUploadingLogo(true);
+    try {
+      const updated = await gymService.uploadGymLogo?.(file);
+      if (updated) {
+        setGym(updated);
+        onNotify('success', 'Gym logo updated across desk, invoices, and QR check-in.');
+        onDataMutated();
+      }
+    } catch (err) {
+      setError(err instanceof ServiceError ? err.message : 'Unable to upload gym logo.');
+    } finally {
+      setUploadingLogo(false);
+    }
+  }
+
+  async function handleRemoveLogo() {
+    setError(null);
+    setRemovingLogo(true);
+    try {
+      const updated = await gymService.removeGymLogo?.();
+      if (updated) {
+        setGym(updated);
+        onNotify('success', 'Custom logo removed. Using default logo.');
+        onDataMutated();
+      }
+    } catch (err) {
+      setError(err instanceof ServiceError ? err.message : 'Unable to remove gym logo.');
+    } finally {
+      setRemovingLogo(false);
+    }
+  }
 
   async function handleSave(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -140,6 +188,58 @@ export function SettingsView({
           ) : null}
 
           <form className="form-stack" onSubmit={handleSave} noValidate>
+            <div className="gym-logo-uploader">
+              <div className="gym-logo-preview-box">
+                <img
+                  src={gym?.logo_url || '/images/fitsync-logo.png'}
+                  alt={gym ? `${gym.name} logo` : 'Gym logo'}
+                  className={gym?.logo_url ? 'gym-logo-preview-custom' : 'gym-logo-preview-default'}
+                />
+              </div>
+              <div className="gym-logo-meta">
+                <div className="field-label" style={{ marginBlockEnd: '0.15rem' }}>
+                  Gym Logo
+                </div>
+                <p className="field-hint" style={{ margin: '0 0 0.55rem' }}>
+                  PNG, JPG, or WebP · Max 2 MB. Shown in desk header, PDF invoices, QR poster, and check-in page.
+                </p>
+                {isOwner ? (
+                  <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      className="visually-hidden"
+                      aria-label="Upload gym logo image"
+                      onChange={(e) => void handleLogoSelected(e)}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      disabled={uploadingLogo || removingLogo}
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      {uploadingLogo
+                        ? 'Uploading…'
+                        : gym?.logo_url
+                          ? 'Change Logo'
+                          : 'Upload Logo'}
+                    </button>
+                    {gym?.logo_url ? (
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        disabled={uploadingLogo || removingLogo}
+                        onClick={() => void handleRemoveLogo()}
+                      >
+                        {removingLogo ? 'Removing…' : 'Remove'}
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            </div>
+
             <div className="field">
               <label htmlFor="set-name" className="field-label">
                 Gym name

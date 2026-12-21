@@ -110,6 +110,20 @@ export const gymService: GymDataService = {
   getReports: (fromDate, toDate) => getActiveService().getReports(fromDate, toDate),
   getGymSettings: () => getActiveService().getGymSettings(),
   updateGymSettings: (patch) => getActiveService().updateGymSettings(patch),
+  uploadGymLogo: (file) => {
+    const svc = getActiveService();
+    if (!svc.uploadGymLogo) {
+      throw new ServiceError('VALIDATION', 'Logo upload is unavailable.');
+    }
+    return svc.uploadGymLogo(file);
+  },
+  removeGymLogo: () => {
+    const svc = getActiveService();
+    if (!svc.removeGymLogo) {
+      throw new ServiceError('VALIDATION', 'Logo removal is unavailable.');
+    }
+    return svc.removeGymLogo();
+  },
   createStaffAccount: (input) => {
     const svc = getActiveService();
     if (!svc.createStaffAccount) {

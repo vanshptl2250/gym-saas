@@ -135,6 +135,8 @@ function normalizeGymRow(row: Record<string, unknown>): GymTenant {
     currency: 'INR',
     duplicate_checkin_rule:
       (row.duplicate_checkin_rule as DuplicateCheckinRule) ?? 'block_same_day',
+    logo_url:
+      typeof row.logo_url === 'string' && row.logo_url.trim() ? row.logo_url.trim() : null,
     created_at: String(row.created_at),
   };
 }
@@ -1743,6 +1745,8 @@ export class SupabaseGymService implements GymDataService {
         gym_id: String(row.gym_id),
         gym_name: String(row.gym_name),
         city: String(row.city ?? 'India'),
+        logo_url:
+          typeof row.logo_url === 'string' && row.logo_url.trim() ? row.logo_url.trim() : null,
       };
     }
 
@@ -1752,6 +1756,7 @@ export class SupabaseGymService implements GymDataService {
         gym_id: session.gym.id,
         gym_name: session.gym.name,
         city: session.gym.city,
+        logo_url: session.gym.logo_url ?? null,
       };
     }
     return null;
@@ -2054,6 +2059,114 @@ export class SupabaseGymService implements GymDataService {
         },
       };
     }
+    return updatedGym;
+  }
+
+  private applyUpdatedGymCache(updatedGym: GymTenant): GymTenant {
+    if (this.cachedSession) {
+      this.cachedSession = { ...this.cachedSession, gym: updatedGym };
+    }
+    if (this.cachedDataset && this.cachedDataset.gymId === updatedGym.id) {
+      this.cachedDataset = {
+        ...this.cachedDataset,
+        data: {
+          ...this.cachedDataset.data,
+          session: { ...this.cachedDataset.data.session, gym: updatedGym },
+        },
+      };
+    }
+    return updatedGym;
+  }
+
+  async uploadGymLogo(file: File): Promise<GymTenant> {
+    const { gym, user } = await this.requireContext();
+    if (user.role !== 'owner') {
+      throw new ServiceError('FORBIDDEN', 'Only a Gym Owner / Admin can upload the gym logo.');
+    }
+
+    const allowedTypes = new Map<string, string>([
+      ['image/png', 'png'],
+      ['image/jpeg', 'jpg'],
+      ['image/webp', 'webp'],
+    ]);
+    const ext = allowedTypes.get(file.type);
+    if (!ext) {
+      throw new ServiceError('VALIDATION', 'Please upload a PNG, JPG, or WebP image.');
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      throw new ServiceError('VALIDATION', 'Logo image must be 2 MB or smaller.');
+    }
+
+    const sb = this.client();
+    const bucket = sb.storage.from('gym-logos');
+    const objectPath = `${gym.id}/logo-${Date.now()}.${ext}`;
+
+    const { error: uploadErr } = await bucket.upload(objectPath, file, {
+      contentType: file.type,
+      cacheControl: '3600',
+      upsert: true,
+    });
+    if (uploadErr) {
+      throw new ServiceError('VALIDATION', uploadErr.message || 'Unable to upload logo image.');
+    }
+
+    const { data: pubData } = bucket.getPublicUrl(objectPath);
+    const publicUrl = pubData.publicUrl;
+
+    const { data, error } = await sb
+      .from('gyms')
+      .update({ logo_url: publicUrl })
+      .eq('id', gym.id)
+      .select('*')
+      .single();
+
+    if (error || !data) {
+      await bucket.remove([objectPath]).catch(() => {});
+      throw mapPgError(error, 'Uploaded image but could not save logo to gym profile.');
+    }
+
+    // Best-effort cleanup of older logo files for this gym so storage stays tidy.
+    const { data: existingFiles } = await bucket.list(gym.id).catch(() => ({ data: null }));
+    if (Array.isArray(existingFiles) && existingFiles.length > 0) {
+      const stalePaths = existingFiles
+        .map((f) => `${gym.id}/${f.name}`)
+        .filter((p) => p !== objectPath);
+      if (stalePaths.length > 0) {
+        await bucket.remove(stalePaths).catch(() => {});
+      }
+    }
+
+    const updatedGym = this.applyUpdatedGymCache(normalizeGymRow(data as Record<string, unknown>));
+    notifyGymMutation(gym.id, { kind: 'dataset' });
+    return updatedGym;
+  }
+
+  async removeGymLogo(): Promise<GymTenant> {
+    const { gym, user } = await this.requireContext();
+    if (user.role !== 'owner') {
+      throw new ServiceError('FORBIDDEN', 'Only a Gym Owner / Admin can remove the gym logo.');
+    }
+
+    const sb = this.client();
+    const { data, error } = await sb
+      .from('gyms')
+      .update({ logo_url: null })
+      .eq('id', gym.id)
+      .select('*')
+      .single();
+
+    if (error || !data) {
+      throw mapPgError(error, 'Unable to remove gym logo.');
+    }
+
+    const bucket = sb.storage.from('gym-logos');
+    const { data: existingFiles } = await bucket.list(gym.id).catch(() => ({ data: null }));
+    if (Array.isArray(existingFiles) && existingFiles.length > 0) {
+      await bucket.remove(existingFiles.map((f) => `${gym.id}/${f.name}`)).catch(() => {});
+    }
+
+    const updatedGym = this.applyUpdatedGymCache(normalizeGymRow(data as Record<string, unknown>));
+    notifyGymMutation(gym.id, { kind: 'dataset' });
     return updatedGym;
   }
 

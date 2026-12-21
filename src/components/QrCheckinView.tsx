@@ -136,7 +136,11 @@ export function QrCheckinView({ gymId }: QrCheckinViewProps) {
         <section className="qr-minimal-card" aria-labelledby="qr-minimal-heading">
           <div className="qr-minimal-brand">
             <span className="brand-badge qr-minimal-badge" aria-hidden="true">
-              <img src="/images/fitsync-logo.png" alt="" className="brand-logo-img" />
+              <img
+                src={gymInfo?.logo_url || '/images/fitsync-logo.png'}
+                alt=""
+                className={gymInfo?.logo_url ? 'brand-logo-img brand-logo-img-custom' : 'brand-logo-img'}
+              />
             </span>
             <h1 id="qr-minimal-heading" className="qr-minimal-gym">
               {loadingGym ? 'Gym Check-in' : gymInfo?.gym_name ?? 'Gym Check-in'}

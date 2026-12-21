@@ -290,6 +290,25 @@ export function App() {
       lastExternalSyncRef.current = now;
       gymService.invalidateCaches?.('dataset');
       setRefreshKey((k) => k + 1);
+      gymService.getSession().then((s) => {
+        if (!s) return;
+        setSession((prev) => {
+          if (
+            prev &&
+            prev.mode === s.mode &&
+            prev.user.auth_user_id === s.user.auth_user_id &&
+            prev.user.role === s.user.role &&
+            prev.gym.name === s.gym.name &&
+            prev.gym.city === s.gym.city &&
+            prev.gym.phone === s.gym.phone &&
+            (prev.gym.logo_url ?? null) === (s.gym.logo_url ?? null) &&
+            prev.gym.duplicate_checkin_rule === s.gym.duplicate_checkin_rule
+          ) {
+            return prev;
+          }
+          return s;
+        });
+      });
     };
 
     const handleAttendanceEvent = (patch?: RemoteAttendancePatch) => {
@@ -487,6 +506,7 @@ export function App() {
           prev.gym.name === s.gym.name &&
           prev.gym.city === s.gym.city &&
           prev.gym.phone === s.gym.phone &&
+          (prev.gym.logo_url ?? null) === (s.gym.logo_url ?? null) &&
           prev.gym.duplicate_checkin_rule === s.gym.duplicate_checkin_rule
         ) {
           return prev;

@@ -68,6 +68,10 @@ async function printQrStandeeInCleanFrame(gym: GymTenant, qrDataUrl: string | nu
       border: 1.5px solid #cbd5e1; border-radius: 18px; text-align: center;
       background: #fff;
     }
+    .standee-logo {
+      display: block; max-width: 112px; max-height: 64px; margin: 0 auto 12px;
+      object-fit: contain; border-radius: 10px;
+    }
     .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #1366f1; }
     h1 { margin: 8px 0 4px; font-size: 24px; font-weight: 800; color: #0f172a; }
     .sub { margin: 0 0 20px; font-size: 13px; color: #475569; }
@@ -79,6 +83,16 @@ async function printQrStandeeInCleanFrame(gym: GymTenant, qrDataUrl: string | nu
 
   const standee = doc.createElement('div');
   standee.className = 'standee';
+  const waitPromises: Promise<void>[] = [];
+  if (gym.logo_url) {
+    const logoEl = doc.createElement('img');
+    logoEl.className = 'standee-logo';
+    logoEl.alt = `${gym.name} logo`;
+    logoEl.crossOrigin = 'anonymous';
+    logoEl.src = gym.logo_url;
+    standee.appendChild(logoEl);
+    waitPromises.push(waitForPrintImage(logoEl));
+  }
   const eyebrow = doc.createElement('div');
   eyebrow.className = 'eyebrow';
   eyebrow.textContent = 'Scan & Check In';
@@ -108,7 +122,8 @@ async function printQrStandeeInCleanFrame(gym: GymTenant, qrDataUrl: string | nu
   standee.append(eyebrow, h1, sub, qrBox, ol);
   doc.body.appendChild(standee);
 
-  await waitForPrintImage(img);
+  waitPromises.push(waitForPrintImage(img));
+  await Promise.all(waitPromises);
   await new Promise<void>((resolve) => {
     win.requestAnimationFrame(() => win.requestAnimationFrame(() => resolve()));
   });
@@ -217,6 +232,13 @@ export function QrPosterDialog({
     >
       <div className="form-stack">
         <div className="receipt-print-area qr-poster-card">
+          {gym.logo_url ? (
+            <img
+              src={gym.logo_url}
+              alt={`${gym.name} logo`}
+              className="qr-poster-logo"
+            />
+          ) : null}
           <div style={{ fontSize: '0.8rem', fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#1366f1' }}>
             Scan &amp; Check In
           </div>
