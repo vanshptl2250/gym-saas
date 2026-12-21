@@ -14,6 +14,7 @@ import {
   isValidEmailAddress,
   openGmailCompose,
 } from '../lib/receiptEmail';
+import { downloadReceiptPdf } from '../lib/receiptPdf';
 import { gymService, ServiceError } from '../services/serviceManager';
 import type { GymTenant, MemberSummary, MembershipPlan, PaymentMethod, UserRole } from '../types/domain';
 import { ModalDialog } from './ModalDialog';
@@ -156,12 +157,28 @@ export function AssignMembershipDialog({
 
     setSaving(true);
     try {
-      await gymService.assignOrRenewMembership({
+      const assignedMembership = await gymService.assignOrRenewMembership({
         member_id: member.id,
         plan_id: selectedPlan.id,
         start_date: startDate,
         initial_payment: initialPaymentPayload,
       });
+
+      let downloadedFilename: string | null = null;
+      if (initialPaymentPayload && gym) {
+        try {
+          const detail = await gymService.getMemberDetail(member.id);
+          const matchedPayment =
+            detail.payments.find(
+              (p) => p.entry_type === 'payment' && p.membership_id === assignedMembership.id,
+            ) ?? detail.payments.find((p) => p.entry_type === 'payment');
+          if (matchedPayment) {
+            downloadedFilename = await downloadReceiptPdf(matchedPayment, gym);
+          }
+        } catch {
+          // Non-fatal: assignment succeeded even if automatic PDF download failed.
+        }
+      }
 
       let emailNotice: string | undefined;
       const recipientEmail = member.email?.trim().toLowerCase() ?? '';
@@ -183,7 +200,11 @@ export function AssignMembershipDialog({
         });
 
         openGmailCompose(draft.gmailComposeUrl);
-        emailNotice = `Gmail opened with ${recipientEmail} pre-filled — click Send to deliver the confirmation.`;
+        emailNotice = downloadedFilename
+          ? `Receipt PDF (${downloadedFilename}) downloaded and Gmail opened with ${recipientEmail} pre-filled.`
+          : `Gmail opened with ${recipientEmail} pre-filled — click Send to deliver the confirmation.`;
+      } else if (downloadedFilename) {
+        emailNotice = `Receipt PDF (${downloadedFilename}) downloaded.`;
       }
 
       onAssigned(emailNotice);
