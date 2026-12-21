@@ -745,6 +745,51 @@ export function LandingPage({
                 </div>
               </div>
 
+              {branding?.trial_enabled !== false ? (
+                <div
+                  className="card"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '1rem',
+                    flexWrap: 'wrap',
+                    padding: '1.15rem 1.4rem',
+                    marginBlockEnd: '1.25rem',
+                    borderColor: 'var(--accent-border)',
+                    background: 'var(--accent-soft)',
+                  }}
+                >
+                  <div style={{ minInlineSize: 0 }}>
+                    <div
+                      style={{
+                        fontSize: '0.72rem',
+                        fontWeight: 800,
+                        letterSpacing: '0.07em',
+                        textTransform: 'uppercase',
+                        color: 'var(--accent-text)',
+                        marginBlockEnd: '0.2rem',
+                      }}
+                    >
+                      {branding?.default_trial_days ?? 14}-Day Free Trial Active
+                    </div>
+                    <div style={{ fontSize: '1.08rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                      Try GYM OS Basic free for {branding?.default_trial_days ?? 14} days
+                    </div>
+                    <div style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', marginBlockStart: '0.15rem' }}>
+                      No payment required today. Create your gym workspace and start managing members immediately.
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => onNavigate('/register?plan=basic')}
+                  >
+                    Start {branding?.default_trial_days ?? 14}-Day Free Trial →
+                  </button>
+                </div>
+              ) : null}
+
               {catalogLoaded && plans.length === 0 ? (
                 <div className="card" style={{ padding: '2rem', textAlign: 'center' }}>
                   <h2 className="card-title" style={{ marginBlockEnd: '0.45rem' }}>
@@ -764,6 +809,9 @@ export function LandingPage({
                     billingCycle === 'yearly' ? plan.yearly_price_paise : plan.monthly_price_paise;
                   const intervalLabel =
                     pricePaise === 0 ? 'free' : billingCycle === 'yearly' ? '/ year' : '/ month';
+                  const trialEnabled = branding?.trial_enabled !== false;
+                  const trialDays = branding?.default_trial_days ?? 14;
+                  const isBasicTrialCard = trialEnabled && plan.slug.toLowerCase() === 'basic';
 
                   return (
                     <article
@@ -796,19 +844,38 @@ export function LandingPage({
                         ))}
                       </ul>
 
-                      <button
-                        type="button"
-                        className={plan.highlighted ? 'btn btn-primary' : 'btn btn-secondary'}
-                        onClick={() => {
-                          if (pricePaise === 0) {
-                            onNavigate(`/register?plan=${encodeURIComponent(plan.slug)}`);
-                          } else {
-                            setCheckoutPlan(plan);
-                          }
-                        }}
-                      >
-                        {pricePaise === 0 ? 'Start Free' : `Choose ${plan.name}`}
-                      </button>
+                      {isBasicTrialCard ? (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                          <button
+                            type="button"
+                            className="btn btn-primary"
+                            onClick={() => onNavigate('/register?plan=basic')}
+                          >
+                            Start {trialDays}-Day Free Trial
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => setCheckoutPlan(plan)}
+                          >
+                            Or buy {plan.name} now
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          className={plan.highlighted ? 'btn btn-primary' : 'btn btn-secondary'}
+                          onClick={() => {
+                            if (pricePaise === 0) {
+                              onNavigate(`/register?plan=${encodeURIComponent(plan.slug)}`);
+                            } else {
+                              setCheckoutPlan(plan);
+                            }
+                          }}
+                        >
+                          {pricePaise === 0 ? 'Start Free' : `Choose ${plan.name}`}
+                        </button>
+                      )}
                     </article>
                   );
                 })}
