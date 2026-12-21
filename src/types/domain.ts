@@ -115,6 +115,7 @@ export interface QrGymInfo {
   gym_name: string;
   city: string;
   logo_url?: string | null;
+  qr_enabled?: boolean;
 }
 
 export interface QrCheckinResult {
@@ -218,6 +219,7 @@ export interface GymPlanLimits {
   max_branches: number;
   subscription_status: string | null;
   trial_ends_at: string | null;
+  qr_attendance_enabled?: boolean;
 }
 
 export interface TrialVisitor {

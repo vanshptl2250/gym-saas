@@ -743,6 +743,8 @@ export class SupabaseGymService implements GymDataService {
       max_branches: Number(raw.max_branches ?? 1),
       subscription_status: raw.subscription_status ? String(raw.subscription_status) : null,
       trial_ends_at: raw.trial_ends_at ? String(raw.trial_ends_at) : null,
+      qr_attendance_enabled:
+        typeof raw.qr_attendance_enabled === 'boolean' ? raw.qr_attendance_enabled : undefined,
     };
   }
 
@@ -1805,6 +1807,7 @@ export class SupabaseGymService implements GymDataService {
         city: String(row.city ?? 'India'),
         logo_url:
           typeof row.logo_url === 'string' && row.logo_url.trim() ? row.logo_url.trim() : null,
+        qr_enabled: typeof row.qr_enabled === 'boolean' ? row.qr_enabled : undefined,
       };
     }
 

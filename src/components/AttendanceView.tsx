@@ -8,6 +8,7 @@ import { patchMemberSummariesWithAttendance } from '../services/projections';
 import { gymService, ServiceError } from '../services/serviceManager';
 import type {
   AttendanceView as AttendanceRecordView,
+  GymPlanLimits,
   GymTenant,
   MemberSummary,
   TrialVisitor,
@@ -54,6 +55,7 @@ export function AttendanceView({
   const [checkinBusy, setCheckinBusy] = useState(false);
   const [unmarkingId, setUnmarkingId] = useState<string | null>(null);
   const [qrOpen, setQrOpen] = useState(false);
+  const [planLimits, setPlanLimits] = useState<GymPlanLimits | null>(null);
 
   const [hasLoaded, setHasLoaded] = useState(false);
 
@@ -78,12 +80,14 @@ export function AttendanceView({
       gymService.listAttendance(),
       gymService.listMembers(),
       gymService.listTrialVisitors?.().catch(() => []) ?? Promise.resolve([]),
+      gymService.getGymPlanLimits?.().catch(() => null) ?? Promise.resolve(null),
     ])
-      .then(([attList, memList, trialList]) => {
+      .then(([attList, memList, trialList, limits]) => {
         if (cancelled) return;
         setAllRecords(attList);
         setMembers(memList);
         setTrialVisitors(trialList);
+        setPlanLimits(limits);
         setHasLoaded(true);
       })
       .catch((err) => {
@@ -197,6 +201,8 @@ export function AttendanceView({
     }
   }
 
+  const qrLocked = Boolean(planLimits && planLimits.qr_attendance_enabled === false);
+
   return (
     <div>
       <div className="page-header">
@@ -208,14 +214,29 @@ export function AttendanceView({
             <button
               type="button"
               className="btn btn-primary"
+              disabled={qrLocked}
+              title={
+                qrLocked
+                  ? 'QR attendance is available on Pro and Enterprise plans only'
+                  : undefined
+              }
               onClick={() => setQrOpen(true)}
             >
               <IconQrCode />
-              <span>Reception QR Code</span>
+              <span>{qrLocked ? 'QR Code (Pro Only)' : 'Reception QR Code'}</span>
             </button>
           </div>
         ) : null}
       </div>
+
+      {qrLocked && caps.viewQrPoster ? (
+        <div className="alert alert-info" role="status" style={{ marginBlockEnd: '1rem' }}>
+          <span>
+            QR attendance is locked on your <strong>{planLimits?.plan_name ?? 'Basic'}</strong> plan. Upgrade to{' '}
+            <strong>Pro</strong> or <strong>Enterprise</strong> to unlock doorway QR check-in. Manual desk check-in remains available below.
+          </span>
+        </div>
+      ) : null}
 
       <section className="card" style={{ marginBlockEnd: '1rem' }} aria-labelledby="att-form-h">
         <div className="card-header" style={{ marginBlockEnd: '0.75rem' }}>
@@ -512,7 +533,7 @@ export function AttendanceView({
       ) : null}
 
       <QrPosterDialog
-        open={qrOpen}
+        open={qrOpen && !qrLocked}
         gym={gym}
         onClose={() => setQrOpen(false)}
         onOpenScanner={onOpenQrScanner}

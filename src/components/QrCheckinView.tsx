@@ -156,6 +156,14 @@ export function QrCheckinView({ gymId }: QrCheckinViewProps) {
                 This check-in QR link is invalid or unavailable. Please scan the latest poster at reception.
               </span>
             </div>
+          ) : !loadingGym && gymInfo && gymInfo.qr_enabled === false ? (
+            <div className="alert alert-info" role="status" style={{ marginBlockStart: '0.5rem' }}>
+              <span>
+                <strong>QR Check-in Unavailable</strong>
+                <br />
+                QR attendance is available on Pro and Enterprise plans only. Please mark your attendance at the reception desk.
+              </span>
+            </div>
           ) : (
             <>
               <div
