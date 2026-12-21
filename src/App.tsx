@@ -39,6 +39,7 @@ const loadPaymentsView = () => import('./components/PaymentsView');
 const loadAttendanceView = () => import('./components/AttendanceView');
 const loadReportsView = () => import('./components/ReportsView');
 const loadStaffView = () => import('./components/StaffView');
+const loadMyPlanView = () => import('./components/MyPlanView');
 const loadSettingsView = () => import('./components/SettingsView');
 
 const MembersView = lazy(() =>
@@ -61,6 +62,9 @@ const ReportsView = lazy(() =>
 );
 const StaffView = lazy(() =>
   loadStaffView().then((m) => ({ default: m.StaffView })),
+);
+const MyPlanView = lazy(() =>
+  loadMyPlanView().then((m) => ({ default: m.MyPlanView })),
 );
 const SettingsView = lazy(() =>
   loadSettingsView().then((m) => ({ default: m.SettingsView })),
@@ -91,6 +95,9 @@ function prefetchRouteModule(targetRoute: AppRoute) {
       break;
     case 'staff':
       void loadStaffView();
+      break;
+    case 'subscription':
+      void loadMyPlanView();
       break;
     case 'settings':
       void loadSettingsView();
@@ -152,6 +159,7 @@ const ROUTE_TITLES: Record<AppRoute, string> = {
   attendance: 'Attendance | GYM OS',
   reports: 'Reports | GYM OS',
   staff: 'Staff Management | GYM OS',
+  subscription: 'My Plan & Upgrade | GYM OS',
   settings: 'Gym Settings | GYM OS',
 };
 
@@ -449,7 +457,10 @@ export function App() {
       if (roleCaps.viewFinancials) prefetchRouteModule('payments');
       if (roleCaps.viewReports) prefetchRouteModule('reports');
       if (roleCaps.manageStaff) prefetchRouteModule('staff');
-      if (roleCaps.manageSettings) prefetchRouteModule('settings');
+      if (roleCaps.manageSettings) {
+        prefetchRouteModule('subscription');
+        prefetchRouteModule('settings');
+      }
 
       if (roleCaps.manageMembers) void loadMemberFormDialog();
       if (roleCaps.assignPlans) void loadAssignPlanDialog();
@@ -844,6 +855,7 @@ export function App() {
                 userRole={session.user.role}
                 onOpenMember={openMemberProfile}
                 onOpenQrScanner={() => openQrScanner(session.gym.id)}
+                onOpenUpgrade={caps?.manageSettings ? () => setRoute('subscription') : undefined}
                 onNotify={pushToast}
                 onDataMutated={() => bumpRefresh()}
               />
@@ -860,6 +872,14 @@ export function App() {
                 userRole={session.user.role}
                 onNotify={pushToast}
                 onDataMutated={() => bumpRefresh()}
+              />
+            ) : null}
+
+            {effectiveRoute === 'subscription' && caps?.manageSettings ? (
+              <MyPlanView
+                refreshKey={refreshKey}
+                session={session}
+                onNotify={pushToast}
               />
             ) : null}
 

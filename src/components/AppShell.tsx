@@ -7,6 +7,7 @@ import { ValidityStatusBadge } from './Badges';
 import {
   IconAttendance,
   IconBell,
+  IconBolt,
   IconClose,
   IconDashboard,
   IconMembers,
@@ -37,6 +38,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'plans', label: 'Membership Plans', shortLabel: 'Plans', icon: <IconPlans /> },
   { id: 'reports', label: 'Reports', shortLabel: 'Reports', icon: <IconReports /> },
   { id: 'staff', label: 'Staff', shortLabel: 'Staff', icon: <IconShield /> },
+  { id: 'subscription', label: 'My Plan', shortLabel: 'My Plan', icon: <IconBolt /> },
   { id: 'settings', label: 'Settings', shortLabel: 'Settings', icon: <IconSettings /> },
 ];
 

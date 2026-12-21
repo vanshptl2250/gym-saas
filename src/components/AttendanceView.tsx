@@ -27,6 +27,7 @@ interface AttendanceViewProps {
   userRole: UserRole;
   onOpenMember: (memberId: string) => void;
   onOpenQrScanner: () => void;
+  onOpenUpgrade?: () => void;
   onNotify: (tone: 'success' | 'error' | 'info', text: string) => void;
   onDataMutated: () => void;
 }
@@ -37,6 +38,7 @@ export function AttendanceView({
   userRole,
   onOpenMember,
   onOpenQrScanner,
+  onOpenUpgrade,
   onNotify,
   onDataMutated,
 }: AttendanceViewProps) {
@@ -230,11 +232,27 @@ export function AttendanceView({
       </div>
 
       {qrLocked && caps.viewQrPoster ? (
-        <div className="alert alert-info" role="status" style={{ marginBlockEnd: '1rem' }}>
+        <div
+          className="alert alert-info"
+          role="status"
+          style={{
+            marginBlockEnd: '1rem',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '0.75rem',
+            flexWrap: 'wrap',
+          }}
+        >
           <span>
             QR attendance is locked on your <strong>{planLimits?.plan_name ?? 'Basic'}</strong> plan. Upgrade to{' '}
             <strong>Pro</strong> or <strong>Enterprise</strong> to unlock doorway QR check-in. Manual desk check-in remains available below.
           </span>
+          {onOpenUpgrade ? (
+            <button type="button" className="btn btn-primary btn-sm" onClick={onOpenUpgrade}>
+              Upgrade Plan →
+            </button>
+          ) : null}
         </div>
       ) : null}
 

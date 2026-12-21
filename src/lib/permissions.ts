@@ -29,6 +29,7 @@ const ALL_ROUTES: ReadonlySet<AppRoute> = new Set([
   'plans',
   'reports',
   'staff',
+  'subscription',
   'settings',
 ]);
 
