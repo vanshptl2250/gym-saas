@@ -2368,6 +2368,12 @@ export class SupabaseGymService implements GymDataService {
     });
 
     if (signUpErr) {
+      if (/already registered|already exists/i.test(signUpErr.message)) {
+        throw new ServiceError(
+          'CONFLICT',
+          'Re-adding a removed staff email or sharing a staff email across gyms requires running supabase/migrations/024_per_gym_staff_accounts.sql once in your Supabase SQL Editor.',
+        );
+      }
       throw new ServiceError('VALIDATION', signUpErr.message);
     }
     if (
