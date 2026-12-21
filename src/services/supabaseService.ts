@@ -817,22 +817,84 @@ export class SupabaseGymService implements GymDataService {
 
   async signInWithCredentials(email: string, password: string): Promise<SessionContext> {
     const sb = this.client();
+    const cleanEmail = email.trim().toLowerCase();
     this.invalidateAll();
     const { data, error } = await sb.auth.signInWithPassword({
-      email: email.trim(),
+      email: cleanEmail,
       password,
     });
-    if (error || !data.user) {
-      throw new ServiceError('UNAUTHORIZED', error?.message ?? 'Invalid email or password.');
-    }
-    const session = await this.getSession();
-    if (!session) {
+
+    if (!error && data.user) {
+      const session = await this.getSession();
+      if (session) {
+        return session;
+      }
+      // If the primary auth email has no active gym profile (e.g. previously removed staff),
+      // check whether a scoped per-gym staff login matches this exact email + password.
+      let resolvedEmail: unknown = null;
+      try {
+        const res = await sb.rpc('resolve_staff_auth_email', {
+          p_email: cleanEmail,
+          p_password: password,
+        });
+        resolvedEmail = res.data;
+      } catch {
+        resolvedEmail = null;
+      }
+      if (typeof resolvedEmail === 'string' && resolvedEmail && resolvedEmail !== cleanEmail) {
+        await sb.auth.signOut().catch(() => {});
+        this.invalidateAll();
+        const retry = await sb.auth.signInWithPassword({
+          email: resolvedEmail,
+          password,
+        });
+        if (!retry.error && retry.data.user) {
+          const retrySession = await this.getSession();
+          if (retrySession) {
+            return retrySession;
+          }
+        }
+      }
       throw new ServiceError(
         'NOT_FOUND',
         'Signed in, but this user does not have a gym workspace yet.',
       );
     }
-    return session;
+
+    // Primary email failed (e.g. same email exists in another gym with a different password).
+    // Check password-verified per-gym staff login resolver before failing.
+    let resolvedEmail: unknown = null;
+    let resolveErr: unknown = null;
+    try {
+      const res = await sb.rpc('resolve_staff_auth_email', {
+        p_email: cleanEmail,
+        p_password: password,
+      });
+      resolvedEmail = res.data;
+      resolveErr = res.error;
+    } catch {
+      resolvedEmail = null;
+      resolveErr = true;
+    }
+
+    if (!resolveErr && typeof resolvedEmail === 'string' && resolvedEmail && resolvedEmail !== cleanEmail) {
+      const retry = await sb.auth.signInWithPassword({
+        email: resolvedEmail,
+        password,
+      });
+      if (!retry.error && retry.data.user) {
+        const retrySession = await this.getSession();
+        if (retrySession) {
+          return retrySession;
+        }
+        throw new ServiceError(
+          'NOT_FOUND',
+          'Signed in, but this user does not have a gym workspace yet.',
+        );
+      }
+    }
+
+    throw new ServiceError('UNAUTHORIZED', error?.message ?? 'Invalid email or password.');
   }
 
   async signInWithGoogle(redirectTo?: string): Promise<void> {
@@ -2257,8 +2319,36 @@ export class SupabaseGymService implements GymDataService {
       throw new ServiceError('VALIDATION', 'Password must be at least 6 characters.');
     }
 
-    const ephemeral = createEphemeralAuthClient();
     const sb = this.client();
+
+    // Primary path: atomic per-gym RPC that allows reusing the same staff email
+    // across separate gym profiles as completely independent staff logins.
+    const { data: directProfile, error: directErr } = await sb.rpc('create_staff_account', {
+      p_full_name: cleanName,
+      p_email: cleanEmail,
+      p_password: input.password,
+      p_role: role,
+    });
+
+    if (!directErr && directProfile) {
+      const createdProfile = directProfile as UserProfile;
+      this.commitCacheMutation(gym.id, (prev) => ({
+        ...prev,
+        staff: [...prev.staff, createdProfile],
+      }));
+      return createdProfile;
+    }
+
+    if (directErr && directErr.code !== 'PGRST202') {
+      const msg = directErr.message?.toLowerCase() ?? '';
+      if (msg.includes('already registered') || msg.includes('already exists')) {
+        throw new ServiceError('CONFLICT', directErr.message);
+      }
+      throw mapPgError(directErr, 'Unable to create staff account.');
+    }
+
+    // Legacy fallback if migration 024_per_gym_staff_accounts.sql has not been applied yet.
+    const ephemeral = createEphemeralAuthClient();
     if (!ephemeral) {
       throw new ServiceError('VALIDATION', 'Supabase auth is not configured.');
     }
@@ -2278,7 +2368,7 @@ export class SupabaseGymService implements GymDataService {
     ) {
       throw new ServiceError(
         'CONFLICT',
-        'An account with this email already exists. Use a different email for this staff account.',
+        'To add the same staff email in multiple gym profiles, run supabase/migrations/024_per_gym_staff_accounts.sql in your Supabase SQL Editor.',
       );
     }
 
@@ -2467,7 +2557,10 @@ export class SupabaseGymService implements GymDataService {
           throw mapPgError(rowErr, 'Unable to update staff profile.');
         }
         updated = rowData as UserProfile;
-      } else if (rpcErr.message?.toLowerCase().includes('already exists')) {
+      } else if (
+        rpcErr.message?.toLowerCase().includes('already exists') ||
+        rpcErr.message?.toLowerCase().includes('already registered')
+      ) {
         throw new ServiceError('CONFLICT', rpcErr.message);
       } else if (rpcErr.code === '23514') {
         throw new ServiceError(
