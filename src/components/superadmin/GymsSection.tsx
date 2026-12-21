@@ -39,6 +39,65 @@ interface GymsSectionProps {
   onMutated: () => void;
 }
 
+function getGymTrialDisplay(gym: PlatformGymRecord): {
+  isTrial: boolean;
+  isExpired: boolean;
+  subLabel: string;
+  subTone: 'badge-success' | 'badge-info' | 'badge-warning' | 'badge-danger';
+  accountDeactivated: boolean;
+} {
+  const isTrial = gym.subscription_status === 'trialing';
+  let isExpired = false;
+  let daysLeft: number | null = null;
+  if (isTrial && gym.trial_ends_at) {
+    const endMs = Date.parse(gym.trial_ends_at);
+    if (Number.isFinite(endMs)) {
+      const diffMs = endMs - Date.now();
+      if (diffMs <= 0) {
+        isExpired = true;
+      } else {
+        daysLeft = Math.max(1, Math.ceil(diffMs / 86_400_000));
+      }
+    }
+  }
+  const accountDeactivated = gym.account_status === 'suspended' || isExpired;
+
+  if (isTrial && isExpired) {
+    return {
+      isTrial: true,
+      isExpired: true,
+      subLabel: 'Trial Expired',
+      subTone: 'badge-danger',
+      accountDeactivated,
+    };
+  }
+  if (isTrial) {
+    return {
+      isTrial: true,
+      isExpired: false,
+      subLabel: daysLeft !== null ? `Trial · ${daysLeft}d left` : 'Trial',
+      subTone: 'badge-info',
+      accountDeactivated,
+    };
+  }
+  if (gym.subscription_status === 'active') {
+    return {
+      isTrial: false,
+      isExpired: false,
+      subLabel: 'Active',
+      subTone: 'badge-success',
+      accountDeactivated,
+    };
+  }
+  return {
+    isTrial: false,
+    isExpired: false,
+    subLabel: formatPlatformLabel(gym.subscription_status),
+    subTone: 'badge-warning',
+    accountDeactivated,
+  };
+}
+
 export function GymsSection({
   gyms,
   plans,
@@ -202,6 +261,8 @@ export function GymsSection({
     if (!confirmToggle) return;
     const nextStatus: GymAccountStatus =
       confirmToggle.account_status === 'active' ? 'suspended' : 'active';
+    const reactivatingExpiredTrial =
+      nextStatus === 'active' && getGymTrialDisplay(confirmToggle).isExpired;
     setToggling(true);
     try {
       await superAdminService.updateGym({
@@ -210,7 +271,7 @@ export function GymsSection({
         city: confirmToggle.city,
         accountStatus: nextStatus,
         subscriptionPlanId: confirmToggle.subscription_plan_id,
-        subscriptionStatus: confirmToggle.subscription_status,
+        subscriptionStatus: reactivatingExpiredTrial ? 'active' : confirmToggle.subscription_status,
         billingCycle: confirmToggle.billing_cycle,
       });
       onNotify(
@@ -231,11 +292,11 @@ export function GymsSection({
     setDeleting(true);
     try {
       await superAdminService.deleteGym(confirmDelete.id);
-      onNotify('success', `Deleted ${confirmDelete.name}.`);
+      onNotify('success', `Removed ${confirmDelete.name} from display (data preserved in database).`);
       setConfirmDelete(null);
       onMutated();
     } catch (err) {
-      onNotify('error', err instanceof Error ? err.message : 'Unable to delete gym.');
+      onNotify('error', err instanceof Error ? err.message : 'Unable to remove gym from display.');
     } finally {
       setDeleting(false);
     }
@@ -334,7 +395,7 @@ export function GymsSection({
                 <div className="kpi-float-row">
                   <strong className="kpi-float-value">{detailGym.plan_name}</strong>
                   <span className="kpi-float-delta delta-neutral">
-                    {formatPlatformLabel(detailGym.subscription_status)} ·{' '}
+                    {getGymTrialDisplay(detailGym).subLabel} ·{' '}
                     {formatPlatformLabel(detailGym.billing_cycle)}
                   </span>
                 </div>
@@ -351,10 +412,12 @@ export function GymsSection({
                   <strong
                     className="kpi-float-value"
                     style={{
-                      color: detailGym.account_status === 'active' ? 'var(--success)' : 'var(--danger)',
+                      color: getGymTrialDisplay(detailGym).accountDeactivated
+                        ? 'var(--danger)'
+                        : 'var(--success)',
                     }}
                   >
-                    {formatPlatformLabel(detailGym.account_status)}
+                    {getGymTrialDisplay(detailGym).accountDeactivated ? 'Deactivated' : 'Active'}
                   </strong>
                   <span className="kpi-float-delta delta-neutral">
                     Joined {formatIndiaDate(detailGym.created_at.slice(0, 10))}
@@ -499,8 +562,8 @@ export function GymsSection({
                   onChange={(e) => setSubFilter(e.target.value as 'all' | GymSubscriptionStatus)}
                 >
                   <option value="all">All sub statuses</option>
-                  <option value="active">Active</option>
-                  <option value="trialing">Trialing</option>
+                  <option value="active">Active (Purchased)</option>
+                  <option value="trialing">Trial</option>
                   <option value="past_due">Past Due</option>
                   <option value="cancelled">Cancelled</option>
                 </select>
@@ -512,7 +575,7 @@ export function GymsSection({
                 >
                   <option value="all">All accounts</option>
                   <option value="active">Active</option>
-                  <option value="suspended">Suspended</option>
+                  <option value="suspended">Deactivated</option>
                 </select>
               </form>
             </search>
@@ -546,7 +609,9 @@ export function GymsSection({
                     </td>
                   </tr>
                 ) : (
-                  filteredGyms.map((g) => (
+                  filteredGyms.map((g) => {
+                    const statusInfo = getGymTrialDisplay(g);
+                    return (
                     <tr key={g.id}>
                       <th scope="row">
                         <button
@@ -568,13 +633,13 @@ export function GymsSection({
                         {g.member_count}
                       </td>
                       <td data-label="Sub Status">
-                        <span className={`badge ${g.subscription_status === 'active' ? 'badge-success' : g.subscription_status === 'trialing' ? 'badge-info' : 'badge-warning'}`}>
-                          {formatPlatformLabel(g.subscription_status)}
+                        <span className={`badge ${statusInfo.subTone}`}>
+                          {statusInfo.subLabel}
                         </span>
                       </td>
                       <td data-label="Account Status">
-                        <span className={`badge ${g.account_status === 'active' ? 'badge-success' : 'badge-danger'}`}>
-                          {formatPlatformLabel(g.account_status)}
+                        <span className={`badge ${statusInfo.accountDeactivated ? 'badge-danger' : 'badge-success'}`}>
+                          {statusInfo.accountDeactivated ? 'Deactivated' : 'Active'}
                         </span>
                       </td>
                       <td data-label="Actions" className="num-col">
@@ -599,11 +664,11 @@ export function GymsSection({
                                 type="button"
                                 className="btn btn-ghost btn-sm"
                                 style={{
-                                  color: g.account_status === 'active' ? 'var(--danger)' : 'var(--success)',
+                                  color: statusInfo.accountDeactivated ? 'var(--success)' : 'var(--danger)',
                                 }}
                                 onClick={() => setConfirmToggle(g)}
                               >
-                                {g.account_status === 'active' ? 'Suspend' : 'Reactivate'}
+                                {statusInfo.accountDeactivated ? 'Activate' : 'Suspend'}
                               </button>
                               <button
                                 type="button"
@@ -618,7 +683,8 @@ export function GymsSection({
                         </div>
                       </td>
                     </tr>
-                  ))
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -922,10 +988,10 @@ export function GymsSection({
         </p>
       </ModalDialog>
 
-      {/* Delete Gym Confirmation Dialog */}
+      {/* Soft Delete (Hide from Display) Confirmation Dialog */}
       <ModalDialog
         open={Boolean(confirmDelete)}
-        title={confirmDelete ? `Delete ${confirmDelete.name}?` : 'Delete gym?'}
+        title={confirmDelete ? `Remove ${confirmDelete.name} from display?` : 'Remove gym?'}
         onClose={() => !deleting && setConfirmDelete(null)}
         allowLightDismiss={!deleting}
         footer={
@@ -944,13 +1010,13 @@ export function GymsSection({
               disabled={deleting}
               onClick={() => void handleDeleteConfirm()}
             >
-              {deleting ? 'Deleting…' : 'Confirm Delete'}
+              {deleting ? 'Removing…' : 'Remove from Display'}
             </button>
           </>
         }
       >
         <p style={{ margin: 0 }}>
-          This permanently deletes <strong>{confirmDelete?.name}</strong> along with its staff profiles, members, plans, attendance, and payment records. This action cannot be undone.
+          This removes <strong>{confirmDelete?.name}</strong> from the Platform Admin display list only. All gym records, members, receipts, and payments remain <strong>safely stored in the database</strong>.
         </p>
       </ModalDialog>
     </div>
