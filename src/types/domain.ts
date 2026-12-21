@@ -222,6 +222,9 @@ export interface GymPlanLimits {
   trial_ends_at: string | null;
   qr_attendance_enabled?: boolean;
   custom_logo_enabled?: boolean;
+  whatsapp_broadcast_enabled?: boolean;
+  reports_enabled?: boolean;
+  excel_import_enabled?: boolean;
 }
 
 export interface TrialVisitor {

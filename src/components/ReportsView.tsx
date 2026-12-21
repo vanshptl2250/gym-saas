@@ -2,19 +2,24 @@ import { useEffect, useState } from 'react';
 import { addDaysToIsoDate, formatIndiaDate, getTodayIstIso } from '../lib/date';
 import { formatInrFromPaise } from '../lib/money';
 import { formatPaymentMethod } from '../lib/paymentMethod';
+import { resolveGymEntitlements } from '../lib/planFeatures';
 import type { ReportsSnapshot } from '../services/gymService';
 import { gymService, ServiceError } from '../services/serviceManager';
+import type { GymPlanLimits } from '../types/domain';
+import { IconShield } from './Icons';
 import { PageLoader } from './PageLoader';
 
 interface ReportsViewProps {
   refreshKey: number;
+  onOpenUpgrade?: () => void;
 }
 
-export function ReportsView({ refreshKey }: ReportsViewProps) {
+export function ReportsView({ refreshKey, onOpenUpgrade }: ReportsViewProps) {
   const today = getTodayIstIso();
   const [fromDate, setFromDate] = useState(addDaysToIsoDate(today, -30));
   const [toDate, setToDate] = useState(today);
   const [snapshot, setSnapshot] = useState<ReportsSnapshot | null>(null);
+  const [planLimits, setPlanLimits] = useState<GymPlanLimits | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -23,17 +28,28 @@ export function ReportsView({ refreshKey }: ReportsViewProps) {
     setLoading(!snapshot);
     setError(null);
     gymService
-      .getReports(fromDate, toDate)
-      .then((res) => {
-        if (!cancelled) setSnapshot(res);
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setError(err instanceof ServiceError ? err.message : 'Unable to compute report.');
+      .getGymPlanLimits?.()
+      .catch(() => null)
+      .then((limits) => {
+        if (cancelled) return;
+        setPlanLimits(limits ?? null);
+        if (limits && !resolveGymEntitlements(limits).reports) {
+          setLoading(false);
+          return;
         }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
+        return gymService
+          .getReports(fromDate, toDate)
+          .then((res) => {
+            if (!cancelled) setSnapshot(res);
+          })
+          .catch((err) => {
+            if (!cancelled) {
+              setError(err instanceof ServiceError ? err.message : 'Unable to compute report.');
+            }
+          })
+          .finally(() => {
+            if (!cancelled) setLoading(false);
+          });
       });
     return () => {
       cancelled = true;
@@ -48,6 +64,36 @@ export function ReportsView({ refreshKey }: ReportsViewProps) {
     }
     setFromDate(addDaysToIsoDate(today, -daysBack));
     setToDate(today);
+  }
+
+  const reportsLocked = Boolean(planLimits && !resolveGymEntitlements(planLimits).reports);
+
+  if (!loading && reportsLocked) {
+    return (
+      <div>
+        <div className="page-header">
+          <div>
+            <h1 className="page-title">Operational Reports</h1>
+          </div>
+        </div>
+        <section className="card" style={{ padding: '2rem', textAlign: 'center' }}>
+          <div style={{ display: 'inline-flex', color: 'var(--accent)', marginBlockEnd: '0.6rem' }} aria-hidden="true">
+            <IconShield />
+          </div>
+          <h2 className="card-title" style={{ marginBlockEnd: '0.45rem' }}>
+            Reports &amp; Analytics are locked on {planLimits?.plan_name ?? 'Basic'}
+          </h2>
+          <p style={{ margin: '0 auto 1.15rem', maxInlineSize: '50ch', color: 'var(--text-secondary)' }}>
+            Upgrade to the <strong>Pro</strong> or <strong>Enterprise</strong> plan to unlock revenue reports, payment mode breakdowns, and date-range operational analytics.
+          </p>
+          {onOpenUpgrade ? (
+            <button type="button" className="btn btn-primary" onClick={onOpenUpgrade}>
+              Upgrade Plan →
+            </button>
+          ) : null}
+        </section>
+      </div>
+    );
   }
 
   return (

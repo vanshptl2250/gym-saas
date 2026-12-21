@@ -3,6 +3,7 @@ import { formatIndiaDate, formatIndiaTime } from '../lib/date';
 import { formatInrFromPaise } from '../lib/money';
 import { getRoleCapabilities } from '../lib/permissions';
 import { formatPhoneDisplay } from '../lib/phone';
+import { resolveGymEntitlements } from '../lib/planFeatures';
 import { buildMembershipReminderMessage, openWhatsAppChat } from '../lib/whatsapp';
 import { patchMemberSummariesWithAttendance } from '../services/projections';
 import { gymService, ServiceError } from '../services/serviceManager';
@@ -157,6 +158,9 @@ export function MembersView({
   const liveMemberCount = allMembers.length;
   const maxMembers = planLimits?.max_members ?? null;
   const memberLimitReached = maxMembers !== null && liveMemberCount >= maxMembers;
+  const entitlements = resolveGymEntitlements(planLimits);
+  const whatsappLocked = !entitlements.whatsappBroadcast;
+  const excelLocked = !entitlements.excelImport;
 
   const totalFiltered = members.length;
   const totalPages = Math.max(1, Math.ceil(totalFiltered / pageSize));
@@ -191,23 +195,35 @@ export function MembersView({
         </div>
         {caps.manageMembers ? (
           <div className="header-actions">
-            <button type="button" className="btn btn-secondary" onClick={() => setBroadcastOpen(true)}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={whatsappLocked}
+              title={
+                whatsappLocked
+                  ? 'WhatsApp Broadcast is available on Pro and Enterprise plans only'
+                  : undefined
+              }
+              onClick={() => setBroadcastOpen(true)}
+            >
               <IconWhatsApp />
-              <span>WhatsApp Broadcast</span>
+              <span>{whatsappLocked ? 'WhatsApp (Pro Only)' : 'WhatsApp Broadcast'}</span>
             </button>
             <button
               type="button"
               className="btn btn-secondary"
-              disabled={memberLimitReached}
+              disabled={memberLimitReached || excelLocked}
               title={
-                memberLimitReached
-                  ? `Member limit reached (${liveMemberCount}/${maxMembers}) on ${planLimits?.plan_name ?? 'current'} plan`
-                  : undefined
+                excelLocked
+                  ? 'Excel bulk import is available on Basic, Pro, and Enterprise plans'
+                  : memberLimitReached
+                    ? `Member limit reached (${liveMemberCount}/${maxMembers}) on ${planLimits?.plan_name ?? 'current'} plan`
+                    : undefined
               }
               onClick={() => setImportOpen(true)}
             >
               <IconUpload />
-              <span>Upload Excel</span>
+              <span>{excelLocked ? 'Excel (Basic+)' : 'Upload Excel'}</span>
             </button>
             <button
               type="button"
@@ -417,8 +433,17 @@ export function MembersView({
                         <button
                           type="button"
                           className="btn btn-secondary btn-sm"
-                          title="Send expiry reminder on WhatsApp"
-                          aria-label={`Send expiry reminder on WhatsApp to ${m.full_name}`}
+                          disabled={whatsappLocked}
+                          title={
+                            whatsappLocked
+                              ? 'WhatsApp reminders require Pro or Enterprise plan'
+                              : 'Send expiry reminder on WhatsApp'
+                          }
+                          aria-label={
+                            whatsappLocked
+                              ? `WhatsApp reminders locked on ${planLimits?.plan_name ?? 'Basic'} plan`
+                              : `Send expiry reminder on WhatsApp to ${m.full_name}`
+                          }
                           onClick={() => {
                             const msg = buildMembershipReminderMessage({
                               memberName: m.full_name,
@@ -575,7 +600,12 @@ export function MembersView({
                             <button
                               type="button"
                               className="btn btn-secondary btn-sm"
-                              title="Message trial visitor on WhatsApp"
+                              disabled={whatsappLocked}
+                              title={
+                                whatsappLocked
+                                  ? 'WhatsApp reminders require Pro or Enterprise plan'
+                                  : 'Message trial visitor on WhatsApp'
+                              }
                               onClick={() => {
                                 const msg =
                                   `Hi ${v.full_name},\n\n` +
@@ -607,7 +637,7 @@ export function MembersView({
         </section>
       ) : null}
 
-      {importOpen && caps.manageMembers ? (
+      {importOpen && caps.manageMembers && !excelLocked ? (
         <Suspense fallback={null}>
           <ExcelImportDialog
             open={importOpen}
@@ -632,7 +662,7 @@ export function MembersView({
         </Suspense>
       ) : null}
 
-      {broadcastOpen && caps.manageMembers ? (
+      {broadcastOpen && caps.manageMembers && !whatsappLocked ? (
         <Suspense fallback={null}>
           <WhatsAppBroadcastDialog
             open={broadcastOpen}

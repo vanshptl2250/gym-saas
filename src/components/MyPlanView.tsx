@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { formatIndiaDate } from '../lib/date';
 import { formatInrFromPaise } from '../lib/money';
+import { getPlanTierEntitlements, resolveGymEntitlements } from '../lib/planFeatures';
 import { publicCatalogService } from '../services/publicCatalogService';
 import { getRazorpayKeyId, openRazorpayCheckout } from '../services/razorpayService';
 import { gymService, ServiceError } from '../services/serviceManager';
@@ -49,8 +50,7 @@ function getTrialBadgeInfo(limits: GymPlanLimits | null): {
 }
 
 function isPlanQrEnabled(slug: string): boolean {
-  const clean = slug.trim().toLowerCase();
-  return clean === 'pro' || clean === 'enterprise';
+  return getPlanTierEntitlements(slug).qrAttendance;
 }
 
 export function MyPlanView({ refreshKey, session, onNotify }: MyPlanViewProps) {
@@ -354,31 +354,41 @@ export function MyPlanView({ refreshKey, session, onNotify }: MyPlanViewProps) {
           </div>
 
           <div className="kpi-card">
-            <span className="kpi-label">Pro Features</span>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', marginBlockStart: '0.25rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.4rem', fontSize: '0.82rem' }}>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <IconQrCode width="15" height="15" /> QR Attendance
-                </span>
-                <span
-                  className={`badge ${
-                    limits?.qr_attendance_enabled ? 'badge-success' : 'badge-warning'
-                  }`}
-                >
-                  {limits?.qr_attendance_enabled ? 'Unlocked' : 'Locked'}
-                </span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.4rem', fontSize: '0.82rem' }}>
-                <span>Custom Gym Logo</span>
-                <span
-                  className={`badge ${
-                    limits?.custom_logo_enabled ? 'badge-success' : 'badge-warning'
-                  }`}
-                >
-                  {limits?.custom_logo_enabled ? 'Unlocked' : 'Locked'}
-                </span>
-              </div>
-            </div>
+            <span className="kpi-label">Plan Features</span>
+            {(() => {
+              const ent = resolveGymEntitlements(limits);
+              const items = [
+                { label: 'QR Attendance', on: ent.qrAttendance },
+                { label: 'Custom Gym Logo', on: ent.customLogo },
+                { label: 'WhatsApp Broadcast', on: ent.whatsappBroadcast },
+                { label: 'Reports & Analytics', on: ent.reports },
+                { label: 'Excel Bulk Import', on: ent.excelImport },
+              ];
+              return (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.28rem', marginBlockStart: '0.25rem' }}>
+                  {items.map((item) => (
+                    <div
+                      key={item.label}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '0.4rem',
+                        fontSize: '0.8rem',
+                      }}
+                    >
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                        {item.label === 'QR Attendance' ? <IconQrCode width="14" height="14" /> : null}
+                        {item.label}
+                      </span>
+                      <span className={`badge ${item.on ? 'badge-success' : 'badge-warning'}`}>
+                        {item.on ? 'Unlocked' : 'Locked'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
           </div>
         </div>
       </section>
@@ -405,7 +415,6 @@ export function MyPlanView({ refreshKey, session, onNotify }: MyPlanViewProps) {
               plan.monthly_price_paise,
               plan.yearly_price_paise,
             );
-            const hasQr = isPlanQrEnabled(plan.slug);
             const isPaidActiveCurrent =
               isCurrent && limits?.subscription_status === 'active';
 
@@ -459,26 +468,34 @@ export function MyPlanView({ refreshKey, session, onNotify }: MyPlanViewProps) {
                 </div>
 
                 <ul className="lp-plan-features">
-                  <li>
-                    <IconCheck width="15" height="15" />
-                    <span>
-                      QR Attendance:{' '}
-                      <strong style={{ color: hasQr ? 'var(--success)' : 'var(--text-muted)' }}>
-                        {hasQr ? 'Included' : 'Not included'}
-                      </strong>
-                    </span>
-                  </li>
-                  <li>
-                    <IconCheck width="15" height="15" />
-                    <span>
-                      Custom Gym Logo:{' '}
-                      <strong style={{ color: hasQr ? 'var(--success)' : 'var(--text-muted)' }}>
-                        {hasQr ? 'Included' : 'Not included'}
-                      </strong>
-                    </span>
-                  </li>
+                  {(() => {
+                    const cardEnt = getPlanTierEntitlements(plan.slug);
+                    const matrix = [
+                      { label: 'QR Attendance', on: cardEnt.qrAttendance },
+                      { label: 'Custom Gym Logo', on: cardEnt.customLogo },
+                      { label: 'WhatsApp Broadcast', on: cardEnt.whatsappBroadcast },
+                      { label: 'Reports & Analytics', on: cardEnt.reports },
+                      { label: 'Excel Bulk Import', on: cardEnt.excelImport },
+                    ];
+                    return matrix.map((item) => (
+                      <li key={item.label}>
+                        <IconCheck width="15" height="15" />
+                        <span>
+                          {item.label}:{' '}
+                          <strong style={{ color: item.on ? 'var(--success)' : 'var(--text-muted)' }}>
+                            {item.on ? 'Included' : 'Locked'}
+                          </strong>
+                        </span>
+                      </li>
+                    ));
+                  })()}
                   {plan.features
-                    .filter((f) => !/qr doorway attendance|custom gym logo/i.test(f))
+                    .filter(
+                      (f) =>
+                        !/qr doorway attendance|custom gym logo|whatsapp broadcast|operational revenue reports|excel \/ csv bulk/i.test(
+                          f,
+                        ),
+                    )
                     .map((feat) => (
                       <li key={feat}>
                         <IconCheck width="15" height="15" />

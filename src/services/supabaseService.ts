@@ -747,6 +747,14 @@ export class SupabaseGymService implements GymDataService {
         typeof raw.qr_attendance_enabled === 'boolean' ? raw.qr_attendance_enabled : undefined,
       custom_logo_enabled:
         typeof raw.custom_logo_enabled === 'boolean' ? raw.custom_logo_enabled : undefined,
+      whatsapp_broadcast_enabled:
+        typeof raw.whatsapp_broadcast_enabled === 'boolean'
+          ? raw.whatsapp_broadcast_enabled
+          : undefined,
+      reports_enabled:
+        typeof raw.reports_enabled === 'boolean' ? raw.reports_enabled : undefined,
+      excel_import_enabled:
+        typeof raw.excel_import_enabled === 'boolean' ? raw.excel_import_enabled : undefined,
     };
   }
 

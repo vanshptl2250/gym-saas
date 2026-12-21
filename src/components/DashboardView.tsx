@@ -3,10 +3,16 @@ import { formatIndiaDate, formatIndiaTime, getIstGreeting, getTodayIstIso } from
 import { formatInrFromPaise } from '../lib/money';
 import { getRoleCapabilities } from '../lib/permissions';
 import { formatPhoneDisplay } from '../lib/phone';
+import { resolveGymEntitlements } from '../lib/planFeatures';
 import { buildMembershipReminderMessage, openWhatsAppChat } from '../lib/whatsapp';
 import { patchDashboardSummaryWithAttendance } from '../services/projections';
 import { gymService, ServiceError } from '../services/serviceManager';
-import type { DashboardSummary, MemberSummary, UserRole } from '../types/domain';
+import type {
+  DashboardSummary,
+  GymPlanLimits,
+  MemberSummary,
+  UserRole,
+} from '../types/domain';
 import { PaymentStatusPill, ValidityStatusBadge } from './Badges';
 import { AttendanceLineChart, MembershipDonutChart } from './DashboardCharts';
 import {
@@ -69,6 +75,7 @@ export function DashboardView({
 }: DashboardViewProps) {
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [fallbackMembers, setFallbackMembers] = useState<MemberSummary[]>([]);
+  const [planLimits, setPlanLimits] = useState<GymPlanLimits | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -84,6 +91,7 @@ export function DashboardView({
   const [broadcastOpen, setBroadcastOpen] = useState(false);
 
   const allMembers = quickMembers.length > 0 ? quickMembers : fallbackMembers;
+  const whatsappLocked = !resolveGymEntitlements(planLimits).whatsappBroadcast;
 
   useEffect(() => {
     if (!caps.viewFinancials && deskTab === 'dues') {
@@ -98,10 +106,15 @@ export function DashboardView({
     let cancelled = false;
     setLoading((prev) => prev && !summary);
     setError(null);
-    gymService
-      .getDashboardSummary()
-      .then((dash) => {
-        if (!cancelled) setSummary(dash);
+    Promise.all([
+      gymService.getDashboardSummary(),
+      gymService.getGymPlanLimits?.().catch(() => null) ?? Promise.resolve(null),
+    ])
+      .then(([dash, limits]) => {
+        if (!cancelled) {
+          setSummary(dash);
+          setPlanLimits(limits);
+        }
       })
       .catch((err) => {
         if (!cancelled) {
@@ -397,12 +410,22 @@ export function DashboardView({
               <button
                 type="button"
                 className="btn btn-quick-white"
-                onMouseEnter={() => void loadWhatsAppBroadcastDialog()}
-                onFocus={() => void loadWhatsAppBroadcastDialog()}
+                disabled={whatsappLocked}
+                title={
+                  whatsappLocked
+                    ? 'WhatsApp Broadcast is available on Pro and Enterprise plans only'
+                    : undefined
+                }
+                onMouseEnter={() => {
+                  if (!whatsappLocked) void loadWhatsAppBroadcastDialog();
+                }}
+                onFocus={() => {
+                  if (!whatsappLocked) void loadWhatsAppBroadcastDialog();
+                }}
                 onClick={() => setBroadcastOpen(true)}
               >
                 <IconWhatsApp />
-                <span>WhatsApp Broadcast</span>
+                <span>{whatsappLocked ? 'WhatsApp (Pro Only)' : 'WhatsApp Broadcast'}</span>
               </button>
             ) : (
               <button
@@ -586,8 +609,17 @@ export function DashboardView({
                         <button
                           type="button"
                           className="btn btn-secondary btn-sm"
-                          title="Send expiry reminder on WhatsApp"
-                          aria-label={`Send expiry reminder on WhatsApp to ${m.full_name}`}
+                          disabled={whatsappLocked}
+                          title={
+                            whatsappLocked
+                              ? 'WhatsApp reminders require Pro or Enterprise plan'
+                              : 'Send expiry reminder on WhatsApp'
+                          }
+                          aria-label={
+                            whatsappLocked
+                              ? `WhatsApp reminders locked on ${planLimits?.plan_name ?? 'Basic'} plan`
+                              : `Send expiry reminder on WhatsApp to ${m.full_name}`
+                          }
                           onClick={() => {
                             const msg = buildMembershipReminderMessage({
                               memberName: m.full_name,
@@ -774,7 +806,7 @@ export function DashboardView({
         </div>
       </ModalDialog>
 
-      {broadcastOpen && caps.manageMembers ? (
+      {broadcastOpen && caps.manageMembers && !whatsappLocked ? (
         <Suspense fallback={null}>
           <WhatsAppBroadcastDialog
             open={broadcastOpen}

@@ -862,7 +862,10 @@ export function App() {
             ) : null}
 
             {effectiveRoute === 'reports' && caps?.viewReports ? (
-              <ReportsView refreshKey={refreshKey} />
+              <ReportsView
+                refreshKey={refreshKey}
+                onOpenUpgrade={caps?.manageSettings ? () => setRoute('subscription') : undefined}
+              />
             ) : null}
 
             {effectiveRoute === 'staff' && caps?.manageStaff ? (

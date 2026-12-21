@@ -10,10 +10,18 @@ import { formatInrFromPaise } from '../lib/money';
 import { formatPaymentMethod } from '../lib/paymentMethod';
 import { getRoleCapabilities } from '../lib/permissions';
 import { formatPhoneDisplay } from '../lib/phone';
+import { resolveGymEntitlements } from '../lib/planFeatures';
 import { buildMembershipReminderMessage, openWhatsAppChat } from '../lib/whatsapp';
 import type { MemberDetailResult } from '../services/gymService';
 import { gymService, ServiceError } from '../services/serviceManager';
-import type { AttendanceView, Member, MemberSummary, PaymentView, UserRole } from '../types/domain';
+import type {
+  AttendanceView,
+  GymPlanLimits,
+  Member,
+  MemberSummary,
+  PaymentView,
+  UserRole,
+} from '../types/domain';
 import { AttendanceCalendarBoard } from './AttendanceCalendarBoard';
 import { LedgerEntryTypeBadge, PaymentStatusPill, ValidityStatusBadge } from './Badges';
 import { CopyButton } from './CopyButton';
@@ -57,6 +65,7 @@ export function MemberDetailView({
   const todayIst = getTodayIstIso();
   const caps = getRoleCapabilities(userRole);
   const [detail, setDetail] = useState<MemberDetailResult | null>(null);
+  const [planLimits, setPlanLimits] = useState<GymPlanLimits | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [checkingIn, setCheckingIn] = useState(false);
@@ -99,10 +108,15 @@ export function MemberDetailView({
       setLoading(true);
     }
     setError(null);
-    gymService
-      .getMemberDetail(memberId)
-      .then((res) => {
-        if (!cancelled) setDetail(res);
+    Promise.all([
+      gymService.getMemberDetail(memberId),
+      gymService.getGymPlanLimits?.().catch(() => null) ?? Promise.resolve(null),
+    ])
+      .then(([res, limits]) => {
+        if (!cancelled) {
+          setDetail(res);
+          setPlanLimits(limits);
+        }
       })
       .catch((err) => {
         if (!cancelled) {
@@ -314,9 +328,18 @@ export function MemberDetailView({
 
           <div className="header-actions">
             {caps.manageMembers ? (
+              (() => {
+                const waLocked = !resolveGymEntitlements(planLimits).whatsappBroadcast;
+                return (
               <button
                 type="button"
                 className="btn btn-secondary"
+                disabled={waLocked}
+                title={
+                  waLocked
+                    ? 'WhatsApp reminders require Pro or Enterprise plan'
+                    : undefined
+                }
                 onClick={() => {
                   const msg = buildMembershipReminderMessage({
                     memberName: member.full_name,
@@ -334,11 +357,15 @@ export function MemberDetailView({
               >
                 <IconWhatsApp />
                 <span>
-                  {member.validity === 'expired' || member.validity === 'expiring_soon'
-                    ? 'Send Expiry WhatsApp'
-                    : 'WhatsApp'}
+                  {waLocked
+                    ? 'WhatsApp (Pro Only)'
+                    : member.validity === 'expired' || member.validity === 'expiring_soon'
+                      ? 'Send Expiry WhatsApp'
+                      : 'WhatsApp'}
                 </span>
               </button>
+                );
+              })()
             ) : null}
             {caps.markTodayAttendance ? (
               <button
