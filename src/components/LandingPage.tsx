@@ -721,7 +721,9 @@ export function LandingPage({
                     Simple pricing for your gym
                   </h1>
                   <p className="lp-section-sub">
-                    Start free and upgrade only when your studio needs more capacity.
+                    {branding?.trial_enabled === false
+                      ? 'Choose an active plan to get your gym workspace online.'
+                      : `Includes a ${branding?.default_trial_days ?? 14}-day free trial on the Basic plan.`}
                   </p>
                 </div>
 
@@ -780,12 +782,6 @@ export function LandingPage({
                           <span>{intervalLabel}</span>
                         </div>
                         <div className="lp-plan-meta mono">
-                          {branding?.trial_enabled === false
-                            ? 'Paid plan'
-                            : plan.trial_days > 0
-                              ? `${plan.trial_days}d trial`
-                              : 'Free plan'}{' '}
-                          ·{' '}
                           {plan.max_members ? `${plan.max_members} members` : 'Unlimited'} ·{' '}
                           {plan.max_branches} {plan.max_branches === 1 ? 'branch' : 'branches'}
                         </div>

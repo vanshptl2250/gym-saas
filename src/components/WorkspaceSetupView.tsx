@@ -39,6 +39,7 @@ export function WorkspaceSetupView({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [planBlockedReason, setPlanBlockedReason] = useState<string | null>(null);
+  const [trialDaysInfo, setTrialDaysInfo] = useState<number>(14);
 
   useEffect(() => {
     let cancelled = false;
@@ -48,23 +49,11 @@ export function WorkspaceSetupView({
         if (cancelled) return;
         const globalTrialEnabled = catalog.branding?.trial_enabled !== false;
         const defaultTrialDays = catalog.branding?.default_trial_days ?? 14;
+        setTrialDaysInfo(defaultTrialDays);
         if (!globalTrialEnabled) {
           setPlanBlockedReason(
             `The ${defaultTrialDays}-day free trial is currently disabled. Free trial registration and account activation are unavailable right now — please contact support or choose a paid plan.`,
           );
-          return;
-        }
-        const activePlans = catalog.plans.filter((p) => p.active);
-        const requestedSlug = selectedPlanSlug?.trim().toLowerCase();
-        if (requestedSlug) {
-          const matched = activePlans.find((p) => p.slug.toLowerCase() === requestedSlug);
-          if (!matched) {
-            setPlanBlockedReason(
-              'The selected plan is currently inactive. Choose an active plan on the pricing page or contact support.',
-            );
-            return;
-          }
-          setPlanBlockedReason(null);
           return;
         }
         setPlanBlockedReason(null);
@@ -163,11 +152,19 @@ export function WorkspaceSetupView({
               <div className="alert alert-error" role="alert" style={{ marginBlockEnd: '1rem' }}>
                 <span>{planBlockedReason}</span>
               </div>
-            ) : error ? (
-              <div className="alert alert-error" role="alert" style={{ marginBlockEnd: '1rem' }}>
-                <span>{error}</span>
-              </div>
-            ) : null}
+            ) : (
+              <>
+                <div className="auth-plan-chip">
+                  <span>{trialDaysInfo}-day free trial</span>
+                  <strong>Basic Plan</strong>
+                </div>
+                {error ? (
+                  <div className="alert alert-error" role="alert" style={{ marginBlockEnd: '1rem' }}>
+                    <span>{error}</span>
+                  </div>
+                ) : null}
+              </>
+            )}
 
             <form className="form-stack" onSubmit={handleSubmit} noValidate>
               <div className="field">

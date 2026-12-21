@@ -307,8 +307,8 @@ export function PlansSection({
                 </div>
                 <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                   {trialEnabled
-                    ? `Active — visible on landing page. Accounts auto-deactivate after ${trialDaysLabel} days without a paid plan.`
-                    : `Off — hidden from landing page. Free trial registration and account activation are blocked.`}
+                    ? `Active — New gym owners automatically get the Basic plan for ${trialDaysLabel} days, then deactivate without a paid plan.`
+                    : `Off — Free trial registration and account activation are blocked.`}
                 </div>
               </div>
               <button
@@ -376,10 +376,6 @@ export function PlansSection({
                     </span>
                   ) : null;
                 })()}
-              </div>
-              <div>
-                <span>Trial</span>
-                <strong>{plan.trial_days} days</strong>
               </div>
             </div>
 
@@ -597,30 +593,16 @@ export function PlansSection({
             ) : null}
           </div>
 
-          <div className="form-row">
-            <div className="field">
-              <label htmlFor="sp-trial" className="field-label">Trial days</label>
-              <input
-                id="sp-trial"
-                type="number"
-                min="0"
-                max="365"
-                className="field-input"
-                value={trialDays}
-                onChange={(e) => setTrialDays(e.target.value)}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="sp-branches" className="field-label">Branch limit</label>
-              <input
-                id="sp-branches"
-                type="number"
-                min="1"
-                className="field-input"
-                value={maxBranches}
-                onChange={(e) => setMaxBranches(e.target.value)}
-              />
-            </div>
+          <div className="field">
+            <label htmlFor="sp-branches" className="field-label">Branch limit</label>
+            <input
+              id="sp-branches"
+              type="number"
+              min="1"
+              className="field-input"
+              value={maxBranches}
+              onChange={(e) => setMaxBranches(e.target.value)}
+            />
           </div>
 
           <div className="form-row">
