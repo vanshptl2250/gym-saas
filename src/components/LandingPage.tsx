@@ -143,7 +143,14 @@ export function LandingPage({
     let cancelled = false;
     publicCatalogService.getPublicCatalog().then(({ catalog }) => {
       if (cancelled) return;
-      setPlans(catalog.plans.filter((p) => p.active));
+      const globalTrialEnabled = catalog.branding?.trial_enabled !== false;
+      setPlans(
+        catalog.plans.filter((p) => {
+          if (!p.active) return false;
+          if (!globalTrialEnabled && p.monthly_price_paise === 0) return false;
+          return true;
+        }),
+      );
       setBranding(catalog.branding);
       setCatalogLoaded(true);
     });
@@ -773,7 +780,12 @@ export function LandingPage({
                           <span>{intervalLabel}</span>
                         </div>
                         <div className="lp-plan-meta mono">
-                          {plan.trial_days > 0 ? `${plan.trial_days}d trial` : 'Free plan'} ·{' '}
+                          {branding?.trial_enabled === false
+                            ? 'Paid plan'
+                            : plan.trial_days > 0
+                              ? `${plan.trial_days}d trial`
+                              : 'Free plan'}{' '}
+                          ·{' '}
                           {plan.max_members ? `${plan.max_members} members` : 'Unlimited'} ·{' '}
                           {plan.max_branches} {plan.max_branches === 1 ? 'branch' : 'branches'}
                         </div>

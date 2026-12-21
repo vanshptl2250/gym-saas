@@ -379,6 +379,7 @@ export function SuperAdminApp() {
             {section === 'plans' ? (
               <PlansSection
                 plans={snapshot.plans}
+                settings={snapshot.settings}
                 isSuperAdmin={isSuperAdmin}
                 externalCreateTrigger={quickPlanTrigger}
                 onNotify={pushToast}

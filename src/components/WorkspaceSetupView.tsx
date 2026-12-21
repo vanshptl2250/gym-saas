@@ -46,6 +46,14 @@ export function WorkspaceSetupView({
       .getPublicCatalog()
       .then(({ catalog }) => {
         if (cancelled) return;
+        const globalTrialEnabled = catalog.branding?.trial_enabled !== false;
+        const defaultTrialDays = catalog.branding?.default_trial_days ?? 14;
+        if (!globalTrialEnabled) {
+          setPlanBlockedReason(
+            `The ${defaultTrialDays}-day free trial is currently disabled. Free trial registration and account activation are unavailable right now — please contact support or choose a paid plan.`,
+          );
+          return;
+        }
         const activePlans = catalog.plans.filter((p) => p.active);
         const requestedSlug = selectedPlanSlug?.trim().toLowerCase();
         if (requestedSlug) {
@@ -59,16 +67,7 @@ export function WorkspaceSetupView({
           setPlanBlockedReason(null);
           return;
         }
-        const hasFreeOrTrial = activePlans.some(
-          (p) => p.monthly_price_paise === 0 || p.trial_days > 0,
-        );
-        if (!hasFreeOrTrial) {
-          setPlanBlockedReason(
-            'Free trial and new account activation are currently turned off. Please contact support or purchase an active plan.',
-          );
-        } else {
-          setPlanBlockedReason(null);
-        }
+        setPlanBlockedReason(null);
       })
       .catch(() => {
         // Backend RPC also enforces active plan checks.

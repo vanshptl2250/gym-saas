@@ -38,6 +38,8 @@ export interface PublicBranding {
   maintenance_mode: boolean;
   platform_status: 'operational' | 'degraded' | 'maintenance';
   app_version: string;
+  trial_enabled?: boolean;
+  default_trial_days?: number;
 }
 
 export interface PublicSaasCatalog {
@@ -174,6 +176,7 @@ export interface PlatformSettings {
   currency: string;
   timezone: string;
   default_trial_days: number;
+  trial_enabled?: boolean;
   grace_period_days: number;
   auto_renew_enabled: boolean;
   enforce_strong_passwords: boolean;

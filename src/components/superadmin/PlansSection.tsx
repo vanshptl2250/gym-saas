@@ -1,12 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { formatInrFromPaise, parseInrToPaise } from '../../lib/money';
 import { superAdminService } from '../../services/superAdminService';
-import type { SaasPlan } from '../../types/platform';
+import type { PlatformSettings, SaasPlan } from '../../types/platform';
 import { IconCheck, IconPlus } from '../Icons';
 import { ModalDialog } from '../ModalDialog';
 
 interface PlansSectionProps {
   plans: SaasPlan[];
+  settings?: PlatformSettings;
   isSuperAdmin: boolean;
   externalCreateTrigger?: number;
   onNotify: (tone: 'success' | 'error' | 'info', text: string) => void;
@@ -43,6 +44,7 @@ function getEffectivePlanDiscountPct(monthlyPaise: number, yearlyPaise: number):
 
 export function PlansSection({
   plans,
+  settings,
   isSuperAdmin,
   externalCreateTrigger = 0,
   onNotify,
@@ -75,7 +77,13 @@ export function PlansSection({
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [togglingTrial, setTogglingTrial] = useState(false);
+  const trialEnabled = settings?.trial_enabled !== false;
+  const trialDaysLabel = settings?.default_trial_days && settings.default_trial_days > 0
+    ? settings.default_trial_days
+    : 14;
+  const [toggleTarget, setToggleTarget] = useState<SaasPlan | null>(null);
+  const [toggling, setToggling] = useState(false);
 
   function openNewPlan() {
     setEditing(null);
@@ -190,38 +198,56 @@ export function PlansSection({
     }
   }
 
-  async function handleTogglePlanActive(plan: SaasPlan) {
-    if (!isSuperAdmin || togglingId) return;
-    const nextActive = !plan.active;
-    setTogglingId(plan.id);
+  async function handleToggleGlobalTrial() {
+    if (!isSuperAdmin || togglingTrial) return;
+    const nextEnabled = !trialEnabled;
+    setTogglingTrial(true);
+    try {
+      await superAdminService.updateSettings({ trial_enabled: nextEnabled });
+      onNotify(
+        nextEnabled ? 'success' : 'info',
+        nextEnabled
+          ? `${trialDaysLabel}-day free trial enabled — shown on landing page and new signups.`
+          : `${trialDaysLabel}-day free trial disabled — hidden on landing page and activation blocked.`,
+      );
+      onMutated();
+    } catch (err) {
+      onNotify('error', err instanceof Error ? err.message : 'Could not update free trial setting.');
+    } finally {
+      setTogglingTrial(false);
+    }
+  }
+
+  async function handleToggleConfirm() {
+    if (!toggleTarget) return;
+    setToggling(true);
     try {
       await superAdminService.upsertPlan({
-        id: plan.id,
-        slug: plan.slug,
-        name: plan.name,
-        tagline: plan.tagline,
-        monthlyPricePaise: plan.monthly_price_paise,
-        yearlyPricePaise: plan.yearly_price_paise,
-        trialDays: plan.trial_days,
-        maxMembers: plan.max_members,
-        maxTrainers: plan.max_trainers,
-        maxBranches: plan.max_branches,
-        features: plan.features,
-        highlighted: plan.highlighted,
-        sortOrder: plan.sort_order,
-        active: nextActive,
+        id: toggleTarget.id,
+        slug: toggleTarget.slug,
+        name: toggleTarget.name,
+        tagline: toggleTarget.tagline,
+        monthlyPricePaise: toggleTarget.monthly_price_paise,
+        yearlyPricePaise: toggleTarget.yearly_price_paise,
+        trialDays: toggleTarget.trial_days,
+        maxMembers: toggleTarget.max_members,
+        maxTrainers: toggleTarget.max_trainers,
+        maxBranches: toggleTarget.max_branches,
+        features: toggleTarget.features,
+        highlighted: toggleTarget.highlighted,
+        sortOrder: toggleTarget.sort_order,
+        active: !toggleTarget.active,
       });
       onNotify(
-        nextActive ? 'success' : 'info',
-        nextActive
-          ? `${plan.name} plan activated — now visible on the landing page.`
-          : `${plan.name} plan deactivated — hidden from landing page & signup.`,
+        'info',
+        `${toggleTarget.name} plan ${toggleTarget.active ? 'deactivated' : 'activated'}.`,
       );
+      setToggleTarget(null);
       onMutated();
     } catch (err) {
       onNotify('error', err instanceof Error ? err.message : 'Could not change plan status.');
     } finally {
-      setTogglingId(null);
+      setToggling(false);
     }
   }
 
@@ -254,12 +280,55 @@ export function PlansSection({
 
   return (
     <div className="sa-stack">
-      <div className="sa-section-bar">
-        <span />
+      <div className="sa-section-bar" style={{ alignItems: 'flex-start', flexDirection: 'column', gap: '0.75rem' }}>
         {isSuperAdmin ? (
-          <button type="button" className="btn btn-primary" onClick={openNewPlan}>
-            <IconPlus /> <span>Create Plan</span>
-          </button>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.65rem', inlineSize: '100%' }}>
+            <button type="button" className="btn btn-primary" onClick={openNewPlan}>
+              <IconPlus /> <span>Create Plan</span>
+            </button>
+
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '1rem',
+                flexWrap: 'wrap',
+                inlineSize: '100%',
+                padding: '0.75rem 1rem',
+                borderRadius: 'var(--radius-sm)',
+                border: `1px solid ${trialEnabled ? 'var(--success-border)' : 'var(--border-strong)'}`,
+                background: trialEnabled ? 'var(--success-soft)' : 'var(--bg-surface)',
+              }}
+            >
+              <div style={{ minInlineSize: 0 }}>
+                <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>
+                  {trialDaysLabel}-Day Free Trial
+                </div>
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                  {trialEnabled
+                    ? `Active — visible on landing page. Accounts auto-deactivate after ${trialDaysLabel} days without a paid plan.`
+                    : `Off — hidden from landing page. Free trial registration and account activation are blocked.`}
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={trialEnabled}
+                aria-label={`${trialEnabled ? 'Disable' : 'Enable'} ${trialDaysLabel}-day free trial`}
+                disabled={togglingTrial}
+                className={`sa-plan-switch${trialEnabled ? ' is-on' : ''}`}
+                onClick={() => void handleToggleGlobalTrial()}
+              >
+                <span className="sa-plan-switch-track" aria-hidden="true">
+                  <span className="sa-plan-switch-thumb" />
+                </span>
+                <span className="sa-plan-switch-label">
+                  {togglingTrial ? '…' : trialEnabled ? 'Active' : 'Inactive'}
+                </span>
+              </button>
+            </div>
+          </div>
         ) : null}
       </div>
 
@@ -269,30 +338,11 @@ export function PlansSection({
             key={plan.id}
             className={`card sa-plan-card${plan.highlighted ? ' sa-plan-card-hl' : ''}`}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.6rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
               <h2 className="card-title">{plan.name}</h2>
-              {isSuperAdmin ? (
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={plan.active}
-                  aria-label={`${plan.active ? 'Deactivate' : 'Activate'} ${plan.name} plan`}
-                  disabled={togglingId === plan.id}
-                  className={`sa-plan-switch${plan.active ? ' is-on' : ''}`}
-                  onClick={() => void handleTogglePlanActive(plan)}
-                >
-                  <span className="sa-plan-switch-track" aria-hidden="true">
-                    <span className="sa-plan-switch-thumb" />
-                  </span>
-                  <span className="sa-plan-switch-label">
-                    {togglingId === plan.id ? '…' : plan.active ? 'Active' : 'Inactive'}
-                  </span>
-                </button>
-              ) : (
-                <span className={`badge ${plan.active ? 'badge-success' : 'badge-neutral'}`}>
-                  {plan.active ? 'Active' : 'Inactive'}
-                </span>
-              )}
+              <span className={`badge ${plan.active ? 'badge-success' : 'badge-neutral'}`}>
+                {plan.active ? 'Active' : 'Inactive'}
+              </span>
             </div>
 
             <p style={{ margin: '0.5rem 0', fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
@@ -349,7 +399,7 @@ export function PlansSection({
             </ul>
 
             {isSuperAdmin ? (
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap', marginTop: 'auto' }}>
+              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: 'auto' }}>
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
@@ -357,9 +407,13 @@ export function PlansSection({
                 >
                   Edit Plan
                 </button>
-                <span style={{ fontSize: '0.75rem', color: plan.active ? 'var(--success)' : 'var(--text-muted)', fontWeight: 600 }}>
-                  {plan.active ? 'Live on landing' : 'Hidden from landing'}
-                </span>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => setToggleTarget(plan)}
+                >
+                  {plan.active ? 'Deactivate' : 'Activate'}
+                </button>
               </div>
             ) : null}
           </article>
@@ -638,6 +692,39 @@ export function PlansSection({
             </div>
           </div>
         </form>
+      </ModalDialog>
+
+      <ModalDialog
+        open={Boolean(toggleTarget)}
+        title={toggleTarget?.active ? `Deactivate ${toggleTarget.name}?` : `Activate ${toggleTarget?.name}?`}
+        onClose={() => !toggling && setToggleTarget(null)}
+        allowLightDismiss={!toggling}
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={toggling}
+              onClick={() => setToggleTarget(null)}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className={toggleTarget?.active ? 'btn btn-danger' : 'btn btn-primary'}
+              disabled={toggling}
+              onClick={() => void handleToggleConfirm()}
+            >
+              {toggling ? 'Updating…' : toggleTarget?.active ? 'Deactivate' : 'Activate'}
+            </button>
+          </>
+        }
+      >
+        <p style={{ margin: 0 }}>
+          {toggleTarget?.active
+            ? `Hide ${toggleTarget.name} from new public signups while keeping existing gyms intact?`
+            : `Make ${toggleTarget?.name} active and visible on the public pricing page?`}
+        </p>
       </ModalDialog>
     </div>
   );

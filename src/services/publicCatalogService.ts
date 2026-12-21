@@ -110,6 +110,8 @@ const DEFAULT_PUBLIC_BRANDING: PublicBranding = {
   maintenance_mode: false,
   platform_status: 'operational',
   app_version: '1.0.0',
+  trial_enabled: true,
+  default_trial_days: 14,
 };
 
 function normalizePublicPlan(row: SaasPlan): SaasPlan {
