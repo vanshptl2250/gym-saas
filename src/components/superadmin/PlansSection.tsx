@@ -13,6 +13,34 @@ interface PlansSectionProps {
   onMutated: () => void;
 }
 
+const YEARLY_DISCOUNT_PRESETS = [0, 5, 10, 15, 20, 25] as const;
+
+function computeYearlyFromDiscount(monthlyVal: string, discountPctStr: string): string {
+  const monthly = Number(monthlyVal);
+  const pct = Number(discountPctStr);
+  if (!Number.isFinite(monthly) || monthly <= 0) return '0';
+  const clampedPct = Number.isFinite(pct) ? Math.min(100, Math.max(0, pct)) : 0;
+  const annualFull = monthly * 12;
+  const discounted = Math.round(annualFull * (1 - clampedPct / 100));
+  return String(Math.max(0, discounted));
+}
+
+function computeDiscountFromPrices(monthlyVal: string, yearlyVal: string): string {
+  const monthly = Number(monthlyVal);
+  const yearly = Number(yearlyVal);
+  if (!Number.isFinite(monthly) || monthly <= 0 || !Number.isFinite(yearly)) return '0';
+  const annualFull = monthly * 12;
+  if (yearly >= annualFull) return '0';
+  const pct = ((annualFull - yearly) / annualFull) * 100;
+  return String(Math.min(100, Math.max(0, Math.round(pct * 10) / 10)));
+}
+
+function getEffectivePlanDiscountPct(monthlyPaise: number, yearlyPaise: number): number {
+  const annualFull = monthlyPaise * 12;
+  if (annualFull <= 0 || yearlyPaise >= annualFull) return 0;
+  return Math.round(((annualFull - yearlyPaise) / annualFull) * 1000) / 10;
+}
+
 export function PlansSection({
   plans,
   isSuperAdmin,
@@ -34,6 +62,7 @@ export function PlansSection({
   const [slug, setSlug] = useState('');
   const [tagline, setTagline] = useState('');
   const [monthlyInr, setMonthlyInr] = useState('1499');
+  const [yearlyDiscountPct, setYearlyDiscountPct] = useState('10');
   const [yearlyInr, setYearlyInr] = useState('14990');
   const [trialDays, setTrialDays] = useState('14');
   const [maxMembers, setMaxMembers] = useState('');
@@ -56,7 +85,8 @@ export function PlansSection({
     setSlug('');
     setTagline('');
     setMonthlyInr('1999');
-    setYearlyInr('19990');
+    setYearlyDiscountPct('10');
+    setYearlyInr(computeYearlyFromDiscount('1999', '10'));
     setTrialDays('14');
     setMaxMembers('500');
     setMaxTrainers('10');
@@ -74,8 +104,11 @@ export function PlansSection({
     setName(plan.name);
     setSlug(plan.slug);
     setTagline(plan.tagline);
-    setMonthlyInr(String(plan.monthly_price_paise / 100));
-    setYearlyInr(String(plan.yearly_price_paise / 100));
+    const nextMonthly = String(plan.monthly_price_paise / 100);
+    const nextYearly = String(plan.yearly_price_paise / 100);
+    setMonthlyInr(nextMonthly);
+    setYearlyInr(nextYearly);
+    setYearlyDiscountPct(computeDiscountFromPrices(nextMonthly, nextYearly));
     setTrialDays(String(plan.trial_days));
     setMaxMembers(plan.max_members === null ? '' : String(plan.max_members));
     setMaxTrainers(plan.max_trainers === null ? '' : String(plan.max_trainers));
@@ -191,6 +224,31 @@ export function PlansSection({
     }
   }
 
+  function handleMonthlyChange(nextMonthly: string) {
+    setMonthlyInr(nextMonthly);
+    setYearlyInr(computeYearlyFromDiscount(nextMonthly, yearlyDiscountPct));
+  }
+
+  function handleDiscountChange(nextPct: string) {
+    setYearlyDiscountPct(nextPct);
+    setYearlyInr(computeYearlyFromDiscount(monthlyInr, nextPct));
+  }
+
+  function handleYearlyManualChange(nextYearly: string) {
+    setYearlyInr(nextYearly);
+    setYearlyDiscountPct(computeDiscountFromPrices(monthlyInr, nextYearly));
+  }
+
+  const parsedMonthlyNum = Number(monthlyInr);
+  const parsedYearlyNum = Number(yearlyInr);
+  const annualFullNum =
+    Number.isFinite(parsedMonthlyNum) && parsedMonthlyNum > 0 ? parsedMonthlyNum * 12 : 0;
+  const annualSavingsNum =
+    annualFullNum > 0 && Number.isFinite(parsedYearlyNum) && parsedYearlyNum < annualFullNum
+      ? Math.round(annualFullNum - parsedYearlyNum)
+      : 0;
+  const activeDiscountNum = Number(yearlyDiscountPct);
+
   const dialogOpen = creating || Boolean(editing);
 
   return (
@@ -229,6 +287,25 @@ export function PlansSection({
               <div>
                 <span>Yearly</span>
                 <strong className="tabular-nums">{formatInrFromPaise(plan.yearly_price_paise)}</strong>
+                {(() => {
+                  const pct = getEffectivePlanDiscountPct(
+                    plan.monthly_price_paise,
+                    plan.yearly_price_paise,
+                  );
+                  return pct > 0 ? (
+                    <span
+                      style={{
+                        display: 'inline-block',
+                        marginBlockStart: '0.2rem',
+                        fontSize: '0.7rem',
+                        fontWeight: 700,
+                        color: 'var(--success)',
+                      }}
+                    >
+                      {pct}% off
+                    </span>
+                  ) : null;
+                })()}
               </div>
               <div>
                 <span>Trial</span>
@@ -357,7 +434,7 @@ export function PlansSection({
                 min="0"
                 className="field-input"
                 value={monthlyInr}
-                onChange={(e) => setMonthlyInr(e.target.value)}
+                onChange={(e) => handleMonthlyChange(e.target.value)}
               />
             </div>
             <div className="field">
@@ -368,9 +445,86 @@ export function PlansSection({
                 min="0"
                 className="field-input"
                 value={yearlyInr}
-                onChange={(e) => setYearlyInr(e.target.value)}
+                onChange={(e) => handleYearlyManualChange(e.target.value)}
               />
             </div>
+          </div>
+
+          <div
+            className="field"
+            style={{
+              padding: '0.75rem 0.9rem',
+              borderRadius: 'var(--radius-sm)',
+              border: '1px solid var(--border-subtle)',
+              background: 'var(--bg-subtle)',
+              gap: '0.55rem',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '0.75rem',
+                flexWrap: 'wrap',
+              }}
+            >
+              <label htmlFor="sp-y-discount" className="field-label" style={{ margin: 0 }}>
+                Yearly discount (%)
+              </label>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                <input
+                  id="sp-y-discount"
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.5"
+                  className="field-input tabular-nums"
+                  style={{ inlineSize: '92px', paddingBlock: '0.35rem' }}
+                  value={yearlyDiscountPct}
+                  onChange={(e) => handleDiscountChange(e.target.value)}
+                />
+                <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                  %
+                </span>
+              </div>
+            </div>
+
+            <div className="pill-row" role="group" aria-label="Yearly discount presets">
+              {YEARLY_DISCOUNT_PRESETS.map((preset) => {
+                const selected =
+                  Number.isFinite(activeDiscountNum) && Math.abs(activeDiscountNum - preset) < 0.01;
+                return (
+                  <button
+                    key={preset}
+                    type="button"
+                    aria-pressed={selected}
+                    className={`filter-pill filter-pill-sm${selected ? ' is-active' : ''}`}
+                    style={
+                      selected
+                        ? {
+                            background: 'var(--accent)',
+                            borderColor: 'var(--accent)',
+                            color: '#ffffff',
+                          }
+                        : undefined
+                    }
+                    onClick={() => handleDiscountChange(String(preset))}
+                  >
+                    {preset === 0 ? '0% (No discount)' : `${preset}% off`}
+                  </button>
+                );
+              })}
+            </div>
+
+            {annualFullNum > 0 ? (
+              <span className="field-hint tabular-nums" style={{ margin: 0 }}>
+                {`₹${parsedMonthlyNum.toLocaleString('en-IN')} × 12 = ₹${annualFullNum.toLocaleString('en-IN')}`}
+                {annualSavingsNum > 0
+                  ? ` → ${yearlyDiscountPct || 0}% off saves ₹${annualSavingsNum.toLocaleString('en-IN')}/yr (Yearly: ₹${Math.round(parsedYearlyNum).toLocaleString('en-IN')})`
+                  : ' (no yearly discount applied)'}
+              </span>
+            ) : null}
           </div>
 
           <div className="form-row">
