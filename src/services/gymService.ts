@@ -4,6 +4,7 @@ import type {
   DashboardSummary,
   DuplicateCheckinRule,
   GymTenant,
+  GymPlanLimits,
   Member,
   MemberMembership,
   MemberSummary,
@@ -113,6 +114,7 @@ export interface GymDataService {
   subscribeAccessRealtime?(gymId: string, authUserId: string, onAccessChange: () => void): () => void;
   getSchemaStatus?(): Promise<SchemaHealth>;
   getSession(): Promise<SessionContext | null>;
+  getGymPlanLimits?(): Promise<GymPlanLimits | null>;
   getMyGymAccessStatus?(): Promise<'active' | 'suspended' | 'trial_expired' | 'user_disabled' | 'none'>;
   getPendingWorkspaceSetup?(): Promise<WorkspaceSetupPrompt | null>;
   signInWithCredentials(email: string, password: string): Promise<SessionContext>;

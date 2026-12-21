@@ -4,7 +4,7 @@ import {
   getRoleCapabilities,
 } from '../lib/permissions';
 import { gymService, ServiceError } from '../services/serviceManager';
-import type { StaffAssignableRole, UserProfile, UserRole } from '../types/domain';
+import type { GymPlanLimits, StaffAssignableRole, UserProfile, UserRole } from '../types/domain';
 import { IconCheck, IconPlus, IconSearch, IconShield } from './Icons';
 import { ModalDialog } from './ModalDialog';
 import { PageLoader } from './PageLoader';
@@ -41,6 +41,7 @@ export function StaffView({
   const canManageStaff = caps.manageStaff;
 
   const [staff, setStaff] = useState<UserProfile[]>([]);
+  const [planLimits, setPlanLimits] = useState<GymPlanLimits | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -98,10 +99,15 @@ export function StaffView({
     let cancelled = false;
     setLoading((prev) => prev && staff.length === 0);
     setError(null);
-    gymService
-      .getGymSettings()
-      .then((res) => {
-        if (!cancelled) setStaff(res.staff);
+    Promise.all([
+      gymService.getGymSettings(),
+      gymService.getGymPlanLimits?.().catch(() => null) ?? Promise.resolve(null),
+    ])
+      .then(([res, limits]) => {
+        if (!cancelled) {
+          setStaff(res.staff);
+          setPlanLimits(limits);
+        }
       })
       .catch((err) => {
         if (!cancelled) {
@@ -409,19 +415,53 @@ export function StaffView({
     );
   }
 
+  const activeNonOwnerStaff = staff.filter((s) => s.role !== 'owner' && s.active).length;
+  const maxTrainers = planLimits?.max_trainers ?? null;
+  const staffLimitReached = maxTrainers !== null && activeNonOwnerStaff >= maxTrainers;
+
   return (
     <div>
       <div className="page-header">
-        <div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
           <h1 className="page-title">Staff</h1>
+          {planLimits ? (
+            <span
+              className={`badge ${
+                staffLimitReached ? 'badge-danger' : 'badge-info'
+              } tabular-nums`}
+            >
+              {maxTrainers !== null
+                ? `${activeNonOwnerStaff} / ${maxTrainers} staff · ${planLimits.plan_name}`
+                : `${activeNonOwnerStaff} staff · ${planLimits.plan_name} (Unlimited)`}
+            </span>
+          ) : null}
         </div>
         <div className="header-actions">
-          <button type="button" className="btn btn-primary" onClick={openCreateDialog}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={staffLimitReached}
+            title={
+              staffLimitReached
+                ? `Staff / trainer limit reached (${activeNonOwnerStaff}/${maxTrainers}) on ${planLimits?.plan_name ?? 'current'} plan`
+                : undefined
+            }
+            onClick={openCreateDialog}
+          >
             <IconPlus />
-            <span>Add Staff</span>
+            <span>{staffLimitReached ? 'Limit Reached' : 'Add Staff'}</span>
           </button>
         </div>
       </div>
+
+      {staffLimitReached ? (
+        <div className="alert alert-error" role="alert" style={{ marginBlockEnd: '1rem' }}>
+          <span>
+            Staff / trainer limit reached (<strong>{activeNonOwnerStaff} / {maxTrainers}</strong> on your{' '}
+            <strong>{planLimits?.plan_name}</strong> plan). Upgrade your plan or contact support to add more logins.
+          </span>
+        </div>
+      ) : null}
 
       <div className="kpi-grid-4" style={{ marginBlockEnd: '1rem' }}>
         <div className="kpi-card kpi-card-accent">
@@ -545,9 +585,14 @@ export function StaffView({
             >
               Clear Filters
             </button>
-            <button type="button" className="btn btn-primary" onClick={openCreateDialog}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={staffLimitReached}
+              onClick={openCreateDialog}
+            >
               <IconPlus />
-              <span>Add Staff</span>
+              <span>{staffLimitReached ? 'Limit Reached' : 'Add Staff'}</span>
             </button>
           </div>
         </div>

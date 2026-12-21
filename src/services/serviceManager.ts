@@ -46,6 +46,7 @@ export const gymService: GymDataService = {
     getActiveService().subscribeRealtime?.(gymId, onRemoteChange) ?? (() => {}),
   getSchemaStatus: () => getActiveService().getSchemaStatus?.() ?? Promise.resolve({ ready: true }),
   getSession: () => getActiveService().getSession(),
+  getGymPlanLimits: () => getActiveService().getGymPlanLimits?.() ?? Promise.resolve(null),
   getMyGymAccessStatus: () =>
     getActiveService().getMyGymAccessStatus?.() ?? Promise.resolve('active' as const),
   getPendingWorkspaceSetup: () =>

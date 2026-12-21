@@ -207,6 +207,19 @@ export interface SessionContext {
   gym: GymTenant;
 }
 
+export interface GymPlanLimits {
+  plan_id: string | null;
+  plan_slug: string | null;
+  plan_name: string;
+  max_members: number | null;
+  current_members: number;
+  max_trainers: number | null;
+  current_trainers: number;
+  max_branches: number;
+  subscription_status: string | null;
+  trial_ends_at: string | null;
+}
+
 export interface TrialVisitor {
   id: string;
   gym_id: string;

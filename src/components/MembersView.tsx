@@ -6,7 +6,7 @@ import { formatPhoneDisplay } from '../lib/phone';
 import { buildMembershipReminderMessage, openWhatsAppChat } from '../lib/whatsapp';
 import { patchMemberSummariesWithAttendance } from '../services/projections';
 import { gymService, ServiceError } from '../services/serviceManager';
-import type { MemberSummary, TrialVisitor, UserRole } from '../types/domain';
+import type { GymPlanLimits, MemberSummary, TrialVisitor, UserRole } from '../types/domain';
 import { PaymentStatusPill, ValidityStatusBadge } from './Badges';
 import { IconMembers, IconPlus, IconSearch, IconUpload, IconWhatsApp } from './Icons';
 import { PageLoader } from './PageLoader';
@@ -56,6 +56,7 @@ export function MembersView({
   const caps = getRoleCapabilities(userRole);
   const [allMembers, setAllMembers] = useState<MemberSummary[]>([]);
   const [trialVisitors, setTrialVisitors] = useState<TrialVisitor[]>([]);
+  const [planLimits, setPlanLimits] = useState<GymPlanLimits | null>(null);
   const [search, setSearch] = useState('');
   const [validity, setValidity] = useState('all');
   const [duesOnly, setDuesOnly] = useState(false);
@@ -71,11 +72,13 @@ export function MembersView({
     Promise.all([
       gymService.listMembers(),
       gymService.listTrialVisitors?.().catch(() => []) ?? Promise.resolve([]),
+      gymService.getGymPlanLimits?.().catch(() => null) ?? Promise.resolve(null),
     ])
-      .then(([list, trials]) => {
+      .then(([list, trials, limits]) => {
         if (cancelled) return;
         setAllMembers(list);
         setTrialVisitors(trials);
+        setPlanLimits(limits);
       })
       .catch((err) => {
         if (!cancelled) {
@@ -145,11 +148,30 @@ export function MembersView({
     }
   }
 
+  const liveMemberCount = allMembers.length;
+  const maxMembers = planLimits?.max_members ?? null;
+  const memberLimitReached = maxMembers !== null && liveMemberCount >= maxMembers;
+
   return (
     <div>
       <div className="page-header">
-        <div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
           <h1 className="page-title">Members</h1>
+          {planLimits ? (
+            <span
+              className={`badge ${
+                memberLimitReached
+                  ? 'badge-danger'
+                  : maxMembers !== null && liveMemberCount >= Math.floor(maxMembers * 0.9)
+                    ? 'badge-warning'
+                    : 'badge-info'
+              } tabular-nums`}
+            >
+              {maxMembers !== null
+                ? `${liveMemberCount} / ${maxMembers} · ${planLimits.plan_name}`
+                : `${liveMemberCount} · ${planLimits.plan_name} (Unlimited)`}
+            </span>
+          ) : null}
         </div>
         {caps.manageMembers ? (
           <div className="header-actions">
@@ -157,17 +179,46 @@ export function MembersView({
               <IconWhatsApp />
               <span>WhatsApp Broadcast</span>
             </button>
-            <button type="button" className="btn btn-secondary" onClick={() => setImportOpen(true)}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={memberLimitReached}
+              title={
+                memberLimitReached
+                  ? `Member limit reached (${liveMemberCount}/${maxMembers}) on ${planLimits?.plan_name ?? 'current'} plan`
+                  : undefined
+              }
+              onClick={() => setImportOpen(true)}
+            >
               <IconUpload />
               <span>Upload Excel</span>
             </button>
-            <button type="button" className="btn btn-primary" onClick={onNewMember}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={memberLimitReached}
+              title={
+                memberLimitReached
+                  ? `Member limit reached (${liveMemberCount}/${maxMembers}) on ${planLimits?.plan_name ?? 'current'} plan`
+                  : undefined
+              }
+              onClick={onNewMember}
+            >
               <IconPlus />
-              <span>Add Member</span>
+              <span>{memberLimitReached ? 'Limit Reached' : 'Add Member'}</span>
             </button>
           </div>
         ) : null}
       </div>
+
+      {memberLimitReached && caps.manageMembers ? (
+        <div className="alert alert-error" role="alert" style={{ marginBlockEnd: '1rem' }}>
+          <span>
+            Member limit reached (<strong>{liveMemberCount} / {maxMembers}</strong> on your{' '}
+            <strong>{planLimits?.plan_name}</strong> plan). Upgrade your plan or contact support to unlock more member slots.
+          </span>
+        </div>
+      ) : null}
 
       <search>
         <form className="card form-stack" style={{ marginBlockEnd: '1rem', gap: '0.75rem' }} onSubmit={(e) => e.preventDefault()}>

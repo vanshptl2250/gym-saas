@@ -18,6 +18,7 @@ import type {
   DashboardSummary,
   DuplicateCheckinRule,
   GymTenant,
+  GymPlanLimits,
   Member,
   MemberMembership,
   MemberSummary,
@@ -479,6 +480,16 @@ export class SupabaseGymService implements GymDataService {
         { event: '*', schema: 'public', table: 'trial_visitors', filter: `gym_id=eq.${gymId}` },
         () => onRemoteChange(),
       )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'saas_plans' },
+        () => onRemoteChange(),
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'gyms', filter: `id=eq.${gymId}` },
+        () => onRemoteChange(),
+      )
       .subscribe();
 
     return () => {
@@ -709,6 +720,30 @@ export class SupabaseGymService implements GymDataService {
     })();
 
     return this.sessionPromise;
+  }
+
+  async getGymPlanLimits(): Promise<GymPlanLimits | null> {
+    const sb = getSupabaseClient();
+    if (!sb) return null;
+    const { data: sessionData } = await sb.auth.getSession();
+    if (!sessionData.session?.user) return null;
+    const { data, error } = await sb.rpc('get_my_gym_plan_limits');
+    if (error || !data) return null;
+    const raw = data as Record<string, unknown>;
+    return {
+      plan_id: raw.plan_id ? String(raw.plan_id) : null,
+      plan_slug: raw.plan_slug ? String(raw.plan_slug) : null,
+      plan_name: String(raw.plan_name ?? 'Standard'),
+      max_members:
+        raw.max_members === null || raw.max_members === undefined ? null : Number(raw.max_members),
+      current_members: Number(raw.current_members ?? 0),
+      max_trainers:
+        raw.max_trainers === null || raw.max_trainers === undefined ? null : Number(raw.max_trainers),
+      current_trainers: Number(raw.current_trainers ?? 0),
+      max_branches: Number(raw.max_branches ?? 1),
+      subscription_status: raw.subscription_status ? String(raw.subscription_status) : null,
+      trial_ends_at: raw.trial_ends_at ? String(raw.trial_ends_at) : null,
+    };
   }
 
   async getMyGymAccessStatus(): Promise<'active' | 'suspended' | 'trial_expired' | 'user_disabled' | 'none'> {
