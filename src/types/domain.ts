@@ -10,6 +10,7 @@ export type AppRoute =
   | 'attendance'
   | 'reports'
   | 'staff'
+  | 'branches'
   | 'subscription'
   | 'settings';
 
@@ -218,6 +219,7 @@ export interface GymPlanLimits {
   max_trainers: number | null;
   current_trainers: number;
   max_branches: number;
+  current_branches?: number;
   subscription_status: string | null;
   trial_ends_at: string | null;
   qr_attendance_enabled?: boolean;
@@ -225,6 +227,35 @@ export interface GymPlanLimits {
   whatsapp_broadcast_enabled?: boolean;
   reports_enabled?: boolean;
   excel_import_enabled?: boolean;
+  branches_enabled?: boolean;
+  is_child_branch?: boolean;
+}
+
+export interface EnterpriseBranch {
+  gym_id: string;
+  name: string;
+  city: string;
+  phone: string;
+  phone_country_code: string;
+  account_status: 'active' | 'suspended';
+  subscription_status: string;
+  member_count: number;
+  staff_count: number;
+  owner_user_id: string | null;
+  owner_name: string;
+  owner_email: string;
+  owner_active: boolean;
+  created_at: string;
+}
+
+export interface CreateEnterpriseBranchInput {
+  branch_name: string;
+  city: string;
+  phone: string;
+  phone_country_code?: string;
+  owner_name: string;
+  owner_email: string;
+  password: string;
 }
 
 export interface TrialVisitor {

@@ -1,8 +1,10 @@
 import type {
   Attendance,
   AttendanceView,
+  CreateEnterpriseBranchInput,
   DashboardSummary,
   DuplicateCheckinRule,
+  EnterpriseBranch,
   GymTenant,
   GymPlanLimits,
   Member,
@@ -188,4 +190,8 @@ export interface GymDataService {
   toggleStaffActive?(authUserId: string, active: boolean): Promise<UserProfile>;
   removeStaffAccount?(authUserId: string): Promise<void>;
   resetStaffPassword?(authUserId: string, newPassword: string): Promise<void>;
+  listEnterpriseBranches?(): Promise<EnterpriseBranch[]>;
+  createEnterpriseBranch?(input: CreateEnterpriseBranchInput): Promise<EnterpriseBranch>;
+  resetEnterpriseBranchPassword?(branchGymId: string, newPassword: string): Promise<void>;
+  toggleEnterpriseBranchStatus?(branchGymId: string, active: boolean): Promise<void>;
 }

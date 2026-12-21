@@ -18,6 +18,7 @@ export interface RoleCapabilities {
   viewReports: boolean;
   manageSettings: boolean;
   manageStaff: boolean;
+  manageBranches: boolean;
 }
 
 const ALL_ROUTES: ReadonlySet<AppRoute> = new Set([
@@ -29,6 +30,7 @@ const ALL_ROUTES: ReadonlySet<AppRoute> = new Set([
   'plans',
   'reports',
   'staff',
+  'branches',
   'subscription',
   'settings',
 ]);
@@ -70,6 +72,7 @@ export const ROLE_CAPABILITIES: Record<UserRole, RoleCapabilities> = {
     viewReports: true,
     manageSettings: true,
     manageStaff: true,
+    manageBranches: true,
   },
   manager: {
     label: 'Branch Manager',
@@ -90,6 +93,7 @@ export const ROLE_CAPABILITIES: Record<UserRole, RoleCapabilities> = {
     viewReports: true,
     manageSettings: false,
     manageStaff: false,
+    manageBranches: false,
   },
   receptionist: {
     label: 'Receptionist',
@@ -110,6 +114,7 @@ export const ROLE_CAPABILITIES: Record<UserRole, RoleCapabilities> = {
     viewReports: false,
     manageSettings: false,
     manageStaff: false,
+    manageBranches: false,
   },
   trainer: {
     label: 'Floor Trainer',
@@ -130,6 +135,7 @@ export const ROLE_CAPABILITIES: Record<UserRole, RoleCapabilities> = {
     viewReports: false,
     manageSettings: false,
     manageStaff: false,
+    manageBranches: false,
   },
 };
 

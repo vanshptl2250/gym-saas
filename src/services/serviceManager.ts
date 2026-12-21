@@ -174,4 +174,32 @@ export const gymService: GymDataService = {
     }
     return svc.resetStaffPassword(authUserId, newPassword);
   },
+  listEnterpriseBranches: () => {
+    const svc = getActiveService();
+    if (!svc.listEnterpriseBranches) {
+      return Promise.resolve([]);
+    }
+    return svc.listEnterpriseBranches();
+  },
+  createEnterpriseBranch: (input) => {
+    const svc = getActiveService();
+    if (!svc.createEnterpriseBranch) {
+      throw new ServiceError('VALIDATION', 'Branch creation is unavailable.');
+    }
+    return svc.createEnterpriseBranch(input);
+  },
+  resetEnterpriseBranchPassword: (branchGymId, newPassword) => {
+    const svc = getActiveService();
+    if (!svc.resetEnterpriseBranchPassword) {
+      throw new ServiceError('VALIDATION', 'Branch password reset is unavailable.');
+    }
+    return svc.resetEnterpriseBranchPassword(branchGymId, newPassword);
+  },
+  toggleEnterpriseBranchStatus: (branchGymId, active) => {
+    const svc = getActiveService();
+    if (!svc.toggleEnterpriseBranchStatus) {
+      throw new ServiceError('VALIDATION', 'Branch status update is unavailable.');
+    }
+    return svc.toggleEnterpriseBranchStatus(branchGymId, active);
+  },
 };

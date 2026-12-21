@@ -39,6 +39,7 @@ const loadPaymentsView = () => import('./components/PaymentsView');
 const loadAttendanceView = () => import('./components/AttendanceView');
 const loadReportsView = () => import('./components/ReportsView');
 const loadStaffView = () => import('./components/StaffView');
+const loadBranchesView = () => import('./components/BranchesView');
 const loadMyPlanView = () => import('./components/MyPlanView');
 const loadSettingsView = () => import('./components/SettingsView');
 
@@ -62,6 +63,9 @@ const ReportsView = lazy(() =>
 );
 const StaffView = lazy(() =>
   loadStaffView().then((m) => ({ default: m.StaffView })),
+);
+const BranchesView = lazy(() =>
+  loadBranchesView().then((m) => ({ default: m.BranchesView })),
 );
 const MyPlanView = lazy(() =>
   loadMyPlanView().then((m) => ({ default: m.MyPlanView })),
@@ -95,6 +99,9 @@ function prefetchRouteModule(targetRoute: AppRoute) {
       break;
     case 'staff':
       void loadStaffView();
+      break;
+    case 'branches':
+      void loadBranchesView();
       break;
     case 'subscription':
       void loadMyPlanView();
@@ -159,6 +166,7 @@ const ROUTE_TITLES: Record<AppRoute, string> = {
   attendance: 'Attendance | GYM OS',
   reports: 'Reports | GYM OS',
   staff: 'Staff Management | GYM OS',
+  branches: 'Branch Logins | GYM OS',
   subscription: 'My Plan & Upgrade | GYM OS',
   settings: 'Gym Settings | GYM OS',
 };
@@ -875,6 +883,16 @@ export function App() {
                 userRole={session.user.role}
                 onNotify={pushToast}
                 onDataMutated={() => bumpRefresh()}
+              />
+            ) : null}
+
+            {effectiveRoute === 'branches' && caps?.manageBranches ? (
+              <BranchesView
+                refreshKey={refreshKey}
+                gymName={session.gym.name}
+                gymCity={session.gym.city}
+                onOpenUpgrade={() => setRoute('subscription')}
+                onNotify={pushToast}
               />
             ) : null}
 

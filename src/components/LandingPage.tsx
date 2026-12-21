@@ -844,6 +844,7 @@ export function LandingPage({
                             { label: 'QR Attendance', on: cardEnt.qrAttendance },
                             { label: 'Custom Gym Logo', on: cardEnt.customLogo },
                             { label: 'WhatsApp Broadcast', on: cardEnt.whatsappBroadcast },
+                            { label: 'Branch Logins', on: cardEnt.multiBranch },
                             { label: 'Reports & Analytics', on: cardEnt.reports },
                             { label: 'Excel Bulk Import', on: cardEnt.excelImport },
                           ];

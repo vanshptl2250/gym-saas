@@ -6,6 +6,7 @@ export interface PlanFeatureEntitlements {
   whatsappBroadcast: boolean;
   reports: boolean;
   excelImport: boolean;
+  multiBranch: boolean;
 }
 
 export function getPlanTierEntitlements(planSlug?: string | null): PlanFeatureEntitlements {
@@ -20,6 +21,7 @@ export function getPlanTierEntitlements(planSlug?: string | null): PlanFeatureEn
     whatsappBroadcast: isEnterprise,
     reports: isBasicOrAbove,
     excelImport: isBasicOrAbove,
+    multiBranch: isEnterprise,
   };
 }
 
@@ -32,6 +34,7 @@ export function resolveGymEntitlements(limits: GymPlanLimits | null): PlanFeatur
       whatsappBroadcast: true,
       reports: true,
       excelImport: true,
+      multiBranch: true,
     };
   }
   const bySlug = getPlanTierEntitlements(limits.plan_slug);
@@ -54,5 +57,9 @@ export function resolveGymEntitlements(limits: GymPlanLimits | null): PlanFeatur
       typeof limits.excel_import_enabled === 'boolean'
         ? limits.excel_import_enabled
         : bySlug.excelImport,
+    multiBranch:
+      typeof limits.branches_enabled === 'boolean'
+        ? limits.branches_enabled
+        : bySlug.multiBranch && !limits.is_child_branch,
   };
 }

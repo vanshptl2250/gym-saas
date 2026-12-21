@@ -15,8 +15,10 @@ import { notifyGymMutation, type SyncMutationDetail } from '../lib/sync';
 import type {
   Attendance,
   AttendanceView,
+  CreateEnterpriseBranchInput,
   DashboardSummary,
   DuplicateCheckinRule,
+  EnterpriseBranch,
   GymTenant,
   GymPlanLimits,
   Member,
@@ -741,6 +743,10 @@ export class SupabaseGymService implements GymDataService {
         raw.max_trainers === null || raw.max_trainers === undefined ? null : Number(raw.max_trainers),
       current_trainers: Number(raw.current_trainers ?? 0),
       max_branches: Number(raw.max_branches ?? 1),
+      current_branches:
+        raw.current_branches === null || raw.current_branches === undefined
+          ? undefined
+          : Number(raw.current_branches),
       subscription_status: raw.subscription_status ? String(raw.subscription_status) : null,
       trial_ends_at: raw.trial_ends_at ? String(raw.trial_ends_at) : null,
       qr_attendance_enabled:
@@ -755,6 +761,10 @@ export class SupabaseGymService implements GymDataService {
         typeof raw.reports_enabled === 'boolean' ? raw.reports_enabled : undefined,
       excel_import_enabled:
         typeof raw.excel_import_enabled === 'boolean' ? raw.excel_import_enabled : undefined,
+      branches_enabled:
+        typeof raw.branches_enabled === 'boolean' ? raw.branches_enabled : undefined,
+      is_child_branch:
+        typeof raw.is_child_branch === 'boolean' ? raw.is_child_branch : undefined,
     };
   }
 
@@ -2660,6 +2670,161 @@ export class SupabaseGymService implements GymDataService {
         );
       }
       throw mapPgError(error, 'Unable to reset staff password.');
+    }
+  }
+
+  async listEnterpriseBranches(): Promise<EnterpriseBranch[]> {
+    const { user } = await this.requireContext();
+    this.requireCapability(
+      getRoleCapabilities(user.role).manageBranches,
+      'Only a Gym Owner can view branch logins.',
+    );
+
+    const sb = this.client();
+    const { data, error } = await sb.rpc('list_my_enterprise_branches');
+    if (error) {
+      if (error.code === 'PGRST202') {
+        throw new ServiceError(
+          'SCHEMA_MISSING',
+          'Multi-branch logins require running supabase/migrations/029_enterprise_branches.sql in your Supabase SQL Editor.',
+        );
+      }
+      throw mapPgError(error, 'Unable to load branch logins.');
+    }
+
+    const rows = Array.isArray(data) ? data : [];
+    return rows.map((row) => {
+      const r = row as Record<string, unknown>;
+      return {
+        gym_id: String(r.gym_id ?? ''),
+        name: String(r.name ?? ''),
+        city: String(r.city ?? 'India'),
+        phone: String(r.phone ?? ''),
+        phone_country_code: String(r.phone_country_code ?? '+91'),
+        account_status: r.account_status === 'suspended' ? 'suspended' : 'active',
+        subscription_status: String(r.subscription_status ?? 'active'),
+        member_count: Number(r.member_count ?? 0),
+        staff_count: Number(r.staff_count ?? 0),
+        owner_user_id: r.owner_user_id ? String(r.owner_user_id) : null,
+        owner_name: String(r.owner_name ?? ''),
+        owner_email: String(r.owner_email ?? ''),
+        owner_active: Boolean(r.owner_active),
+        created_at: String(r.created_at ?? ''),
+      };
+    });
+  }
+
+  async createEnterpriseBranch(input: CreateEnterpriseBranchInput): Promise<EnterpriseBranch> {
+    const { user } = await this.requireContext();
+    this.requireCapability(
+      getRoleCapabilities(user.role).manageBranches,
+      'Only an active Enterprise Gym Owner can create branch logins.',
+    );
+
+    if (input.branch_name.trim().length < 2) {
+      throw new ServiceError('VALIDATION', 'Enter branch name (at least 2 characters).');
+    }
+    const phoneCheck = normalizePhoneInput(input.phone, input.phone_country_code);
+    if (!phoneCheck.ok) {
+      throw new ServiceError('VALIDATION', phoneCheck.error);
+    }
+    if (input.owner_name.trim().length < 2) {
+      throw new ServiceError('VALIDATION', 'Enter branch login full name (at least 2 characters).');
+    }
+    const email = input.owner_email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw new ServiceError('VALIDATION', 'Enter a valid login email address.');
+    }
+    if (!input.password || input.password.trim().length < 6) {
+      throw new ServiceError('VALIDATION', 'Password must be at least 6 characters.');
+    }
+
+    const sb = this.client();
+    const { data, error } = await sb.rpc('create_enterprise_branch', {
+      p_branch_name: input.branch_name.trim(),
+      p_city: input.city.trim() || 'India',
+      p_phone: phoneCheck.digits10,
+      p_phone_country_code: phoneCheck.countryCode,
+      p_owner_name: input.owner_name.trim(),
+      p_owner_email: email,
+      p_password: input.password,
+    });
+
+    if (error) {
+      if (error.code === 'PGRST202') {
+        throw new ServiceError(
+          'SCHEMA_MISSING',
+          'Multi-branch logins require running supabase/migrations/029_enterprise_branches.sql in your Supabase SQL Editor.',
+        );
+      }
+      throw mapPgError(error, 'Unable to create branch login.');
+    }
+
+    const r = (data ?? {}) as Record<string, unknown>;
+    return {
+      gym_id: String(r.gym_id ?? ''),
+      name: String(r.name ?? input.branch_name.trim()),
+      city: String(r.city ?? input.city.trim()),
+      phone: String(r.phone ?? phoneCheck.digits10),
+      phone_country_code: String(r.phone_country_code ?? phoneCheck.countryCode),
+      account_status: r.account_status === 'suspended' ? 'suspended' : 'active',
+      subscription_status: String(r.subscription_status ?? 'active'),
+      member_count: Number(r.member_count ?? 0),
+      staff_count: Number(r.staff_count ?? 0),
+      owner_user_id: r.owner_user_id ? String(r.owner_user_id) : null,
+      owner_name: String(r.owner_name ?? input.owner_name.trim()),
+      owner_email: String(r.owner_email ?? email),
+      owner_active: Boolean(r.owner_active ?? true),
+      created_at: String(r.created_at ?? new Date().toISOString()),
+    };
+  }
+
+  async resetEnterpriseBranchPassword(branchGymId: string, newPassword: string): Promise<void> {
+    const { user } = await this.requireContext();
+    this.requireCapability(
+      getRoleCapabilities(user.role).manageBranches,
+      'Only an active Enterprise Gym Owner can reset branch passwords.',
+    );
+    if (!newPassword || newPassword.trim().length < 6) {
+      throw new ServiceError('VALIDATION', 'Password must be at least 6 characters.');
+    }
+
+    const sb = this.client();
+    const { error } = await sb.rpc('reset_enterprise_branch_password', {
+      p_branch_gym_id: branchGymId,
+      p_new_password: newPassword,
+    });
+    if (error) {
+      if (error.code === 'PGRST202') {
+        throw new ServiceError(
+          'SCHEMA_MISSING',
+          'Branch password reset requires running supabase/migrations/029_enterprise_branches.sql in your Supabase SQL Editor.',
+        );
+      }
+      throw mapPgError(error, 'Unable to reset branch password.');
+    }
+  }
+
+  async toggleEnterpriseBranchStatus(branchGymId: string, active: boolean): Promise<void> {
+    const { user } = await this.requireContext();
+    this.requireCapability(
+      getRoleCapabilities(user.role).manageBranches,
+      'Only an active Enterprise Gym Owner can update branch status.',
+    );
+
+    const sb = this.client();
+    const { error } = await sb.rpc('toggle_enterprise_branch_status', {
+      p_branch_gym_id: branchGymId,
+      p_active: active,
+    });
+    if (error) {
+      if (error.code === 'PGRST202') {
+        throw new ServiceError(
+          'SCHEMA_MISSING',
+          'Branch status toggle requires running supabase/migrations/029_enterprise_branches.sql in your Supabase SQL Editor.',
+        );
+      }
+      throw mapPgError(error, 'Unable to update branch status.');
     }
   }
 }

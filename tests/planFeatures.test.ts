@@ -9,6 +9,7 @@ test('plan feature entitlements differentiate Free, Basic, Pro, and Enterprise c
     whatsappBroadcast: false,
     reports: false,
     excelImport: false,
+    multiBranch: false,
   });
 
   assert.deepEqual(getPlanTierEntitlements('basic'), {
@@ -17,6 +18,7 @@ test('plan feature entitlements differentiate Free, Basic, Pro, and Enterprise c
     whatsappBroadcast: false,
     reports: true,
     excelImport: true,
+    multiBranch: false,
   });
 
   assert.deepEqual(getPlanTierEntitlements('pro'), {
@@ -25,6 +27,7 @@ test('plan feature entitlements differentiate Free, Basic, Pro, and Enterprise c
     whatsappBroadcast: false,
     reports: true,
     excelImport: true,
+    multiBranch: false,
   });
 
   assert.deepEqual(getPlanTierEntitlements('enterprise'), {
@@ -33,6 +36,7 @@ test('plan feature entitlements differentiate Free, Basic, Pro, and Enterprise c
     whatsappBroadcast: true,
     reports: true,
     excelImport: true,
+    multiBranch: true,
   });
 
   // Explicit backend flags override slug fallback when provided

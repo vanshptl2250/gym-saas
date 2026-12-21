@@ -361,6 +361,7 @@ export function MyPlanView({ refreshKey, session, onNotify }: MyPlanViewProps) {
                 { label: 'QR Attendance', on: ent.qrAttendance },
                 { label: 'Custom Gym Logo', on: ent.customLogo },
                 { label: 'WhatsApp Broadcast', on: ent.whatsappBroadcast },
+                { label: 'Branch Logins', on: ent.multiBranch },
                 { label: 'Reports & Analytics', on: ent.reports },
                 { label: 'Excel Bulk Import', on: ent.excelImport },
               ];
@@ -481,6 +482,7 @@ export function MyPlanView({ refreshKey, session, onNotify }: MyPlanViewProps) {
                       { label: 'QR Attendance', on: cardEnt.qrAttendance },
                       { label: 'Custom Gym Logo', on: cardEnt.customLogo },
                       { label: 'WhatsApp Broadcast', on: cardEnt.whatsappBroadcast },
+                      { label: 'Branch Logins', on: cardEnt.multiBranch },
                       { label: 'Reports & Analytics', on: cardEnt.reports },
                       { label: 'Excel Bulk Import', on: cardEnt.excelImport },
                     ];
