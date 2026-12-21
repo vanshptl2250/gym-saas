@@ -172,6 +172,7 @@ export function App() {
   const [session, setSession] = useState<SessionContext | null>(null);
   const [recoveryMode, setRecoveryMode] = useState(() => isUserRecoveryPending());
   const [gymSuspended, setGymSuspended] = useState(false);
+  const [trialExpired, setTrialExpired] = useState(false);
   const [workspacePrompt, setWorkspacePrompt] = useState<WorkspaceSetupPrompt | null>(null);
   const [booting, setBooting] = useState(true);
   const [route, setRoute] = useState<AppRoute>('dashboard');
@@ -226,11 +227,16 @@ export function App() {
         if (sess) {
           setSession(sess);
           setGymSuspended(false);
+          setTrialExpired(false);
           return;
         }
         const accessStatus = (await gymService.getMyGymAccessStatus?.().catch(() => 'none')) ?? 'none';
         if (accessStatus === 'suspended') {
           setGymSuspended(true);
+          return;
+        }
+        if (accessStatus === 'trial_expired') {
+          setTrialExpired(true);
           return;
         }
         if (accessStatus === 'user_disabled') {
@@ -383,10 +389,16 @@ export function App() {
           setGymSuspended(true);
           return;
         }
+        if (status === 'trial_expired') {
+          setSession(null);
+          setTrialExpired(true);
+          return;
+        }
         await gymService.signOut().catch(() => {});
         if (!cancelled) {
           setSession(null);
           setGymSuspended(false);
+          setTrialExpired(false);
           pushToast('error', 'Your account access has been disabled or removed.');
         }
       } catch {
@@ -565,6 +577,7 @@ export function App() {
     setSession(null);
     setWorkspacePrompt(null);
     setGymSuspended(false);
+    setTrialExpired(false);
     setRoute('dashboard');
     setSelectedMemberId(null);
     navigateToPath('/login');
@@ -627,7 +640,7 @@ export function App() {
     return <PageLoader fullScreen label="GYM OS" subtitle="Opening your desk…" />;
   }
 
-  if (gymSuspended) {
+  if (gymSuspended || trialExpired) {
     return (
       <div className="auth-page">
         <header className="auth-topbar">
@@ -646,16 +659,27 @@ export function App() {
               <div className="alert alert-error" role="alert" style={{ marginBlockEnd: '1rem' }}>
                 <IconShield />
                 <div>
-                  <strong>Workspace Suspended</strong>
+                  <strong>{trialExpired ? 'Free Trial Expired' : 'Workspace Suspended'}</strong>
                   <div style={{ marginBlockStart: '0.25rem' }}>
-                    Your gym workspace has been suspended. Contact support to review your account status.
+                    {trialExpired
+                      ? 'Your free trial period has ended and your account is deactivated because no paid plan is active. Purchase a plan or contact support to reactivate.'
+                      : 'Your gym workspace has been suspended. Contact support to review your account status.'}
                   </div>
                 </div>
               </div>
               <div className="auth-action-row">
+                {trialExpired ? (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => navigateToPath('/pricing')}
+                  >
+                    View Plans &amp; Upgrade
+                  </button>
+                ) : null}
                 <button
                   type="button"
-                  className="btn btn-primary"
+                  className={trialExpired ? 'btn btn-secondary' : 'btn btn-primary'}
                   onClick={() => navigateToPath('/contact')}
                 >
                   Contact Support
@@ -676,6 +700,7 @@ export function App() {
       <Suspense fallback={<PageLoader fullScreen label="GYM OS" subtitle="Opening setup…" />}>
         <WorkspaceSetupView
           prompt={workspacePrompt}
+          selectedPlanSlug={selectedPlanSlug}
           onCompleted={(nextSession) => {
             setWorkspacePrompt(null);
             setSession(nextSession);

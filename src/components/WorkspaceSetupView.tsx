@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   DEFAULT_COUNTRY_NAME,
   formatGymLocation,
@@ -6,6 +6,7 @@ import {
 } from '../lib/locations';
 import { DEFAULT_COUNTRY_CODE, normalizePhoneInput } from '../lib/phone';
 import type { WorkspaceSetupPrompt } from '../services/gymService';
+import { publicCatalogService } from '../services/publicCatalogService';
 import { gymService, ServiceError } from '../services/serviceManager';
 import type { SessionContext } from '../types/domain';
 import { LocationFields } from './LocationFields';
@@ -14,12 +15,14 @@ import { ThemeToggle } from './ThemeToggle';
 
 interface WorkspaceSetupViewProps {
   prompt: WorkspaceSetupPrompt;
+  selectedPlanSlug?: string;
   onCompleted: (session: SessionContext) => void;
   onSignOut: () => Promise<void>;
 }
 
 export function WorkspaceSetupView({
   prompt,
+  selectedPlanSlug,
   onCompleted,
   onSignOut,
 }: WorkspaceSetupViewProps) {
@@ -35,6 +38,45 @@ export function WorkspaceSetupView({
   const [phoneTouched, setPhoneTouched] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [planBlockedReason, setPlanBlockedReason] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    publicCatalogService
+      .getPublicCatalog()
+      .then(({ catalog }) => {
+        if (cancelled) return;
+        const activePlans = catalog.plans.filter((p) => p.active);
+        const requestedSlug = selectedPlanSlug?.trim().toLowerCase();
+        if (requestedSlug) {
+          const matched = activePlans.find((p) => p.slug.toLowerCase() === requestedSlug);
+          if (!matched) {
+            setPlanBlockedReason(
+              'The selected plan is currently inactive. Choose an active plan on the pricing page or contact support.',
+            );
+            return;
+          }
+          setPlanBlockedReason(null);
+          return;
+        }
+        const hasFreeOrTrial = activePlans.some(
+          (p) => p.monthly_price_paise === 0 || p.trial_days > 0,
+        );
+        if (!hasFreeOrTrial) {
+          setPlanBlockedReason(
+            'Free trial and new account activation are currently turned off. Please contact support or purchase an active plan.',
+          );
+        } else {
+          setPlanBlockedReason(null);
+        }
+      })
+      .catch(() => {
+        // Backend RPC also enforces active plan checks.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedPlanSlug]);
 
   const phoneCheck = normalizePhoneInput(phone, countryCode);
   const phoneError = phoneTouched && !phoneCheck.ok ? `Error: ${phoneCheck.error}` : null;
@@ -57,6 +99,11 @@ export function WorkspaceSetupView({
       return;
     }
 
+    if (planBlockedReason) {
+      setError(planBlockedReason);
+      return;
+    }
+
     setSaving(true);
     try {
       const session = await gymService.createGymWorkspace?.({
@@ -65,6 +112,7 @@ export function WorkspaceSetupView({
         phone: phoneCheck.digits10,
         phone_country_code: phoneCheck.countryCode,
         owner_name: ownerName,
+        plan_slug: selectedPlanSlug,
       });
       if (session) {
         onCompleted(session);
@@ -112,7 +160,11 @@ export function WorkspaceSetupView({
               </p>
             </div>
 
-            {error ? (
+            {planBlockedReason ? (
+              <div className="alert alert-error" role="alert" style={{ marginBlockEnd: '1rem' }}>
+                <span>{planBlockedReason}</span>
+              </div>
+            ) : error ? (
               <div className="alert alert-error" role="alert" style={{ marginBlockEnd: '1rem' }}>
                 <span>{error}</span>
               </div>
@@ -179,7 +231,11 @@ export function WorkspaceSetupView({
                 onPhoneBlur={() => setPhoneTouched(true)}
               />
 
-              <button type="submit" className="btn btn-primary auth-submit-btn" disabled={saving}>
+              <button
+                type="submit"
+                className="btn btn-primary auth-submit-btn"
+                disabled={saving || Boolean(planBlockedReason)}
+              >
                 {saving ? 'Creating workspace…' : 'Create Gym Workspace'}
               </button>
             </form>

@@ -655,12 +655,14 @@ export class SupabaseGymService implements GymDataService {
         }
 
         const rawRow = { ...(profileRow as Record<string, unknown>) };
-        const embeddedGym =
+        const rawGymRecord =
           rawRow.gym && !Array.isArray(rawRow.gym)
-            ? normalizeGymRow(rawRow.gym as Record<string, unknown>)
+            ? (rawRow.gym as Record<string, unknown>)
             : null;
+        const embeddedGym = rawGymRecord ? normalizeGymRow(rawGymRecord) : null;
         delete rawRow.gym;
 
+        let gymRowForStatus: Record<string, unknown> | null = rawGymRecord;
         let gym = embeddedGym;
         if (!gym) {
           const { data: gymData, error: gymErr } = await sb
@@ -672,7 +674,24 @@ export class SupabaseGymService implements GymDataService {
           if (gymErr || !gymData) {
             throw mapPgError(gymErr, 'Unable to load gym tenant.');
           }
-          gym = normalizeGymRow(gymData as Record<string, unknown>);
+          gymRowForStatus = gymData as Record<string, unknown>;
+          gym = normalizeGymRow(gymRowForStatus);
+        }
+
+        const acctStatus = String(gymRowForStatus?.account_status ?? 'active');
+        const subStatus = String(gymRowForStatus?.subscription_status ?? '');
+        const trialEndsRaw =
+          typeof gymRowForStatus?.trial_ends_at === 'string' ? gymRowForStatus.trial_ends_at : null;
+        const trialExpired =
+          subStatus === 'trialing' &&
+          Boolean(trialEndsRaw) &&
+          Number.isFinite(Date.parse(trialEndsRaw as string)) &&
+          Date.parse(trialEndsRaw as string) <= Date.now();
+
+        if (acctStatus === 'suspended' || trialExpired) {
+          this.cachedSession = null;
+          this.cachedSessionUserId = authUser.id;
+          return null;
         }
 
         const ctx: SessionContext = {
@@ -692,7 +711,7 @@ export class SupabaseGymService implements GymDataService {
     return this.sessionPromise;
   }
 
-  async getMyGymAccessStatus(): Promise<'active' | 'suspended' | 'user_disabled' | 'none'> {
+  async getMyGymAccessStatus(): Promise<'active' | 'suspended' | 'trial_expired' | 'user_disabled' | 'none'> {
     const sb = getSupabaseClient();
     if (!sb) return 'none';
     const { data: sessionData } = await sb.auth.getSession();
@@ -700,7 +719,9 @@ export class SupabaseGymService implements GymDataService {
     const { data, error } = await sb.rpc('get_my_gym_access_status');
     if (error || !data) return 'active';
     const val = String(data);
-    if (val === 'suspended' || val === 'user_disabled' || val === 'none') return val;
+    if (val === 'suspended' || val === 'trial_expired' || val === 'user_disabled' || val === 'none') {
+      return val;
+    }
     return 'active';
   }
 
@@ -850,6 +871,7 @@ export class SupabaseGymService implements GymDataService {
     phone: string;
     phone_country_code?: string;
     owner_name: string;
+    plan_slug?: string;
   }): Promise<SessionContext> {
     const sb = this.client();
     if (input.gym_name.trim().length < 2) {
@@ -870,6 +892,7 @@ export class SupabaseGymService implements GymDataService {
       p_owner_name: input.owner_name.trim(),
       p_seed_starter_plans: true,
       p_phone_country_code: phoneCheck.countryCode,
+      p_plan_slug: input.plan_slug?.trim() || null,
     });
     if (error && error.code === 'PGRST202') {
       const legacyRes = await sb.rpc('create_gym_workspace', {

@@ -75,8 +75,7 @@ export function PlansSection({
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const [toggleTarget, setToggleTarget] = useState<SaasPlan | null>(null);
-  const [toggling, setToggling] = useState(false);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
 
   function openNewPlan() {
     setEditing(null);
@@ -191,36 +190,38 @@ export function PlansSection({
     }
   }
 
-  async function handleToggleConfirm() {
-    if (!toggleTarget) return;
-    setToggling(true);
+  async function handleTogglePlanActive(plan: SaasPlan) {
+    if (!isSuperAdmin || togglingId) return;
+    const nextActive = !plan.active;
+    setTogglingId(plan.id);
     try {
       await superAdminService.upsertPlan({
-        id: toggleTarget.id,
-        slug: toggleTarget.slug,
-        name: toggleTarget.name,
-        tagline: toggleTarget.tagline,
-        monthlyPricePaise: toggleTarget.monthly_price_paise,
-        yearlyPricePaise: toggleTarget.yearly_price_paise,
-        trialDays: toggleTarget.trial_days,
-        maxMembers: toggleTarget.max_members,
-        maxTrainers: toggleTarget.max_trainers,
-        maxBranches: toggleTarget.max_branches,
-        features: toggleTarget.features,
-        highlighted: toggleTarget.highlighted,
-        sortOrder: toggleTarget.sort_order,
-        active: !toggleTarget.active,
+        id: plan.id,
+        slug: plan.slug,
+        name: plan.name,
+        tagline: plan.tagline,
+        monthlyPricePaise: plan.monthly_price_paise,
+        yearlyPricePaise: plan.yearly_price_paise,
+        trialDays: plan.trial_days,
+        maxMembers: plan.max_members,
+        maxTrainers: plan.max_trainers,
+        maxBranches: plan.max_branches,
+        features: plan.features,
+        highlighted: plan.highlighted,
+        sortOrder: plan.sort_order,
+        active: nextActive,
       });
       onNotify(
-        'info',
-        `${toggleTarget.name} plan ${toggleTarget.active ? 'deactivated' : 'activated'}.`,
+        nextActive ? 'success' : 'info',
+        nextActive
+          ? `${plan.name} plan activated — now visible on the landing page.`
+          : `${plan.name} plan deactivated — hidden from landing page & signup.`,
       );
-      setToggleTarget(null);
       onMutated();
     } catch (err) {
       onNotify('error', err instanceof Error ? err.message : 'Could not change plan status.');
     } finally {
-      setToggling(false);
+      setTogglingId(null);
     }
   }
 
@@ -268,11 +269,30 @@ export function PlansSection({
             key={plan.id}
             className={`card sa-plan-card${plan.highlighted ? ' sa-plan-card-hl' : ''}`}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.6rem' }}>
               <h2 className="card-title">{plan.name}</h2>
-              <span className={`badge ${plan.active ? 'badge-success' : 'badge-neutral'}`}>
-                {plan.active ? 'Active' : 'Inactive'}
-              </span>
+              {isSuperAdmin ? (
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={plan.active}
+                  aria-label={`${plan.active ? 'Deactivate' : 'Activate'} ${plan.name} plan`}
+                  disabled={togglingId === plan.id}
+                  className={`sa-plan-switch${plan.active ? ' is-on' : ''}`}
+                  onClick={() => void handleTogglePlanActive(plan)}
+                >
+                  <span className="sa-plan-switch-track" aria-hidden="true">
+                    <span className="sa-plan-switch-thumb" />
+                  </span>
+                  <span className="sa-plan-switch-label">
+                    {togglingId === plan.id ? '…' : plan.active ? 'Active' : 'Inactive'}
+                  </span>
+                </button>
+              ) : (
+                <span className={`badge ${plan.active ? 'badge-success' : 'badge-neutral'}`}>
+                  {plan.active ? 'Active' : 'Inactive'}
+                </span>
+              )}
             </div>
 
             <p style={{ margin: '0.5rem 0', fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
@@ -329,7 +349,7 @@ export function PlansSection({
             </ul>
 
             {isSuperAdmin ? (
-              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: 'auto' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap', marginTop: 'auto' }}>
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
@@ -337,13 +357,9 @@ export function PlansSection({
                 >
                   Edit Plan
                 </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => setToggleTarget(plan)}
-                >
-                  {plan.active ? 'Deactivate' : 'Activate'}
-                </button>
+                <span style={{ fontSize: '0.75rem', color: plan.active ? 'var(--success)' : 'var(--text-muted)', fontWeight: 600 }}>
+                  {plan.active ? 'Live on landing' : 'Hidden from landing'}
+                </span>
               </div>
             ) : null}
           </article>
@@ -622,39 +638,6 @@ export function PlansSection({
             </div>
           </div>
         </form>
-      </ModalDialog>
-
-      <ModalDialog
-        open={Boolean(toggleTarget)}
-        title={toggleTarget?.active ? `Deactivate ${toggleTarget.name}?` : `Activate ${toggleTarget?.name}?`}
-        onClose={() => !toggling && setToggleTarget(null)}
-        allowLightDismiss={!toggling}
-        footer={
-          <>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              disabled={toggling}
-              onClick={() => setToggleTarget(null)}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              className={toggleTarget?.active ? 'btn btn-danger' : 'btn btn-primary'}
-              disabled={toggling}
-              onClick={() => void handleToggleConfirm()}
-            >
-              {toggling ? 'Updating…' : toggleTarget?.active ? 'Deactivate' : 'Activate'}
-            </button>
-          </>
-        }
-      >
-        <p style={{ margin: 0 }}>
-          {toggleTarget?.active
-            ? `Hide ${toggleTarget.name} from new public signups while keeping existing gyms intact?`
-            : `Make ${toggleTarget?.name} active and visible on the public pricing page?`}
-        </p>
       </ModalDialog>
     </div>
   );

@@ -104,6 +104,7 @@ export function LandingPage({
   onNavigate,
 }: LandingPageProps) {
   const [plans, setPlans] = useState<SaasPlan[]>(DEFAULT_PUBLIC_PLANS);
+  const [catalogLoaded, setCatalogLoaded] = useState(false);
   const [branding, setBranding] = useState<PublicBranding | null>(null);
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('monthly');
   const [legalDialog, setLegalDialog] = useState<'privacy' | 'terms' | null>(null);
@@ -144,6 +145,7 @@ export function LandingPage({
       if (cancelled) return;
       setPlans(catalog.plans.filter((p) => p.active));
       setBranding(catalog.branding);
+      setCatalogLoaded(true);
     });
     return () => {
       cancelled = true;
@@ -734,6 +736,19 @@ export function LandingPage({
                 </div>
               </div>
 
+              {catalogLoaded && plans.length === 0 ? (
+                <div className="card" style={{ padding: '2rem', textAlign: 'center' }}>
+                  <h2 className="card-title" style={{ marginBlockEnd: '0.45rem' }}>
+                    Plans are currently paused
+                  </h2>
+                  <p style={{ margin: '0 auto 1.15rem', maxInlineSize: '46ch', color: 'var(--text-secondary)' }}>
+                    Free trial and new plan activations are temporarily disabled. Please contact support for onboarding.
+                  </p>
+                  <button type="button" className="btn btn-primary" onClick={() => onNavigate('/contact')}>
+                    Contact Support
+                  </button>
+                </div>
+              ) : (
               <div className="lp-pricing-grid">
                 {plans.map((plan) => {
                   const pricePaise =
@@ -790,6 +805,7 @@ export function LandingPage({
                   );
                 })}
               </div>
+              )}
             </div>
           </section>
         ) : null}

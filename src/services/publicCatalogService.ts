@@ -127,7 +127,7 @@ function normalizePublicPlan(row: SaasPlan): SaasPlan {
   };
 }
 
-const PUBLIC_CATALOG_TTL_MS = 300_000;
+const PUBLIC_CATALOG_TTL_MS = 30_000;
 const PUBLIC_CATALOG_ERROR_TTL_MS = 30_000;
 let cachedPublicCatalog: {
   fetchedAt: number;
@@ -180,7 +180,7 @@ export const publicCatalogService = {
         const plans = Array.isArray(parsed.plans) ? parsed.plans.map(normalizePublicPlan) : [];
         const result = {
           catalog: {
-            plans: plans.length > 0 ? plans : DEFAULT_PUBLIC_PLANS,
+            plans,
             branding: parsed.branding ?? DEFAULT_PUBLIC_BRANDING,
           },
           fromDatabase: true,

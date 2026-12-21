@@ -113,7 +113,7 @@ export interface GymDataService {
   subscribeAccessRealtime?(gymId: string, authUserId: string, onAccessChange: () => void): () => void;
   getSchemaStatus?(): Promise<SchemaHealth>;
   getSession(): Promise<SessionContext | null>;
-  getMyGymAccessStatus?(): Promise<'active' | 'suspended' | 'user_disabled' | 'none'>;
+  getMyGymAccessStatus?(): Promise<'active' | 'suspended' | 'trial_expired' | 'user_disabled' | 'none'>;
   getPendingWorkspaceSetup?(): Promise<WorkspaceSetupPrompt | null>;
   signInWithCredentials(email: string, password: string): Promise<SessionContext>;
   signInWithGoogle?(redirectTo?: string): Promise<void>;
@@ -124,6 +124,7 @@ export interface GymDataService {
     phone: string;
     phone_country_code?: string;
     owner_name: string;
+    plan_slug?: string;
   }): Promise<SessionContext>;
   signOut(): Promise<void>;
 

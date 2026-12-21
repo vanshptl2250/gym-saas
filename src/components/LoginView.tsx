@@ -204,6 +204,13 @@ export function LoginView({
               );
               return;
             }
+            if (gymStatus === 'trial_expired') {
+              await gymService.signOut();
+              setErrorMessage(
+                'Your free trial has ended and your account is deactivated. Purchase a plan or contact support to reactivate.',
+              );
+              return;
+            }
             if (gymStatus === 'user_disabled') {
               await gymService.signOut();
               setErrorMessage('Your staff account has been disabled by your Gym Owner.');
