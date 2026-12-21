@@ -15,7 +15,7 @@ test('plan feature entitlements differentiate Free, Basic, Pro, and Enterprise c
     qrAttendance: false,
     customLogo: false,
     whatsappBroadcast: false,
-    reports: false,
+    reports: true,
     excelImport: true,
   });
 

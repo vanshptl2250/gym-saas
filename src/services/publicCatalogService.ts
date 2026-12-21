@@ -51,6 +51,7 @@ export const DEFAULT_PUBLIC_PLANS: SaasPlan[] = [
       '5 staff / trainer logins',
       '1 gym branch',
       'Manual reception attendance (desk check-in)',
+      'Operational revenue reports & analytics',
       'Excel / CSV bulk member import',
       'INR payments ledger, dues & audit reversals',
       'A4 invoice PDF & Gmail receipt drafts',

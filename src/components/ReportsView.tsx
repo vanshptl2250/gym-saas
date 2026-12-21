@@ -81,10 +81,10 @@ export function ReportsView({ refreshKey, onOpenUpgrade }: ReportsViewProps) {
             <IconShield />
           </div>
           <h2 className="card-title" style={{ marginBlockEnd: '0.45rem' }}>
-            Reports &amp; Analytics are locked on {planLimits?.plan_name ?? 'Basic'}
+            Reports &amp; Analytics are locked on {planLimits?.plan_name ?? 'Free'}
           </h2>
           <p style={{ margin: '0 auto 1.15rem', maxInlineSize: '50ch', color: 'var(--text-secondary)' }}>
-            Upgrade to the <strong>Pro</strong> or <strong>Enterprise</strong> plan to unlock revenue reports, payment mode breakdowns, and date-range operational analytics.
+            Upgrade to the <strong>Basic</strong>, <strong>Pro</strong>, or <strong>Enterprise</strong> plan to unlock revenue reports, payment mode breakdowns, and date-range operational analytics.
           </p>
           {onOpenUpgrade ? (
             <button type="button" className="btn btn-primary" onClick={onOpenUpgrade}>

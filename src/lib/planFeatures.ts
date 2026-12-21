@@ -17,7 +17,7 @@ export function getPlanTierEntitlements(planSlug?: string | null): PlanFeatureEn
     qrAttendance: isProOrAbove,
     customLogo: isProOrAbove,
     whatsappBroadcast: isProOrAbove,
-    reports: isProOrAbove,
+    reports: isBasicOrAbove,
     excelImport: isBasicOrAbove,
   };
 }
