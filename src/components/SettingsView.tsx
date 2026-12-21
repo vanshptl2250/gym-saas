@@ -11,7 +11,7 @@ import {
   sanitizeCountryCode,
 } from '../lib/phone';
 import { gymService, ServiceError } from '../services/serviceManager';
-import type { GymTenant, UserProfile, UserRole } from '../types/domain';
+import type { GymPlanLimits, GymTenant, UserProfile, UserRole } from '../types/domain';
 import { IconShield } from './Icons';
 import { LocationFields } from './LocationFields';
 import { PageLoader } from './PageLoader';
@@ -21,6 +21,7 @@ interface SettingsViewProps {
   refreshKey: number;
   userRole: UserRole;
   onOpenStaffManagement?: () => void;
+  onOpenUpgrade?: () => void;
   onNotify: (tone: 'success' | 'error' | 'info', text: string) => void;
   onDataMutated: () => void;
 }
@@ -29,11 +30,13 @@ export function SettingsView({
   refreshKey,
   userRole,
   onOpenStaffManagement,
+  onOpenUpgrade,
   onNotify,
   onDataMutated,
 }: SettingsViewProps) {
   const [gym, setGym] = useState<GymTenant | null>(null);
   const [staff, setStaff] = useState<UserProfile[]>([]);
+  const [planLimits, setPlanLimits] = useState<GymPlanLimits | null>(null);
   const [name, setName] = useState('');
   const [location, setLocation] = useState({
     country: DEFAULT_COUNTRY_NAME,
@@ -54,12 +57,15 @@ export function SettingsView({
   useEffect(() => {
     let cancelled = false;
     setLoading(!gym);
-    gymService
-      .getGymSettings()
-      .then((res) => {
+    Promise.all([
+      gymService.getGymSettings(),
+      gymService.getGymPlanLimits?.().catch(() => null) ?? Promise.resolve(null),
+    ])
+      .then(([res, limits]) => {
         if (cancelled) return;
         setGym(res.gym);
         setStaff(res.staff);
+        setPlanLimits(limits);
         setName(res.gym.name);
         setLocation(parseGymLocation(res.gym.city));
         setCountryCode(sanitizeCountryCode(res.gym.phone_country_code));
@@ -79,6 +85,7 @@ export function SettingsView({
   }, [refreshKey]);
 
   const isOwner = userRole === 'owner';
+  const customLogoLocked = Boolean(planLimits && planLimits.custom_logo_enabled === false);
   const phoneCheck = normalizePhoneInput(phone, countryCode);
   const phoneError = phoneTouched && !phoneCheck.ok ? `Error: ${phoneCheck.error}` : null;
 
@@ -197,11 +204,18 @@ export function SettingsView({
                 />
               </div>
               <div className="gym-logo-meta">
-                <div className="field-label" style={{ marginBlockEnd: '0.15rem' }}>
-                  Gym Logo
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBlockEnd: '0.15rem' }}>
+                  <span className="field-label" style={{ margin: 0 }}>
+                    Gym Logo
+                  </span>
+                  {customLogoLocked ? (
+                    <span className="badge badge-warning">Pro / Enterprise Only</span>
+                  ) : null}
                 </div>
                 <p className="field-hint" style={{ margin: '0 0 0.55rem' }}>
-                  PNG, JPG, or WebP · Max 2 MB. Shown in desk header, PDF invoices, QR poster, and check-in page.
+                  {customLogoLocked
+                    ? `Custom gym logo is locked on your ${planLimits?.plan_name ?? 'Basic'} plan. Upgrade to Pro or Enterprise to upload your own logo.`
+                    : 'PNG, JPG, or WebP · Max 2 MB. Shown in desk header, PDF invoices, QR poster, and check-in page.'}
                 </p>
                 {isOwner ? (
                   <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
@@ -211,20 +225,37 @@ export function SettingsView({
                       accept="image/png,image/jpeg,image/webp"
                       className="visually-hidden"
                       aria-label="Upload gym logo image"
+                      disabled={customLogoLocked}
                       onChange={(e) => void handleLogoSelected(e)}
                     />
                     <button
                       type="button"
                       className="btn btn-secondary btn-sm"
-                      disabled={uploadingLogo || removingLogo}
+                      disabled={uploadingLogo || removingLogo || customLogoLocked}
+                      title={
+                        customLogoLocked
+                          ? 'Custom gym logo is available on Pro and Enterprise plans only'
+                          : undefined
+                      }
                       onClick={() => fileInputRef.current?.click()}
                     >
-                      {uploadingLogo
-                        ? 'Uploading…'
-                        : gym?.logo_url
-                          ? 'Change Logo'
-                          : 'Upload Logo'}
+                      {customLogoLocked
+                        ? 'Upload Logo (Pro Only)'
+                        : uploadingLogo
+                          ? 'Uploading…'
+                          : gym?.logo_url
+                            ? 'Change Logo'
+                            : 'Upload Logo'}
                     </button>
+                    {customLogoLocked && onOpenUpgrade ? (
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={onOpenUpgrade}
+                      >
+                        Upgrade Plan →
+                      </button>
+                    ) : null}
                     {gym?.logo_url ? (
                       <button
                         type="button"

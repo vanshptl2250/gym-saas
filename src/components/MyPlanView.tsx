@@ -354,20 +354,31 @@ export function MyPlanView({ refreshKey, session, onNotify }: MyPlanViewProps) {
           </div>
 
           <div className="kpi-card">
-            <span className="kpi-label">Doorway QR Attendance</span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBlockStart: '0.2rem' }}>
-              <IconQrCode width="18" height="18" />
-              <span
-                className={`badge ${
-                  limits?.qr_attendance_enabled ? 'badge-success' : 'badge-warning'
-                }`}
-              >
-                {limits?.qr_attendance_enabled ? 'Unlocked' : 'Locked (Pro / Enterprise)'}
-              </span>
+            <span className="kpi-label">Pro Features</span>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', marginBlockStart: '0.25rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.4rem', fontSize: '0.82rem' }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                  <IconQrCode width="15" height="15" /> QR Attendance
+                </span>
+                <span
+                  className={`badge ${
+                    limits?.qr_attendance_enabled ? 'badge-success' : 'badge-warning'
+                  }`}
+                >
+                  {limits?.qr_attendance_enabled ? 'Unlocked' : 'Locked'}
+                </span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.4rem', fontSize: '0.82rem' }}>
+                <span>Custom Gym Logo</span>
+                <span
+                  className={`badge ${
+                    limits?.custom_logo_enabled ? 'badge-success' : 'badge-warning'
+                  }`}
+                >
+                  {limits?.custom_logo_enabled ? 'Unlocked' : 'Locked'}
+                </span>
+              </div>
             </div>
-            <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBlockStart: '0.35rem' }}>
-              Manual reception check-in is always available.
-            </span>
           </div>
         </div>
       </section>
@@ -457,12 +468,23 @@ export function MyPlanView({ refreshKey, session, onNotify }: MyPlanViewProps) {
                       </strong>
                     </span>
                   </li>
-                  {plan.features.map((feat) => (
-                    <li key={feat}>
-                      <IconCheck width="15" height="15" />
-                      <span>{feat}</span>
-                    </li>
-                  ))}
+                  <li>
+                    <IconCheck width="15" height="15" />
+                    <span>
+                      Custom Gym Logo:{' '}
+                      <strong style={{ color: hasQr ? 'var(--success)' : 'var(--text-muted)' }}>
+                        {hasQr ? 'Included' : 'Not included'}
+                      </strong>
+                    </span>
+                  </li>
+                  {plan.features
+                    .filter((f) => !/qr doorway attendance|custom gym logo/i.test(f))
+                    .map((feat) => (
+                      <li key={feat}>
+                        <IconCheck width="15" height="15" />
+                        <span>{feat}</span>
+                      </li>
+                    ))}
                 </ul>
 
                 <button
@@ -545,7 +567,7 @@ export function MyPlanView({ refreshKey, session, onNotify }: MyPlanViewProps) {
                 </div>
                 <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                   {targetPlan.max_members ? `Up to ${targetPlan.max_members} members` : 'Unlimited members'} ·{' '}
-                  {isPlanQrEnabled(targetPlan.slug) ? 'QR attendance included' : 'Manual desk check-in'}
+                  {isPlanQrEnabled(targetPlan.slug) ? 'QR & custom logo included' : 'Manual desk check-in'}
                 </div>
               </div>
               <div style={{ fontWeight: 800, fontSize: '1.15rem' }} className="tabular-nums">

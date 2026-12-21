@@ -888,6 +888,7 @@ export function App() {
                 refreshKey={refreshKey}
                 userRole={session.user.role}
                 onOpenStaffManagement={caps.manageStaff ? () => setRoute('staff') : undefined}
+                onOpenUpgrade={() => setRoute('subscription')}
                 onNotify={pushToast}
                 onDataMutated={() => bumpRefresh(true)}
               />

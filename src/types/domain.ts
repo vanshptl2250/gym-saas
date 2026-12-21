@@ -221,6 +221,7 @@ export interface GymPlanLimits {
   subscription_status: string | null;
   trial_ends_at: string | null;
   qr_attendance_enabled?: boolean;
+  custom_logo_enabled?: boolean;
 }
 
 export interface TrialVisitor {

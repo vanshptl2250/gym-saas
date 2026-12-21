@@ -46,6 +46,7 @@ export const DEFAULT_PUBLIC_PLANS: SaasPlan[] = [
     features: [
       'Up to 300 members',
       '5 staff / trainer logins',
+      'Manual reception attendance',
       'Exact INR receipt & dues tracking',
       'Automated expiry lifecycle & Excel import',
     ],
@@ -69,6 +70,8 @@ export const DEFAULT_PUBLIC_PLANS: SaasPlan[] = [
     features: [
       'Unlimited members',
       'Up to 20 trainers & role access',
+      'QR doorway attendance',
+      'Custom gym logo on desk, invoices & QR',
       'Multi-branch readiness (up to 3 branches)',
       'Full revenue analytics, reports & priority support',
     ],
@@ -91,6 +94,8 @@ export const DEFAULT_PUBLIC_PLANS: SaasPlan[] = [
     max_branches: 25,
     features: [
       'Unlimited members & trainers',
+      'QR doorway attendance',
+      'Custom gym logo on desk, invoices & QR',
       'Up to 25 gym branches',
       'Custom onboarding & audit trails',
       'Dedicated SLA support & custom agreements',

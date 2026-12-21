@@ -64,6 +64,12 @@ export function MembersView({
   const [error, setError] = useState<string | null>(null);
   const [checkingInId, setCheckingInId] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, validity, duesOnly, pageSize]);
 
   useEffect(() => {
     let cancelled = false;
@@ -151,6 +157,16 @@ export function MembersView({
   const liveMemberCount = allMembers.length;
   const maxMembers = planLimits?.max_members ?? null;
   const memberLimitReached = maxMembers !== null && liveMemberCount >= maxMembers;
+
+  const totalFiltered = members.length;
+  const totalPages = Math.max(1, Math.ceil(totalFiltered / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const pageStartIdx = (safePage - 1) * pageSize;
+  const pageEndIdx = Math.min(totalFiltered, pageStartIdx + pageSize);
+  const pagedMembers = useMemo(
+    () => members.slice(pageStartIdx, pageEndIdx),
+    [members, pageStartIdx, pageEndIdx],
+  );
 
   return (
     <div>
@@ -344,7 +360,7 @@ export function MembersView({
               </tr>
             </thead>
             <tbody>
-              {members.map((m) => (
+              {pagedMembers.map((m) => (
                 <tr key={m.id}>
                   <th scope="row">
                     <button
@@ -444,6 +460,61 @@ export function MembersView({
               ))}
             </tbody>
           </table>
+          <div
+            className="no-print"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '0.75rem',
+              flexWrap: 'wrap',
+              padding: '0.75rem 1rem',
+              borderBlockStart: '1px solid var(--border-subtle)',
+              background: 'var(--bg-surface)',
+              fontSize: '0.84rem',
+              color: 'var(--text-secondary)',
+            }}
+          >
+            <span className="tabular-nums">
+              Showing <strong>{totalFiltered === 0 ? 0 : pageStartIdx + 1}–{pageEndIdx}</strong> of{' '}
+              <strong>{totalFiltered}</strong> member{totalFiltered === 1 ? '' : 's'}
+            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                <span>Rows:</span>
+                <select
+                  aria-label="Members per page"
+                  className="field-select"
+                  style={{ minBlockSize: '32px', paddingBlock: '0.2rem', paddingInline: '0.5rem', inlineSize: 'auto' }}
+                  value={pageSize}
+                  onChange={(e) => setPageSize(Number(e.target.value))}
+                >
+                  <option value={25}>25</option>
+                  <option value={50}>50</option>
+                  <option value={100}>100</option>
+                </select>
+              </label>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={safePage <= 1}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              >
+                ← Prev
+              </button>
+              <span className="tabular-nums" style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                Page {safePage} of {totalPages}
+              </span>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={safePage >= totalPages}
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              >
+                Next →
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

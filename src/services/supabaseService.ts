@@ -745,6 +745,8 @@ export class SupabaseGymService implements GymDataService {
       trial_ends_at: raw.trial_ends_at ? String(raw.trial_ends_at) : null,
       qr_attendance_enabled:
         typeof raw.qr_attendance_enabled === 'boolean' ? raw.qr_attendance_enabled : undefined,
+      custom_logo_enabled:
+        typeof raw.custom_logo_enabled === 'boolean' ? raw.custom_logo_enabled : undefined,
     };
   }
 
