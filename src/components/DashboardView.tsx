@@ -92,6 +92,12 @@ export function DashboardView({
 
   const allMembers = quickMembers.length > 0 ? quickMembers : fallbackMembers;
   const whatsappLocked = !resolveGymEntitlements(planLimits).whatsappBroadcast;
+  const liveMemberCount = summary?.total_members ?? allMembers.length;
+  const maxMembers = planLimits?.max_members ?? null;
+  const memberLimitReached = maxMembers !== null && liveMemberCount >= maxMembers;
+  const memberLimitTitle = memberLimitReached
+    ? `Member limit reached (${liveMemberCount} / ${maxMembers} on ${planLimits?.plan_name ?? 'your current'} plan). Upgrade your plan to add more members.`
+    : undefined;
 
   useEffect(() => {
     if (!caps.viewFinancials && deskTab === 'dues') {
@@ -214,9 +220,15 @@ export function DashboardView({
           </div>
           <div className="header-actions">
             {caps.manageMembers ? (
-              <button type="button" className="btn btn-primary btn-sm" onClick={onNewMember}>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={memberLimitReached}
+                title={memberLimitTitle}
+                onClick={onNewMember}
+              >
                 <IconPlus />
-                <span>Add Member</span>
+                <span>{memberLimitReached ? 'Limit Reached' : 'Add Member'}</span>
               </button>
             ) : null}
             <button type="button" className="btn btn-secondary btn-sm" onClick={openCheckinModal}>
@@ -374,9 +386,15 @@ export function DashboardView({
 
           <div className="quick-actions-stack">
             {caps.manageMembers ? (
-              <button type="button" className="btn btn-primary" onClick={onNewMember}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={memberLimitReached}
+                title={memberLimitTitle}
+                onClick={onNewMember}
+              >
                 <IconPlus />
-                <span>Add New Member</span>
+                <span>{memberLimitReached ? 'Limit Reached' : 'Add New Member'}</span>
               </button>
             ) : null}
             <button

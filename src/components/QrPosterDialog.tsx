@@ -11,6 +11,111 @@ interface QrPosterDialogProps {
   onOpenScanner: () => void;
 }
 
+const DEFAULT_GYM_LOGO_SRC = '/images/fitsync-logo.png';
+
+function resolvePosterLogoSrc(logoUrl: string | null | undefined): string {
+  const trimmed = logoUrl?.trim();
+  return trimmed ? trimmed : DEFAULT_GYM_LOGO_SRC;
+}
+
+function loadImageForCanvas(src: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const image = new Image();
+    const isExternal = /^https?:\/\//i.test(src) && !src.startsWith(window.location.origin);
+    if (isExternal) {
+      image.crossOrigin = 'anonymous';
+    }
+    const timer = window.setTimeout(() => resolve(null), 3500);
+    image.onload = () => {
+      window.clearTimeout(timer);
+      resolve(image);
+    };
+    image.onerror = () => {
+      window.clearTimeout(timer);
+      resolve(null);
+    };
+    image.src = src;
+  });
+}
+
+function drawRoundedRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  radius: number,
+): void {
+  const r = Math.min(radius, width / 2, height / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + width, y, x + width, y + height, r);
+  ctx.arcTo(x + width, y + height, x, y + height, r);
+  ctx.arcTo(x, y + height, x, y, r);
+  ctx.arcTo(x, y, x + width, y, r);
+  ctx.closePath();
+}
+
+async function generateBrandedQrDataUrl(
+  checkinUrl: string,
+  logoUrl: string | null | undefined,
+): Promise<string> {
+  const QRCode = await import('qrcode');
+  const size = 560;
+  const canvas = document.createElement('canvas');
+  await QRCode.toCanvas(canvas, checkinUrl, {
+    width: size,
+    margin: 2,
+    errorCorrectionLevel: 'H',
+    color: {
+      dark: '#0f172a',
+      light: '#ffffff',
+    },
+  });
+
+  const plainDataUrl = canvas.toDataURL('image/png');
+  const preferredSrc = resolvePosterLogoSrc(logoUrl);
+  let logoImg = await loadImageForCanvas(preferredSrc);
+  if (!logoImg && preferredSrc !== DEFAULT_GYM_LOGO_SRC) {
+    logoImg = await loadImageForCanvas(DEFAULT_GYM_LOGO_SRC);
+  }
+  if (!logoImg || logoImg.naturalWidth <= 0 || logoImg.naturalHeight <= 0) {
+    return plainDataUrl;
+  }
+
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return plainDataUrl;
+
+  const badgeSize = Math.round(size * 0.21);
+  const badgeX = Math.round((size - badgeSize) / 2);
+  const badgeY = Math.round((size - badgeSize) / 2);
+  const pad = Math.round(badgeSize * 0.14);
+
+  // White rounded backing so QR remains cleanly scannable with high error correction
+  ctx.fillStyle = '#ffffff';
+  drawRoundedRectPath(ctx, badgeX, badgeY, badgeSize, badgeSize, 18);
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.stroke();
+
+  const innerW = badgeSize - pad * 2;
+  const innerH = badgeSize - pad * 2;
+  const scale = Math.min(innerW / logoImg.naturalWidth, innerH / logoImg.naturalHeight);
+  const drawW = logoImg.naturalWidth * scale;
+  const drawH = logoImg.naturalHeight * scale;
+  const drawX = Math.round(badgeX + (badgeSize - drawW) / 2);
+  const drawY = Math.round(badgeY + (badgeSize - drawH) / 2);
+
+  try {
+    ctx.drawImage(logoImg, drawX, drawY, drawW, drawH);
+    return canvas.toDataURL('image/png');
+  } catch {
+    // CORS taint safety: always return a valid scannable QR data URL
+    return plainDataUrl;
+  }
+}
+
 async function waitForPrintImage(img: HTMLImageElement): Promise<void> {
   if (!img.complete) {
     await new Promise<void>((resolve) => {
@@ -84,15 +189,26 @@ async function printQrStandeeInCleanFrame(gym: GymTenant, qrDataUrl: string | nu
   const standee = doc.createElement('div');
   standee.className = 'standee';
   const waitPromises: Promise<void>[] = [];
-  if (gym.logo_url) {
-    const logoEl = doc.createElement('img');
-    logoEl.className = 'standee-logo';
-    logoEl.alt = `${gym.name} logo`;
+  const logoSrc = resolvePosterLogoSrc(gym.logo_url);
+  const logoEl = doc.createElement('img');
+  logoEl.className = 'standee-logo';
+  logoEl.alt = `${gym.name} logo`;
+  if (/^https?:\/\//i.test(logoSrc) && !logoSrc.startsWith(window.location.origin)) {
     logoEl.crossOrigin = 'anonymous';
-    logoEl.src = gym.logo_url;
-    standee.appendChild(logoEl);
-    waitPromises.push(waitForPrintImage(logoEl));
   }
+  logoEl.addEventListener(
+    'error',
+    () => {
+      if (logoEl.getAttribute('src') !== DEFAULT_GYM_LOGO_SRC) {
+        logoEl.removeAttribute('crossorigin');
+        logoEl.src = DEFAULT_GYM_LOGO_SRC;
+      }
+    },
+    { once: true },
+  );
+  logoEl.src = logoSrc;
+  standee.appendChild(logoEl);
+  waitPromises.push(waitForPrintImage(logoEl));
   const eyebrow = doc.createElement('div');
   eyebrow.className = 'eyebrow';
   eyebrow.textContent = 'Scan & Check In';
@@ -148,7 +264,12 @@ export function QrPosterDialog({
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [qrError, setQrError] = useState<string | null>(null);
   const [printing, setPrinting] = useState(false);
+  const [posterLogoSrc, setPosterLogoSrc] = useState(() => resolvePosterLogoSrc(gym.logo_url));
   const urlCodeId = useId();
+
+  useEffect(() => {
+    setPosterLogoSrc(resolvePosterLogoSrc(gym.logo_url));
+  }, [gym.logo_url]);
 
   const { url: checkinUrl, redirectedFromPreviewOrLocal } = buildReceptionQrCheckinUrl(
     window.location.href,
@@ -162,18 +283,7 @@ export function QrPosterDialog({
     setQrDataUrl(null);
     setQrError(null);
 
-    import('qrcode')
-      .then((QRCode) =>
-        QRCode.toDataURL(checkinUrl, {
-          width: 560,
-          margin: 2,
-          errorCorrectionLevel: 'M',
-          color: {
-            dark: '#0f172a',
-            light: '#ffffff',
-          },
-        }),
-      )
+    generateBrandedQrDataUrl(checkinUrl, gym.logo_url)
       .then((dataUrl) => {
         if (!cancelled) setQrDataUrl(dataUrl);
       })
@@ -184,7 +294,7 @@ export function QrPosterDialog({
     return () => {
       cancelled = true;
     };
-  }, [open, checkinUrl]);
+  }, [open, checkinUrl, gym.logo_url]);
 
   async function handlePrintStandee() {
     if (!qrDataUrl || printing) return;
@@ -232,13 +342,16 @@ export function QrPosterDialog({
     >
       <div className="form-stack">
         <div className="receipt-print-area qr-poster-card">
-          {gym.logo_url ? (
-            <img
-              src={gym.logo_url}
-              alt={`${gym.name} logo`}
-              className="qr-poster-logo"
-            />
-          ) : null}
+          <img
+            src={posterLogoSrc}
+            alt={`${gym.name} logo`}
+            className="qr-poster-logo"
+            onError={() => {
+              if (posterLogoSrc !== DEFAULT_GYM_LOGO_SRC) {
+                setPosterLogoSrc(DEFAULT_GYM_LOGO_SRC);
+              }
+            }}
+          />
           <div style={{ fontSize: '0.8rem', fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#1366f1' }}>
             Scan &amp; Check In
           </div>

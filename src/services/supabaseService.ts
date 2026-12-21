@@ -999,7 +999,7 @@ export class SupabaseGymService implements GymDataService {
       p_city: input.city.trim() || 'India',
       p_phone: phoneCheck.digits10,
       p_owner_name: input.owner_name.trim(),
-      p_seed_starter_plans: true,
+      p_seed_starter_plans: false,
       p_phone_country_code: phoneCheck.countryCode,
       p_plan_slug: input.plan_slug?.trim() || null,
     });
@@ -1009,7 +1009,7 @@ export class SupabaseGymService implements GymDataService {
         p_city: input.city.trim() || 'India',
         p_phone: phoneCheck.digits10,
         p_owner_name: input.owner_name.trim(),
-        p_seed_starter_plans: true,
+        p_seed_starter_plans: false,
       });
       error = legacyRes.error;
     }
