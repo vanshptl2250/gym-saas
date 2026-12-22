@@ -72,25 +72,38 @@ export function MyPlanView({ refreshKey, session, onNotify }: MyPlanViewProps) {
     let cancelled = false;
     setLoading((prev) => prev && plans.length === 0);
     setError(null);
-    Promise.all([
-      gymService.getGymPlanLimits?.().catch(() => null) ?? Promise.resolve(null),
-      publicCatalogService.getPublicCatalog(),
-    ])
-      .then(([lim, { catalog }]) => {
+    const loadPlanData = async (force = false) => {
+      try {
+        const [lim, { catalog }] = await Promise.all([
+          gymService.getGymPlanLimits?.().catch(() => null) ?? Promise.resolve(null),
+          publicCatalogService.getPublicCatalog({ force }),
+        ]);
         if (cancelled) return;
         setLimits(lim);
         setPlans(catalog.plans.filter((p) => p.active && p.monthly_price_paise > 0));
-      })
-      .catch((err) => {
+      } catch (err) {
         if (!cancelled) {
           setError(err instanceof ServiceError ? err.message : 'Unable to load subscription plans.');
         }
-      })
-      .finally(() => {
+      } finally {
         if (!cancelled) setLoading(false);
-      });
+      }
+    };
+
+    void loadPlanData(true);
+
+    const unsubscribe = publicCatalogService.subscribeCatalogChanged(() => {
+      void loadPlanData(true);
+    });
+    const onFocus = () => {
+      void loadPlanData(true);
+    };
+    window.addEventListener('focus', onFocus);
+
     return () => {
       cancelled = true;
+      unsubscribe();
+      window.removeEventListener('focus', onFocus);
     };
   }, [refreshKey]);
 

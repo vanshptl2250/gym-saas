@@ -146,7 +146,8 @@ export function LandingPage({
 
   useEffect(() => {
     let cancelled = false;
-    publicCatalogService.getPublicCatalog().then(({ catalog }) => {
+    const loadCatalog = async (force = false) => {
+      const { catalog } = await publicCatalogService.getPublicCatalog({ force });
       if (cancelled) return;
       const globalTrialEnabled = catalog.branding?.trial_enabled !== false;
       setPlans(
@@ -158,11 +159,31 @@ export function LandingPage({
       );
       setBranding(catalog.branding);
       setCatalogLoaded(true);
+    };
+
+    void loadCatalog(activeSection === 'pricing');
+
+    const unsubscribe = publicCatalogService.subscribeCatalogChanged(() => {
+      void loadCatalog(true);
     });
+    const onFocus = () => {
+      void loadCatalog(true);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void loadCatalog(true);
+      }
+    };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibility);
+
     return () => {
       cancelled = true;
+      unsubscribe();
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, []);
+  }, [activeSection]);
 
   useEffect(() => {
     if (window.__gymOsDeferredPrompt) {
@@ -736,13 +757,17 @@ export function LandingPage({
                   billingCycle={billingCycle}
                   onChange={setBillingCycle}
                   saveLabel={(() => {
-                    const maxPct = plans.reduce((acc, p) => {
-                      const annualFull = p.monthly_price_paise * 12;
-                      if (annualFull <= 0 || p.yearly_price_paise >= annualFull) return acc;
-                      const pct = Math.round(((annualFull - p.yearly_price_paise) / annualFull) * 100);
-                      return Math.max(acc, pct);
-                    }, 0);
-                    return maxPct > 0 ? `Save ${maxPct}%` : 'Save';
+                    const pcts = plans
+                      .map((p) => {
+                        const annualFull = p.monthly_price_paise * 12;
+                        if (annualFull <= 0 || p.yearly_price_paise >= annualFull) return 0;
+                        return Math.round(((annualFull - p.yearly_price_paise) / annualFull) * 100);
+                      })
+                      .filter((pct) => pct > 0);
+                    if (pcts.length === 0) return 'Save';
+                    const maxPct = Math.max(...pcts);
+                    const minPct = Math.min(...pcts);
+                    return minPct === maxPct ? `Save ${maxPct}%` : `Up to ${maxPct}% off`;
                   })()}
                 />
               </div>
@@ -834,8 +859,28 @@ export function LandingPage({
                           <AnimatedInrPrice paise={pricePaise} />
                           <span>{intervalLabel}</span>
                         </div>
+                        {billingCycle === 'yearly' &&
+                        plan.monthly_price_paise > 0 &&
+                        plan.yearly_price_paise < plan.monthly_price_paise * 12 ? (
+                          <div
+                            style={{
+                              fontSize: '0.75rem',
+                              fontWeight: 700,
+                              color: 'var(--success)',
+                              marginBlockStart: '0.25rem',
+                            }}
+                          >
+                            {Math.round(
+                              ((plan.monthly_price_paise * 12 - plan.yearly_price_paise) /
+                                (plan.monthly_price_paise * 12)) *
+                                1000,
+                            ) / 10}
+                            % off annual billing
+                          </div>
+                        ) : null}
                         <div className="lp-plan-meta mono">
-                          {plan.max_members ? `${plan.max_members} members` : 'Unlimited'} ·{' '}
+                          {plan.max_members ? `${plan.max_members} members` : 'Unlimited members'} ·{' '}
+                          {plan.max_trainers ? `${plan.max_trainers} staff` : 'Unlimited staff'} ·{' '}
                           {plan.max_branches} {plan.max_branches === 1 ? 'branch' : 'branches'}
                         </div>
                       </div>

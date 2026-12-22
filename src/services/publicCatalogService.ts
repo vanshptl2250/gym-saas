@@ -146,8 +146,10 @@ function normalizePublicPlan(row: SaasPlan): SaasPlan {
   };
 }
 
-const PUBLIC_CATALOG_TTL_MS = 30_000;
-const PUBLIC_CATALOG_ERROR_TTL_MS = 30_000;
+const PUBLIC_CATALOG_TTL_MS = 5_000;
+const PUBLIC_CATALOG_ERROR_TTL_MS = 5_000;
+const CATALOG_CHANNEL_NAME = 'gymos_public_catalog';
+const CATALOG_STORAGE_KEY = 'gymos:public_catalog_updated_at';
 let cachedPublicCatalog: {
   fetchedAt: number;
   ttlMs: number;
@@ -156,12 +158,101 @@ let cachedPublicCatalog: {
 let publicCatalogPromise: Promise<{ catalog: PublicSaasCatalog; fromDatabase: boolean }> | null = null;
 
 export const publicCatalogService = {
-  async getPublicCatalog(): Promise<{ catalog: PublicSaasCatalog; fromDatabase: boolean }> {
+  invalidate(): void {
+    cachedPublicCatalog = null;
+    publicCatalogPromise = null;
+  },
+
+  notifyCatalogChanged(): void {
+    this.invalidate();
+    if (typeof window === 'undefined') return;
+    try {
+      window.localStorage.setItem(CATALOG_STORAGE_KEY, String(Date.now()));
+    } catch {
+      // ignore storage errors
+    }
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        const ch = new BroadcastChannel(CATALOG_CHANNEL_NAME);
+        ch.postMessage({ type: 'catalog_updated', at: Date.now() });
+        ch.close();
+      }
+    } catch {
+      // ignore channel errors
+    }
+  },
+
+  subscribeCatalogChanged(onChange: () => void): () => void {
+    if (typeof window === 'undefined') return () => {};
+    const trigger = () => {
+      this.invalidate();
+      onChange();
+    };
+
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === CATALOG_STORAGE_KEY) {
+        trigger();
+      }
+    };
+    window.addEventListener('storage', onStorage);
+
+    let bc: BroadcastChannel | null = null;
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        bc = new BroadcastChannel(CATALOG_CHANNEL_NAME);
+        bc.addEventListener('message', trigger);
+      }
+    } catch {
+      bc = null;
+    }
+
+    const sb = getSupabaseClient();
+    let rtChannel: ReturnType<NonNullable<typeof sb>['channel']> | null = null;
+    if (sb) {
+      try {
+        rtChannel = sb
+          .channel(`public-catalog-${Math.random().toString(36).slice(2, 8)}`)
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'saas_plans' },
+            trigger,
+          )
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'platform_settings' },
+            trigger,
+          )
+          .subscribe();
+      } catch {
+        rtChannel = null;
+      }
+    }
+
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      if (bc) {
+        bc.removeEventListener('message', trigger);
+        bc.close();
+      }
+      if (sb && rtChannel) {
+        void sb.removeChannel(rtChannel);
+      }
+    };
+  },
+
+  async getPublicCatalog(options?: {
+    force?: boolean;
+  }): Promise<{ catalog: PublicSaasCatalog; fromDatabase: boolean }> {
+    const force = Boolean(options?.force);
     const now = Date.now();
-    if (cachedPublicCatalog && now - cachedPublicCatalog.fetchedAt < cachedPublicCatalog.ttlMs) {
+    if (
+      !force &&
+      cachedPublicCatalog &&
+      now - cachedPublicCatalog.fetchedAt < cachedPublicCatalog.ttlMs
+    ) {
       return cachedPublicCatalog.value;
     }
-    if (publicCatalogPromise) {
+    if (!force && publicCatalogPromise) {
       return publicCatalogPromise;
     }
 
@@ -176,7 +267,8 @@ export const publicCatalogService = {
       };
     }
 
-    publicCatalogPromise = (async () => {
+    let promise!: Promise<{ catalog: PublicSaasCatalog; fromDatabase: boolean }>;
+    promise = (async () => {
       try {
         const { data, error } = await sb.rpc('get_public_saas_catalog');
         if (error || !data) {
@@ -211,11 +303,14 @@ export const publicCatalogService = {
         };
         return result;
       } finally {
-        publicCatalogPromise = null;
+        if (publicCatalogPromise === promise) {
+          publicCatalogPromise = null;
+        }
       }
     })();
 
-    return publicCatalogPromise;
+    publicCatalogPromise = promise;
+    return promise;
   },
 
   async submitContactInquiry(input: {

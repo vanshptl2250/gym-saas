@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { formatInrFromPaise, parseInrToPaise } from '../../lib/money';
 import { getPlanTierEntitlements } from '../../lib/planFeatures';
+import { publicCatalogService } from '../../services/publicCatalogService';
 import { superAdminService } from '../../services/superAdminService';
 import type { PlatformSettings, SaasPlan } from '../../types/platform';
 import { IconCheck, IconClose, IconPlus } from '../Icons';
@@ -189,6 +190,7 @@ export function PlansSection({
         active,
       });
       onNotify('success', `${editing ? 'Updated' : 'Created'} ${name.trim()} plan.`);
+      publicCatalogService.notifyCatalogChanged();
       setEditing(null);
       setCreating(false);
       onMutated();
@@ -211,6 +213,7 @@ export function PlansSection({
           ? `${trialDaysLabel}-day free trial enabled — shown on landing page and new signups.`
           : `${trialDaysLabel}-day free trial disabled — hidden on landing page and activation blocked.`,
       );
+      publicCatalogService.notifyCatalogChanged();
       onMutated();
     } catch (err) {
       onNotify('error', err instanceof Error ? err.message : 'Could not update free trial setting.');
@@ -243,6 +246,7 @@ export function PlansSection({
         'info',
         `${toggleTarget.name} plan ${toggleTarget.active ? 'deactivated' : 'activated'}.`,
       );
+      publicCatalogService.notifyCatalogChanged();
       setToggleTarget(null);
       onMutated();
     } catch (err) {
