@@ -10,9 +10,12 @@ import {
   IconCheck,
   IconClose,
   IconDownload,
+  IconMail,
+  IconMapPin,
   IconMembers,
   IconMenu,
   IconPayments,
+  IconPhone,
   IconReports,
 } from './Icons';
 import { ModalDialog } from './ModalDialog';
@@ -966,15 +969,78 @@ export function LandingPage({
         {/* DEDICATED CONTACT PAGE */}
         {activeSection === 'contact' ? (
           <section id="section-contact" className="lp-section lp-subpage-section" aria-labelledby="contact-heading">
-            <div className="lp-container lp-contact-solo-wrap">
-              <div className="lp-contact-card">
-                <h1 id="contact-heading" className="lp-section-title" style={{ marginBlockEnd: '0.4rem' }}>
-                  Contact us
-                </h1>
-                <p>
-                  Email <a href={`mailto:${supportEmail}`}>{supportEmail}</a> or leave your inquiry
-                  below.
-                </p>
+            <div className="lp-container">
+              <div className="lp-about-contact-grid">
+                <div className="lp-contact-info">
+                  <div className="lp-contact-brand-row">
+                    <div className="lp-contact-logo-box">
+                      <img src="/images/fitsync-logo.png" alt={`${brandName} logo`} />
+                    </div>
+                    <div>
+                      <div className="lp-contact-eyebrow">Contact</div>
+                      <h1 id="contact-heading" className="lp-contact-title">
+                        Talk to our team
+                      </h1>
+                    </div>
+                  </div>
+
+                  <p className="lp-contact-lead">
+                    Questions about setup, member imports, or multi-branch accounts? Reach out
+                    directly.
+                  </p>
+
+                  <ul className="lp-contact-list">
+                    <li className="lp-contact-item">
+                      <span className="lp-contact-item-icon" aria-hidden="true">
+                        <IconMail width="20" height="20" />
+                      </span>
+                      <div className="lp-contact-item-body">
+                        <a href={`mailto:${supportEmail}`} className="lp-contact-item-title">
+                          {supportEmail}
+                        </a>
+                        <span className="lp-contact-item-sub">
+                          Replies within 2–4 business hours
+                        </span>
+                      </div>
+                    </li>
+
+                    <li className="lp-contact-item">
+                      <span className="lp-contact-item-icon" aria-hidden="true">
+                        <IconPhone width="20" height="20" />
+                      </span>
+                      <div className="lp-contact-item-body">
+                        <a href="tel:+919510126362" className="lp-contact-item-title tabular-nums">
+                          +91 9510126362
+                        </a>
+                        <span className="lp-contact-item-sub">
+                          Mon – Sat, 9:00 AM – 8:00 PM IST (24/7 SLA for Enterprise).
+                        </span>
+                      </div>
+                    </li>
+
+                    <li className="lp-contact-item">
+                      <span className="lp-contact-item-icon" aria-hidden="true">
+                        <IconMapPin width="20" height="20" />
+                      </span>
+                      <div className="lp-contact-item-body">
+                        <span className="lp-contact-item-title">4Tech</span>
+                        <span className="lp-contact-item-sub">Office No. 222</span>
+                        <a
+                          href="https://maps.app.goo.gl/HQCg6KmMmoDo1uxR9?g_st=aw"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="lp-contact-map-link"
+                        >
+                          Open in Google Maps →
+                        </a>
+                      </div>
+                    </li>
+                  </ul>
+                </div>
+
+                <div className="lp-contact-card">
+                  <h3>Send a message</h3>
+                  <p>Leave your inquiry below and our team will get back to you shortly.</p>
 
                 {contactError ? (
                   <div className="alert alert-error" role="alert" style={{ marginBlockEnd: '0.75rem' }}>
@@ -1060,6 +1126,7 @@ export function LandingPage({
                     </button>
                   </form>
                 )}
+                </div>
               </div>
             </div>
           </section>
