@@ -608,7 +608,9 @@ export class SupabaseGymService implements GymDataService {
       return { ready: true };
     }
 
-    const { error } = await sb.from('gyms').select('id').limit(1);
+    // Anonymous-safe schema probe (uses public RPC instead of protected `gyms` table
+    // so auth pages never log HTTP 401 console errors).
+    const { error } = await sb.rpc('get_public_saas_catalog');
     if (error) {
       if (error.code === 'PGRST205') {
         return {
@@ -617,7 +619,7 @@ export class SupabaseGymService implements GymDataService {
             'Database schema is not created yet. Run supabase/migrations/001_initial_schema.sql in your Supabase SQL Editor.',
         };
       }
-      if (error.code === '42501') {
+      if (error.code === 'PGRST202' || error.code === '42501') {
         this.schemaReadyCache = true;
         return { ready: true };
       }
@@ -884,14 +886,28 @@ export class SupabaseGymService implements GymDataService {
     // Primary email failed (e.g. same email exists in another gym with a different password).
     // Resolve via the rate-limited server Edge Function before failing.
     let resolvedEmail: string | null = null;
+    let rateLimitMessage: string | null = null;
     try {
       const res = await sb.functions.invoke('resolve-staff-login', {
         body: { email: cleanEmail, password },
       });
-      const val = (res.data as { authEmail?: unknown } | null)?.authEmail;
-      resolvedEmail = typeof val === 'string' && val ? val : null;
+      if (res.error) {
+        const errCtx = (res.error as { context?: Response }).context;
+        if (errCtx && errCtx.status === 429) {
+          const payload = (await errCtx.json().catch(() => null)) as { error?: string } | null;
+          rateLimitMessage =
+            payload?.error || 'Too many failed login attempts. Please wait 15 minutes and try again.';
+        }
+      } else {
+        const val = (res.data as { authEmail?: unknown } | null)?.authEmail;
+        resolvedEmail = typeof val === 'string' && val ? val : null;
+      }
     } catch {
       resolvedEmail = null;
+    }
+
+    if (rateLimitMessage) {
+      throw new ServiceError('UNAUTHORIZED', rateLimitMessage);
     }
 
     if (resolvedEmail && resolvedEmail !== cleanEmail) {

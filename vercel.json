@@ -5,11 +5,67 @@
       "destination": "/platform-admin/index.html"
     },
     {
+      "source": "/platform-admin/",
+      "destination": "/platform-admin/index.html"
+    },
+    {
       "source": "/platform-admin/((?!.*\\..*).*)",
       "destination": "/platform-admin/index.html"
     },
     {
-      "source": "/((?!api/|assets/|images/|platform-admin/|.*\\..*).*)",
+      "source": "/features",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/screenshots",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/preview",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/pricing",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/about",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/contact",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/login",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/register",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/forgot-password",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/reset-password",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/setup",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/desk",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/app",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/checkin",
       "destination": "/index.html"
     }
   ]

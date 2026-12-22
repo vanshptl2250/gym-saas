@@ -119,6 +119,7 @@ export function LandingPage({
   const [contactEmail, setContactEmail] = useState('');
   const [contactSubject, setContactSubject] = useState('');
   const [contactMessage, setContactMessage] = useState('');
+  const [contactWebsite, setContactWebsite] = useState('');
   const [contactSubmitting, setContactSubmitting] = useState(false);
   const [contactError, setContactError] = useState<string | null>(null);
   const [contactSent, setContactSent] = useState(false);
@@ -380,6 +381,10 @@ export function LandingPage({
     e.preventDefault();
     setContactError(null);
     setContactSent(false);
+    // Silent honeypot anti-bot field (real visitors leave this empty).
+    if (contactWebsite.trim().length > 0) {
+      return;
+    }
     if (contactName.trim().length < 2) {
       setContactError('Enter your name (minimum 2 characters).');
       return;
@@ -399,7 +404,6 @@ export function LandingPage({
         email: contactEmail,
         subject: contactSubject,
         message: contactMessage,
-        priority: 'medium',
       });
       setContactSent(true);
       setContactName('');
@@ -749,9 +753,11 @@ export function LandingPage({
                     Simple pricing for your gym
                   </h1>
                   <p className="lp-section-sub">
-                    {branding?.trial_enabled === false
-                      ? 'Choose an active plan to get your gym workspace online.'
-                      : `Includes a ${branding?.default_trial_days ?? 14}-day free trial on the Basic plan.`}
+                    {!catalogLoaded
+                      ? 'Loading current plans…'
+                      : branding?.trial_enabled === true
+                        ? `Includes a ${branding?.default_trial_days ?? 14}-day free trial on the Basic plan.`
+                        : 'Choose an active plan to get your gym workspace online.'}
                   </p>
                 </div>
 
@@ -774,7 +780,7 @@ export function LandingPage({
                 />
               </div>
 
-              {branding?.trial_enabled !== false ? (
+              {catalogLoaded && branding?.trial_enabled === true ? (
                 <div
                   className="card"
                   style={{
@@ -1105,6 +1111,17 @@ export function LandingPage({
                   </div>
                 ) : (
                   <form className="form-stack" onSubmit={handleContactSubmit} noValidate>
+                    <div aria-hidden="true" style={{ position: 'absolute', left: '-10000px', width: '1px', height: '1px', overflow: 'hidden' }}>
+                      <label htmlFor="lp-c-website">Website</label>
+                      <input
+                        id="lp-c-website"
+                        type="text"
+                        tabIndex={-1}
+                        autoComplete="off"
+                        value={contactWebsite}
+                        onChange={(e) => setContactWebsite(e.target.value)}
+                      />
+                    </div>
                     <div className="form-row">
                       <div className="field">
                         <label htmlFor="lp-c-name" className="field-label">
