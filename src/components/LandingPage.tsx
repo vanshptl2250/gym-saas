@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { triggerOsShortcutDownload } from '../lib/desktopShortcut';
-import { formatInrFromPaise } from '../lib/money';
 import { getPlanTierEntitlements } from '../lib/planFeatures';
 import type { PublicMarketingSection } from '../lib/router';
 import { DEFAULT_PUBLIC_PLANS, publicCatalogService } from '../services/publicCatalogService';
@@ -19,6 +18,7 @@ import {
   IconReports,
 } from './Icons';
 import { ModalDialog } from './ModalDialog';
+import { AnimatedInrPrice, MotionPlanCard, PricingBillingSwitch } from './PricingMotion';
 import { RazorpayCheckoutDialog } from './RazorpayCheckoutDialog';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -732,22 +732,19 @@ export function LandingPage({
                   </p>
                 </div>
 
-                <div className="lp-billing-toggle" role="group" aria-label="Billing interval">
-                  <button
-                    type="button"
-                    aria-pressed={billingCycle === 'monthly'}
-                    onClick={() => setBillingCycle('monthly')}
-                  >
-                    Monthly
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={billingCycle === 'yearly'}
-                    onClick={() => setBillingCycle('yearly')}
-                  >
-                    Annual <span className="lp-save-pill">Save</span>
-                  </button>
-                </div>
+                <PricingBillingSwitch
+                  billingCycle={billingCycle}
+                  onChange={setBillingCycle}
+                  saveLabel={(() => {
+                    const maxPct = plans.reduce((acc, p) => {
+                      const annualFull = p.monthly_price_paise * 12;
+                      if (annualFull <= 0 || p.yearly_price_paise >= annualFull) return acc;
+                      const pct = Math.round(((annualFull - p.yearly_price_paise) / annualFull) * 100);
+                      return Math.max(acc, pct);
+                    }, 0);
+                    return maxPct > 0 ? `Save ${maxPct}%` : 'Save';
+                  })()}
+                />
               </div>
 
               {branding?.trial_enabled !== false ? (
@@ -809,7 +806,7 @@ export function LandingPage({
                 </div>
               ) : (
               <div className="lp-pricing-grid">
-                {plans.map((plan) => {
+                {plans.map((plan, index) => {
                   const pricePaise =
                     billingCycle === 'yearly' ? plan.yearly_price_paise : plan.monthly_price_paise;
                   const intervalLabel =
@@ -819,8 +816,11 @@ export function LandingPage({
                   const isBasicTrialCard = trialEnabled && plan.slug.toLowerCase() === 'basic';
 
                   return (
-                    <article
+                    <MotionPlanCard
                       key={plan.id}
+                      index={index}
+                      total={plans.length}
+                      highlighted={Boolean(plan.highlighted)}
                       className={`lp-plan-card${plan.highlighted ? ' lp-plan-highlighted' : ''}`}
                     >
                       <div className="lp-plan-top">
@@ -831,7 +831,7 @@ export function LandingPage({
                         <p className="lp-plan-tagline">{plan.tagline}</p>
 
                         <div className="lp-plan-price">
-                          <strong className="tabular-nums">{formatInrFromPaise(pricePaise)}</strong>
+                          <AnimatedInrPrice paise={pricePaise} />
                           <span>{intervalLabel}</span>
                         </div>
                         <div className="lp-plan-meta mono">
@@ -914,7 +914,7 @@ export function LandingPage({
                           {pricePaise === 0 ? 'Start Free' : `Choose ${plan.name}`}
                         </button>
                       )}
-                    </article>
+                    </MotionPlanCard>
                   );
                 })}
               </div>

@@ -10,6 +10,7 @@ import type { BillingCycle, SaasPlan } from '../types/platform';
 import { IconBolt, IconCheck, IconClose, IconQrCode } from './Icons';
 import { ModalDialog } from './ModalDialog';
 import { PageLoader } from './PageLoader';
+import { AnimatedInrPrice, MotionPlanCard, PricingBillingSwitch } from './PricingMotion';
 
 interface MyPlanViewProps {
   refreshKey: number;
@@ -222,22 +223,17 @@ export function MyPlanView({ refreshKey, session, onNotify }: MyPlanViewProps) {
         <div>
           <h1 className="page-title">My Plan</h1>
         </div>
-        <div className="lp-billing-toggle" role="group" aria-label="Billing interval">
-          <button
-            type="button"
-            aria-pressed={billingCycle === 'monthly'}
-            onClick={() => setBillingCycle('monthly')}
-          >
-            Monthly
-          </button>
-          <button
-            type="button"
-            aria-pressed={billingCycle === 'yearly'}
-            onClick={() => setBillingCycle('yearly')}
-          >
-            Annual <span className="lp-save-pill">Save</span>
-          </button>
-        </div>
+        <PricingBillingSwitch
+          billingCycle={billingCycle}
+          onChange={setBillingCycle}
+          saveLabel={(() => {
+            const maxPct = plans.reduce((acc, p) => {
+              const pct = getEffectiveYearlyDiscountPct(p.monthly_price_paise, p.yearly_price_paise);
+              return Math.max(acc, Math.round(pct));
+            }, 0);
+            return maxPct > 0 ? `Save ${maxPct}%` : 'Save';
+          })()}
+        />
       </div>
 
       {error ? (
@@ -414,7 +410,7 @@ export function MyPlanView({ refreshKey, session, onNotify }: MyPlanViewProps) {
         </div>
       ) : (
         <div className="lp-pricing-grid">
-          {plans.map((plan) => {
+          {plans.map((plan, index) => {
             const isCurrent =
               Boolean(currentSlug) && plan.slug.trim().toLowerCase() === currentSlug;
             const pricePaise =
@@ -427,8 +423,11 @@ export function MyPlanView({ refreshKey, session, onNotify }: MyPlanViewProps) {
               isCurrent && limits?.subscription_status === 'active';
 
             return (
-              <article
+              <MotionPlanCard
                 key={plan.id}
+                index={index}
+                total={plans.length}
+                highlighted={Boolean(plan.highlighted)}
                 className={`lp-plan-card${
                   plan.highlighted && !isCurrent ? ' lp-plan-highlighted' : ''
                 }`}
@@ -453,7 +452,7 @@ export function MyPlanView({ refreshKey, session, onNotify }: MyPlanViewProps) {
                   <p className="lp-plan-tagline">{plan.tagline}</p>
 
                   <div className="lp-plan-price">
-                    <strong className="tabular-nums">{formatInrFromPaise(pricePaise)}</strong>
+                    <AnimatedInrPrice paise={pricePaise} />
                     <span>{billingCycle === 'yearly' ? '/ year' : '/ month'}</span>
                   </div>
                   {billingCycle === 'yearly' && discountPct > 0 ? (
@@ -529,7 +528,7 @@ export function MyPlanView({ refreshKey, session, onNotify }: MyPlanViewProps) {
                       ? `Activate ${plan.name} Plan`
                       : `Switch to ${plan.name}`}
                 </button>
-              </article>
+              </MotionPlanCard>
             );
           })}
         </div>
