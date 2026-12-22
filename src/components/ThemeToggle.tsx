@@ -63,7 +63,11 @@ export function ThemeToggle({ compact = false }: ThemeToggleProps) {
 
     const onStorage = (e: StorageEvent) => {
       if (e.key !== STORAGE_KEY && e.key !== null) return;
-      const dark = e.newValue === 'dark';
+      const dark =
+        e.newValue === 'dark' ||
+        (e.newValue !== 'light' &&
+          typeof window !== 'undefined' &&
+          Boolean(window.matchMedia?.('(prefers-color-scheme: dark)').matches));
       syncMetaTheme(dark ? 'dark' : 'light');
       setIsDark(dark);
     };
@@ -89,11 +93,7 @@ export function ThemeToggle({ compact = false }: ThemeToggleProps) {
 
   function commitTheme(next: 'light' | 'dark') {
     try {
-      if (next === 'light') {
-        localStorage.removeItem(STORAGE_KEY);
-      } else {
-        localStorage.setItem(STORAGE_KEY, 'dark');
-      }
+      localStorage.setItem(STORAGE_KEY, next);
     } catch {
       // Ignore storage failures.
     }
