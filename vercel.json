@@ -9,7 +9,7 @@
       "destination": "/platform-admin/index.html"
     },
     {
-      "source": "/((?!assets/|images/|platform-admin/|.*\\..*).*)",
+      "source": "/((?!api/|assets/|images/|platform-admin/|.*\\..*).*)",
       "destination": "/index.html"
     }
   ]

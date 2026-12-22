@@ -848,18 +848,18 @@ export class SupabaseGymService implements GymDataService {
         return session;
       }
       // If the primary auth email has no active gym profile (e.g. previously removed staff),
-      // check whether a scoped per-gym staff login matches this exact email + password.
-      let resolvedEmail: unknown = null;
+      // resolve via the rate-limited server Edge Function instead of exposing an anon RPC.
+      let resolvedEmail: string | null = null;
       try {
-        const res = await sb.rpc('resolve_staff_auth_email', {
-          p_email: cleanEmail,
-          p_password: password,
+        const res = await sb.functions.invoke('resolve-staff-login', {
+          body: { email: cleanEmail, password },
         });
-        resolvedEmail = res.data;
+        const val = (res.data as { authEmail?: unknown } | null)?.authEmail;
+        resolvedEmail = typeof val === 'string' && val ? val : null;
       } catch {
         resolvedEmail = null;
       }
-      if (typeof resolvedEmail === 'string' && resolvedEmail && resolvedEmail !== cleanEmail) {
+      if (resolvedEmail && resolvedEmail !== cleanEmail) {
         await sb.auth.signOut().catch(() => {});
         this.invalidateAll();
         const retry = await sb.auth.signInWithPassword({
@@ -873,6 +873,8 @@ export class SupabaseGymService implements GymDataService {
           }
         }
       }
+      await sb.auth.signOut().catch(() => {});
+      this.invalidateAll();
       throw new ServiceError(
         'NOT_FOUND',
         'Signed in, but this user does not have a gym workspace yet.',
@@ -880,22 +882,19 @@ export class SupabaseGymService implements GymDataService {
     }
 
     // Primary email failed (e.g. same email exists in another gym with a different password).
-    // Check password-verified per-gym staff login resolver before failing.
-    let resolvedEmail: unknown = null;
-    let resolveErr: unknown = null;
+    // Resolve via the rate-limited server Edge Function before failing.
+    let resolvedEmail: string | null = null;
     try {
-      const res = await sb.rpc('resolve_staff_auth_email', {
-        p_email: cleanEmail,
-        p_password: password,
+      const res = await sb.functions.invoke('resolve-staff-login', {
+        body: { email: cleanEmail, password },
       });
-      resolvedEmail = res.data;
-      resolveErr = res.error;
+      const val = (res.data as { authEmail?: unknown } | null)?.authEmail;
+      resolvedEmail = typeof val === 'string' && val ? val : null;
     } catch {
       resolvedEmail = null;
-      resolveErr = true;
     }
 
-    if (!resolveErr && typeof resolvedEmail === 'string' && resolvedEmail && resolvedEmail !== cleanEmail) {
+    if (resolvedEmail && resolvedEmail !== cleanEmail) {
       const retry = await sb.auth.signInWithPassword({
         email: resolvedEmail,
         password,
@@ -905,6 +904,8 @@ export class SupabaseGymService implements GymDataService {
         if (retrySession) {
           return retrySession;
         }
+        await sb.auth.signOut().catch(() => {});
+        this.invalidateAll();
         throw new ServiceError(
           'NOT_FOUND',
           'Signed in, but this user does not have a gym workspace yet.',

@@ -1,0 +1,15 @@
+User-agent: *
+Allow: /
+Allow: /features
+Allow: /screenshots
+Allow: /pricing
+Allow: /about
+Allow: /contact
+Disallow: /desk
+Disallow: /app
+Disallow: /setup
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /platform-admin
+
+Sitemap: https://thegymsaas.vercel.app/sitemap.xml

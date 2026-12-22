@@ -24,6 +24,7 @@ export function QrCheckinView({ gymId }: QrCheckinViewProps) {
   const [trialPhone, setTrialPhone] = useState('');
   const [trialAddress, setTrialAddress] = useState('');
   const [trialNotes, setTrialNotes] = useState('');
+  const [trialWebsite, setTrialWebsite] = useState('');
   const [trialResult, setTrialResult] = useState<QrTrialVisitorResult | null>(null);
 
   useEffect(() => {
@@ -88,6 +89,11 @@ export function QrCheckinView({ gymId }: QrCheckinViewProps) {
     e.preventDefault();
     setError(null);
     setTrialResult(null);
+
+    // Silent honeypot anti-bot check (real users leave this visually hidden input empty).
+    if (trialWebsite.trim().length > 0) {
+      return;
+    }
 
     if (trialName.trim().length < 2) {
       setError('Enter your full name (minimum 2 characters).');
@@ -281,6 +287,17 @@ export function QrCheckinView({ gymId }: QrCheckinViewProps) {
             </div>
           ) : (
             <form className="qr-minimal-form" onSubmit={handleTrialSubmit} noValidate style={{ textAlign: 'start' }}>
+              <div aria-hidden="true" style={{ position: 'absolute', left: '-10000px', width: '1px', height: '1px', overflow: 'hidden' }}>
+                <label htmlFor="trial-website">Website</label>
+                <input
+                  id="trial-website"
+                  type="text"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  value={trialWebsite}
+                  onChange={(e) => setTrialWebsite(e.target.value)}
+                />
+              </div>
               {error ? (
                 <div className="alert alert-error" role="alert">
                   <span>{error}</span>

@@ -12,7 +12,8 @@ export type ParsedLocation =
   | { area: 'register' }
   | { area: 'forgot-password' }
   | { area: 'setup' }
-  | { area: 'desk' };
+  | { area: 'desk' }
+  | { area: 'not-found' };
 
 export function normalizePathname(pathname: string): string {
   const clean = pathname.trim().replace(/\/+$/, '');
@@ -37,7 +38,7 @@ export function parseAppLocation(pathname: string): ParsedLocation {
   if (path === '/setup') return { area: 'setup' };
   if (path === '/desk' || path === '/app') return { area: 'desk' };
 
-  return { area: 'public', section: 'home' };
+  return { area: 'not-found' };
 }
 
 export function navigateToPath(nextPath: string, replace = false): void {

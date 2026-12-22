@@ -429,7 +429,7 @@ test('User website router isolates public/auth/desk routes and omits admin paths
   assert.deepEqual(parseAppLocation('/setup'), { area: 'setup' });
   assert.deepEqual(parseAppLocation('/desk'), { area: 'desk' });
   // Admin routes are completely absent from the user website router.
-  assert.deepEqual(parseAppLocation('/super-admin'), { area: 'public', section: 'home' });
+  assert.deepEqual(parseAppLocation('/super-admin'), { area: 'not-found' });
 });
 
 test('Standalone Platform Admin router supports both dedicated root and /platform-admin subpath', () => {

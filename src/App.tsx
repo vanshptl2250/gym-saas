@@ -499,6 +499,11 @@ export function App() {
       document.title = 'Reset Password | GYM OS';
       return;
     }
+    if (locationState.area === 'not-found' && !isStandaloneDesktopApp()) {
+      document.title = 'Page Not Found | GYM OS';
+      return;
+    }
+
     if (locationState.area === 'public' && !isStandaloneDesktopApp()) {
       document.title =
         locationState.section === 'home'
@@ -639,6 +644,41 @@ export function App() {
           }}
         />
       </Suspense>
+    );
+  }
+
+  if (locationState.area === 'not-found' && !isStandaloneDesktopApp()) {
+    return (
+      <main
+        style={{
+          minBlockSize: '100dvh',
+          display: 'grid',
+          placeItems: 'center',
+          padding: '2rem 1rem',
+          background: 'var(--bg-canvas)',
+          color: 'var(--text-primary)',
+        }}
+      >
+        <section className="card" style={{ maxInlineSize: '440px', width: '100%', padding: '2rem', textAlign: 'center' }}>
+          <div style={{ fontSize: '0.8rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--accent-text)', marginBlockEnd: '0.35rem' }}>
+            404 · Not Found
+          </div>
+          <h1 style={{ margin: '0 0 0.5rem', fontSize: '1.6rem', fontWeight: 800 }}>
+            Page not found
+          </h1>
+          <p style={{ margin: '0 0 1.25rem', color: 'var(--text-secondary)', fontSize: '0.92rem' }}>
+            The page you requested does not exist or may have moved.
+          </p>
+          <div style={{ display: 'flex', justifyContent: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+            <button type="button" className="btn btn-primary" onClick={() => navigateToPath('/', true)}>
+              ← Back to Home
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={() => navigateToPath('/login', true)}>
+              Gym Login
+            </button>
+          </div>
+        </section>
+      </main>
     );
   }
 

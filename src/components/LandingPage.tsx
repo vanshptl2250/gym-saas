@@ -110,6 +110,7 @@ export function LandingPage({
 }: LandingPageProps) {
   const [plans, setPlans] = useState<SaasPlan[]>(DEFAULT_PUBLIC_PLANS);
   const [catalogLoaded, setCatalogLoaded] = useState(false);
+  const [catalogFromDb, setCatalogFromDb] = useState(false);
   const [branding, setBranding] = useState<PublicBranding | null>(null);
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('monthly');
   const [legalDialog, setLegalDialog] = useState<'privacy' | 'terms' | null>(null);
@@ -147,9 +148,9 @@ export function LandingPage({
   useEffect(() => {
     let cancelled = false;
     const loadCatalog = async (force = false) => {
-      const { catalog } = await publicCatalogService.getPublicCatalog({ force });
+      const { catalog, fromDatabase } = await publicCatalogService.getPublicCatalog({ force });
       if (cancelled) return;
-      const globalTrialEnabled = catalog.branding?.trial_enabled !== false;
+      const globalTrialEnabled = catalog.branding?.trial_enabled === true;
       setPlans(
         catalog.plans.filter((p) => {
           if (!p.active) return false;
@@ -158,6 +159,7 @@ export function LandingPage({
         }),
       );
       setBranding(catalog.branding);
+      setCatalogFromDb(fromDatabase);
       setCatalogLoaded(true);
     };
 
@@ -820,10 +822,14 @@ export function LandingPage({
               {catalogLoaded && plans.length === 0 ? (
                 <div className="card" style={{ padding: '2rem', textAlign: 'center' }}>
                   <h2 className="card-title" style={{ marginBlockEnd: '0.45rem' }}>
-                    Plans are currently paused
+                    {catalogFromDb
+                      ? 'Plans are currently paused'
+                      : 'Pricing is temporarily unavailable'}
                   </h2>
                   <p style={{ margin: '0 auto 1.15rem', maxInlineSize: '46ch', color: 'var(--text-secondary)' }}>
-                    Free trial and new plan activations are temporarily disabled. Please contact support for onboarding.
+                    {catalogFromDb
+                      ? 'Free trial and new plan activations are temporarily disabled. Please contact support for onboarding.'
+                      : 'Could not load live plans from the server right now. Please refresh in a moment or contact support.'}
                   </p>
                   <button type="button" className="btn btn-primary" onClick={() => onNavigate('/contact')}>
                     Contact Support
