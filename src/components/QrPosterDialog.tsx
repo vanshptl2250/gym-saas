@@ -75,8 +75,10 @@ async function generateBrandedQrDataUrl(
 
   const plainDataUrl = canvas.toDataURL('image/png');
   const preferredSrc = resolvePosterLogoSrc(logoUrl);
+  let isDefaultLogo = preferredSrc === DEFAULT_GYM_LOGO_SRC;
   let logoImg = await loadImageForCanvas(preferredSrc);
-  if (!logoImg && preferredSrc !== DEFAULT_GYM_LOGO_SRC) {
+  if (!logoImg && !isDefaultLogo) {
+    isDefaultLogo = true;
     logoImg = await loadImageForCanvas(DEFAULT_GYM_LOGO_SRC);
   }
   if (!logoImg || logoImg.naturalWidth <= 0 || logoImg.naturalHeight <= 0) {
@@ -108,7 +110,14 @@ async function generateBrandedQrDataUrl(
   const drawY = Math.round(badgeY + (badgeSize - drawH) / 2);
 
   try {
-    ctx.drawImage(logoImg, drawX, drawY, drawW, drawH);
+    if (isDefaultLogo && 'filter' in ctx) {
+      ctx.save();
+      ctx.filter = 'brightness(0)';
+      ctx.drawImage(logoImg, drawX, drawY, drawW, drawH);
+      ctx.restore();
+    } else {
+      ctx.drawImage(logoImg, drawX, drawY, drawW, drawH);
+    }
     return canvas.toDataURL('image/png');
   } catch {
     // CORS taint safety: always return a valid scannable QR data URL
@@ -177,7 +186,8 @@ async function printQrStandeeInCleanFrame(gym: GymTenant, qrDataUrl: string | nu
       display: block; max-width: 112px; max-height: 64px; margin: 0 auto 12px;
       object-fit: contain; border-radius: 10px;
     }
-    .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #1366f1; }
+    .standee-logo.is-default { filter: brightness(0); }
+    .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #09090b; }
     h1 { margin: 8px 0 4px; font-size: 24px; font-weight: 800; color: #0f172a; }
     .sub { margin: 0 0 20px; font-size: 13px; color: #475569; }
     .qr-box { display: inline-flex; align-items: center; justify-content: center; padding: 14px; border: 1px solid #e2e8f0; border-radius: 14px; background: #fff; }
@@ -191,7 +201,7 @@ async function printQrStandeeInCleanFrame(gym: GymTenant, qrDataUrl: string | nu
   const waitPromises: Promise<void>[] = [];
   const logoSrc = resolvePosterLogoSrc(gym.logo_url);
   const logoEl = doc.createElement('img');
-  logoEl.className = 'standee-logo';
+  logoEl.className = logoSrc === DEFAULT_GYM_LOGO_SRC ? 'standee-logo is-default' : 'standee-logo';
   logoEl.alt = `${gym.name} logo`;
   if (/^https?:\/\//i.test(logoSrc) && !logoSrc.startsWith(window.location.origin)) {
     logoEl.crossOrigin = 'anonymous';
@@ -201,6 +211,7 @@ async function printQrStandeeInCleanFrame(gym: GymTenant, qrDataUrl: string | nu
     () => {
       if (logoEl.getAttribute('src') !== DEFAULT_GYM_LOGO_SRC) {
         logoEl.removeAttribute('crossorigin');
+        logoEl.classList.add('is-default');
         logoEl.src = DEFAULT_GYM_LOGO_SRC;
       }
     },

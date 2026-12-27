@@ -235,10 +235,8 @@
 
 .lp-menu-btn[aria-expanded='true'] {
   background: var(--bg-popover-glass);
-  border-color: var(--accent);
-  box-shadow:
-    0 8px 22px -4px rgba(9, 9, 11, 0.12),
-    0 0 16px rgba(113, 113, 122, 0.14);
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-sm);
 }
 
 .lp-nav-trigger {
@@ -286,17 +284,10 @@
 
 .lp-nav-trigger:hover,
 .lp-nav-trigger[aria-expanded='true'] {
-  background: var(--bg-popover-glass);
-  background-image: radial-gradient(
-    90px circle at 50% 50%,
-    rgba(113, 113, 122, 0.14),
-    transparent 74%
-  );
-  backdrop-filter: blur(14px) saturate(180%);
-  border-color: var(--accent);
-  box-shadow:
-    0 8px 22px -5px rgba(9, 9, 11, 0.12),
-    0 0 16px rgba(113, 113, 122, 0.14);
+  background: var(--bg-subtle);
+  backdrop-filter: blur(14px) saturate(160%);
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-xs);
   color: var(--text-primary);
   transform: translateY(-1px);
 }
@@ -902,8 +893,8 @@
 }
 
 .lp-hero-photo-jump:hover {
-  background: rgba(9, 9, 11, 0.12);
-  border-color: rgba(147, 197, 253, 0.65);
+  background: rgba(9, 9, 11, 0.88);
+  border-color: rgba(255, 255, 255, 0.5);
   transform: translateY(-1px);
 }
 
@@ -3760,4 +3751,68 @@ html:has(meta[name='color-scheme'][content='dark']) .lp-install-app-icon {
   color: var(--ink-btn-fg);
   border-color: var(--ink-btn-bg);
   box-shadow: none;
+}
+
+/* Crisp neutral hover/active state for Landing header menu & links (no blue glow) */
+.lp-nav-links a:hover,
+.lp-nav-links a[aria-current='page'],
+.lp-menu-btn:hover,
+.lp-mega-item:hover {
+  background: var(--bg-subtle);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+  box-shadow: none;
+}
+
+.lp-nav-links a::before,
+.lp-nav-trigger::before,
+.lp-mega-item::before {
+  display: none;
+}
+
+/* Neutralize Theme Toggle outer blue hover glow */
+.theme-switch-btn:hover,
+.theme-switch-btn:focus-visible {
+  box-shadow: none;
+}
+
+.theme-switch-btn:hover .theme-orb {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Monochrome Option C FitSync default logo across ALL pages (Light: black, Dark: white).
+   Custom uploaded Pro/Enterprise gym logos are untouched and keep original colors. */
+img[src*='fitsync-logo.png']:not(.brand-logo-img-custom):not(.auth-visual-logo) {
+  filter: brightness(0);
+  transition: filter 220ms ease;
+}
+
+:root:has(> head > meta[name='color-scheme'][content='dark'])
+  img[src*='fitsync-logo.png']:not(.brand-logo-img-custom):not(.auth-visual-logo) {
+  filter: brightness(0) invert(1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(:has(> head > meta[name='color-scheme'][content='light']))
+    img[src*='fitsync-logo.png']:not(.brand-logo-img-custom):not(.auth-visual-logo) {
+    filter: brightness(0) invert(1);
+  }
+}
+
+/* Keep printed A4 receipt & QR poster white-paper logo crisp dark regardless of app theme */
+.receipt-print-area img[src*='fitsync-logo.png'],
+.qr-poster-card img[src*='fitsync-logo.png'] {
+  filter: brightness(0) !important;
+}
+
+/* Keep auth photo panel logo always crisp white */
+.auth-visual-logo {
+  filter: brightness(0) invert(1) drop-shadow(0 2px 8px rgba(0, 0, 0, 0.35)) !important;
+}
+
+/* Crisp white-card logo box on Contact page matching monochrome palette */
+.lp-contact-logo-box {
+  background: var(--bg-surface);
+  border-color: var(--border-subtle);
 }
