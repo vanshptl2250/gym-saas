@@ -1,3 +1,10 @@
+import {
+  MotionConfig,
+  motion,
+  useScroll,
+  useSpring,
+  useTransform,
+} from 'framer-motion';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { triggerOsShortcutDownload } from '../lib/desktopShortcut';
 import { getPlanTierEntitlements } from '../lib/planFeatures';
@@ -102,6 +109,27 @@ const APP_SCREENS = [
   },
 ];
 
+const SECTION_ORDER: ReadonlyArray<{ section: PublicMarketingSection; id: string; path: string }> = [
+  { section: 'home', id: 'section-home', path: '/' },
+  { section: 'features', id: 'section-features', path: '/features' },
+  { section: 'screenshots', id: 'section-desk-preview', path: '/screenshots' },
+  { section: 'pricing', id: 'section-pricing', path: '/pricing' },
+  { section: 'about', id: 'section-about', path: '/about' },
+  { section: 'contact', id: 'section-contact', path: '/contact' },
+];
+
+const SECTION_ID_MAP: Record<PublicMarketingSection, string> = {
+  home: 'section-home',
+  features: 'section-features',
+  screenshots: 'section-desk-preview',
+  pricing: 'section-pricing',
+  about: 'section-about',
+  contact: 'section-contact',
+};
+
+const SCROLL_VIEWPORT = { once: true, amount: 0.16 } as const;
+const SCROLL_EASE = [0.22, 1, 0.36, 1] as const;
+
 export function LandingPage({
   activeSection,
   hasGymSession,
@@ -138,9 +166,25 @@ export function LandingPage({
   const headerInnerRef = useRef<HTMLDivElement>(null);
   const navListRef = useRef<HTMLUListElement>(null);
   const menuBtnRef = useRef<HTMLButtonElement>(null);
+  const heroRef = useRef<HTMLElement>(null);
   const [isWideNav, setIsWideNav] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scrolledHeader, setScrolledHeader] = useState(false);
+  const [spySection, setSpySection] = useState<PublicMarketingSection>(activeSection);
+
+  const { scrollYProgress } = useScroll();
+  const smoothProgress = useSpring(scrollYProgress, {
+    stiffness: 180,
+    damping: 32,
+    restDelta: 0.001,
+  });
+  const { scrollYProgress: heroScrollProgress } = useScroll({
+    target: heroRef,
+    offset: ['start start', 'end start'],
+  });
+  const heroPhotoY = useTransform(heroScrollProgress, [0, 1], [0, 46]);
+  const heroPhotoScale = useTransform(heroScrollProgress, [0, 1], [1, 1.05]);
+  const heroCopyY = useTransform(heroScrollProgress, [0, 1], [0, -24]);
 
   const menuId = useId();
   const installTitleId = useId();
@@ -332,34 +376,44 @@ export function LandingPage({
   }, []);
 
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'auto' });
+    setSpySection(activeSection);
+    const targetId = SECTION_ID_MAP[activeSection];
+    if (activeSection === 'home') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+    return () => window.clearTimeout(timer);
   }, [activeSection]);
 
   useEffect(() => {
-    if (
-      typeof window === 'undefined' ||
-      window.CSS?.supports?.('(animation-timeline: view()) and (animation-range: entry)') ||
-      !window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches ||
-      typeof IntersectionObserver === 'undefined'
-    ) {
-      return;
-    }
-    const targets = Array.from(document.querySelectorAll<HTMLElement>('[data-reveal]'));
-    targets.forEach((el) => el.classList.add('is-reveal-ready'));
+    if (typeof IntersectionObserver === 'undefined') return;
+    const elements = SECTION_ORDER.map((item) => document.getElementById(item.id)).filter(
+      (el): el is HTMLElement => Boolean(el),
+    );
+    if (elements.length === 0) return;
+
     const io = new IntersectionObserver(
       (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('is-revealed');
-            io.unobserve(entry.target);
-          }
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+        if (visible.length === 0) return;
+        const matched = SECTION_ORDER.find((item) => item.id === visible[0].target.id);
+        if (matched) {
+          setSpySection(matched.section);
         }
       },
-      { threshold: 0.14, rootMargin: '0px 0px -32px 0px' },
+      {
+        rootMargin: '-28% 0px -52% 0px',
+        threshold: [0.05, 0.2, 0.4, 0.6],
+      },
     );
-    targets.forEach((el) => io.observe(el));
+    elements.forEach((el) => io.observe(el));
     return () => io.disconnect();
-  }, [activeSection, plans.length]);
+  }, [plans.length]);
 
   function closeAllPopovers() {
     const navList = navListRef.current as (HTMLUListElement & { hidePopover?: () => void }) | null;
@@ -372,7 +426,30 @@ export function LandingPage({
     }
   }
 
+  function scrollToSection(section: PublicMarketingSection, path: string) {
+    closeAllPopovers();
+    setSpySection(section);
+    if (typeof window !== 'undefined' && window.location.pathname !== path) {
+      window.history.replaceState(null, '', path);
+    }
+    if (section === 'home') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    const el = document.getElementById(SECTION_ID_MAP[section]);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else {
+      onNavigate(path);
+    }
+  }
+
   function handleNavClick(path: string) {
+    const matched = SECTION_ORDER.find((item) => item.path === path);
+    if (matched) {
+      scrollToSection(matched.section, matched.path);
+      return;
+    }
     closeAllPopovers();
     onNavigate(path);
   }
@@ -421,7 +498,13 @@ export function LandingPage({
   const supportEmail = branding?.support_email || 'support@gymos.in';
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="lp-page">
+      <motion.div
+        className="lp-scroll-progress"
+        style={{ scaleX: smoothProgress }}
+        aria-hidden="true"
+      />
       <a href="#lp-main" className="skip-link">
         Skip to content
       </a>
@@ -464,7 +547,7 @@ export function LandingPage({
               <li>
                 <a
                   href="/features"
-                  aria-current={activeSection === 'features' ? 'page' : undefined}
+                  aria-current={spySection === 'features' ? 'page' : undefined}
                   onClick={(e) => {
                     e.preventDefault();
                     handleNavClick('/features');
@@ -476,7 +559,7 @@ export function LandingPage({
               <li>
                 <a
                   href="/screenshots"
-                  aria-current={activeSection === 'screenshots' ? 'page' : undefined}
+                  aria-current={spySection === 'screenshots' ? 'page' : undefined}
                   onClick={(e) => {
                     e.preventDefault();
                     handleNavClick('/screenshots');
@@ -488,7 +571,7 @@ export function LandingPage({
               <li>
                 <a
                   href="/pricing"
-                  aria-current={activeSection === 'pricing' ? 'page' : undefined}
+                  aria-current={spySection === 'pricing' ? 'page' : undefined}
                   onClick={(e) => {
                     e.preventDefault();
                     handleNavClick('/pricing');
@@ -500,7 +583,7 @@ export function LandingPage({
               <li>
                 <a
                   href="/about"
-                  aria-current={activeSection === 'about' ? 'page' : undefined}
+                  aria-current={spySection === 'about' ? 'page' : undefined}
                   onClick={(e) => {
                     e.preventDefault();
                     handleNavClick('/about');
@@ -512,7 +595,7 @@ export function LandingPage({
               <li>
                 <a
                   href="/contact"
-                  aria-current={activeSection === 'contact' ? 'page' : undefined}
+                  aria-current={spySection === 'contact' ? 'page' : undefined}
                   onClick={(e) => {
                     e.preventDefault();
                     handleNavClick('/contact');
@@ -593,173 +676,235 @@ export function LandingPage({
           </div>
         ) : null}
 
-        {/* HOME PAGE: ZERO-FRICTION ENTRY */}
-        {activeSection === 'home' ? (
-          <section className="lp-hero lp-hero-standalone" aria-labelledby="hero-heading">
-            <div className="lp-hero-glow" aria-hidden="true" />
-            <div className="lp-container lp-hero-grid">
-              <div className="lp-hero-copy">
-                <h1 id="hero-heading" className="lp-hero-title">
-                  Run your gym in one place.
-                </h1>
+        {/* HERO SECTION */}
+        <section
+          ref={heroRef}
+          id="section-home"
+          className="lp-hero lp-scroll-section"
+          aria-labelledby="hero-heading"
+        >
+          <div className="lp-hero-glow" aria-hidden="true" />
+          <div className="lp-container lp-hero-grid">
+            <motion.div
+              className="lp-hero-copy"
+              style={{ y: heroCopyY }}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.65, ease: SCROLL_EASE }}
+            >
+              <h1 id="hero-heading" className="lp-hero-title">
+                Run your gym in one place.
+              </h1>
 
-                <p className="lp-hero-desc">
-                  Manage members, daily QR check-ins, and INR billing from a single clean desk.
-                </p>
+              <p className="lp-hero-desc">
+                Manage members, daily QR check-ins, and INR billing from a single clean desk.
+              </p>
 
-                <div className="lp-hero-ctas">
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-lg"
-                    onClick={() => onNavigate('/register')}
-                  >
-                    Get Started →
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-lg"
-                    onClick={() => void handleDesktopInstallClick()}
-                  >
-                    <IconDownload width="18" height="18" />
-                    <span>{appInstalled ? 'Open Desktop App' : 'Desktop App'}</span>
-                  </button>
-                </div>
-
-                <dl className="lp-hero-specs">
-                  <div>
-                    <dt>Members &amp; Plans</dt>
-                    <dd>Renewals &amp; dues</dd>
-                  </div>
-                  <div>
-                    <dt>Daily Check-ins</dt>
-                    <dd>Desk &amp; entrance QR</dd>
-                  </div>
-                  <div>
-                    <dt>INR Receipts</dt>
-                    <dd>Cash, UPI &amp; card PDFs</dd>
-                  </div>
-                </dl>
-              </div>
-
-              <div className="lp-hero-photo-stage">
-                <img
-                  src="/images/hero-gym-equipment.jpg"
-                  alt="Modern strength rack, barbell lifting platform, and kettlebells inside a fitness studio"
-                  width={960}
-                  height={540}
-                  fetchPriority="high"
-                  loading="eager"
-                  decoding="async"
-                  className="lp-hero-photo-img"
-                />
-              </div>
-            </div>
-          </section>
-        ) : null}
-
-        {/* FEATURES PAGE */}
-        {activeSection === 'features' ? (
-          <section id="section-features" className="lp-section lp-subpage-section" aria-labelledby="features-heading">
-            <div className="lp-container">
-              <div className="lp-section-head-left">
-                <h1 id="features-heading" className="lp-section-title">
-                  Everything your front desk needs
-                </h1>
-                <p className="lp-section-sub">
-                  Built around daily gym work—members, attendance, payments, and staff.
-                </p>
-              </div>
-
-              <div className="lp-bento-frame">
-                {CORE_FEATURES.map((feat) => (
-                  <article key={feat.id} className="lp-bento-cell lp-bento-compact">
-                    <div className="lp-bento-meta">
-                      <span className="lp-bento-icon-box" aria-hidden="true">
-                        {feat.icon}
-                      </span>
-                    </div>
-                    <h3>{feat.title}</h3>
-                    <p>{feat.description}</p>
-                  </article>
-                ))}
-              </div>
-
-              <div className="lp-subpage-cta-row">
-                <button type="button" className="btn btn-primary" onClick={() => onNavigate('/screenshots')}>
-                  View App Screenshots →
+              <div className="lp-hero-ctas">
+                <button
+                  type="button"
+                  className="btn btn-primary btn-lg"
+                  onClick={() => onNavigate('/register')}
+                >
+                  Get Started →
                 </button>
-                <button type="button" className="btn btn-secondary" onClick={() => onNavigate('/pricing')}>
-                  See Pricing
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-lg"
+                  onClick={() => void handleDesktopInstallClick()}
+                >
+                  <IconDownload width="18" height="18" />
+                  <span>{appInstalled ? 'Open Desktop App' : 'Desktop App'}</span>
                 </button>
               </div>
-            </div>
-          </section>
-        ) : null}
 
-        {/* DEDICATED SCREENSHOTS PAGE */}
-        {activeSection === 'screenshots' ? (
-          <section id="section-desk-preview" className="lp-section lp-subpage-section" aria-labelledby="desk-preview-heading">
-            <div className="lp-container">
-              <div className="lp-section-head-left">
-                <h1 id="desk-preview-heading" className="lp-section-title">
-                  Inside {brandName}
-                </h1>
-                <p className="lp-section-sub">
-                  Clean reception views in light and dark mode.
-                </p>
-              </div>
-
-              <div className="lp-screenshots-grid">
-                {APP_SCREENS.map((screen) => (
-                  <figure key={screen.id} className="lp-shot-card">
-                    <div className="lp-shot-stage">
-                      <img
-                        src={screen.lightSrc}
-                        alt={screen.alt}
-                        width={1400}
-                        height={900}
-                        loading="lazy"
-                        decoding="async"
-                        className="lp-shot-img lp-shot-img-light"
-                      />
-                      <img
-                        src={screen.darkSrc}
-                        alt={`${screen.alt} (dark theme)`}
-                        width={1400}
-                        height={900}
-                        loading="lazy"
-                        decoding="async"
-                        className="lp-shot-img lp-shot-img-dark"
-                      />
-                    </div>
-                    <figcaption className="lp-shot-caption">
-                      <span className="lp-shot-kicker">{screen.kicker}</span>
-                      <h3>{screen.title}</h3>
-                    </figcaption>
-                  </figure>
-                ))}
-              </div>
-            </div>
-          </section>
-        ) : null}
-
-        {/* DEDICATED PRICING PAGE */}
-        {activeSection === 'pricing' ? (
-          <section id="section-pricing" className="lp-section lp-subpage-section" aria-labelledby="pricing-heading">
-            <div className="lp-container">
-              <div className="lp-pricing-top">
+              <dl className="lp-hero-specs">
                 <div>
-                  <h1 id="pricing-heading" className="lp-section-title">
-                    Simple pricing for your gym
-                  </h1>
-                  <p className="lp-section-sub">
-                    {!catalogLoaded
-                      ? 'Loading current plans…'
-                      : branding?.trial_enabled === true
-                        ? `Includes a ${branding?.default_trial_days ?? 14}-day free trial on the Basic plan.`
-                        : 'Choose an active plan to get your gym workspace online.'}
-                  </p>
+                  <dt>Members &amp; Plans</dt>
+                  <dd>Renewals &amp; dues</dd>
                 </div>
+                <div>
+                  <dt>Daily Check-ins</dt>
+                  <dd>Desk &amp; entrance QR</dd>
+                </div>
+                <div>
+                  <dt>INR Receipts</dt>
+                  <dd>Cash, UPI &amp; card PDFs</dd>
+                </div>
+              </dl>
+            </motion.div>
+
+            <motion.div
+              className="lp-hero-photo-stage"
+              initial={{ opacity: 0, y: 24, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ duration: 0.75, delay: 0.1, ease: SCROLL_EASE }}
+            >
+              <motion.img
+                src="/images/hero-gym-equipment.jpg"
+                alt="Modern strength rack, barbell lifting platform, and kettlebells inside a fitness studio"
+                width={960}
+                height={540}
+                fetchPriority="high"
+                loading="eager"
+                decoding="async"
+                className="lp-hero-photo-img"
+                style={{ y: heroPhotoY, scale: heroPhotoScale }}
+              />
+            </motion.div>
+          </div>
+        </section>
+
+        {/* FEATURES SECTION */}
+        <section
+          id="section-features"
+          className="lp-section lp-scroll-section lp-band-surface"
+          aria-labelledby="features-heading"
+        >
+          <div className="lp-container">
+            <motion.div
+              className="lp-section-head-left"
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={SCROLL_VIEWPORT}
+              transition={{ duration: 0.55, ease: SCROLL_EASE }}
+            >
+              <h2 id="features-heading" className="lp-section-title">
+                Everything your front desk needs
+              </h2>
+              <p className="lp-section-sub">
+                Built around daily gym work—members, attendance, payments, and staff.
+              </p>
+            </motion.div>
+
+            <div className="lp-bento-frame">
+              {CORE_FEATURES.map((feat, idx) => (
+                <motion.article
+                  key={feat.id}
+                  className="lp-bento-cell lp-bento-compact"
+                  initial={{ opacity: 0, y: 22 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={SCROLL_VIEWPORT}
+                  transition={{ duration: 0.48, delay: idx * 0.08, ease: SCROLL_EASE }}
+                  whileHover={{ y: -3 }}
+                >
+                  <div className="lp-bento-meta">
+                    <span className="lp-bento-icon-box" aria-hidden="true">
+                      {feat.icon}
+                    </span>
+                  </div>
+                  <h3>{feat.title}</h3>
+                  <p>{feat.description}</p>
+                </motion.article>
+              ))}
+            </div>
+
+            <motion.div
+              className="lp-subpage-cta-row"
+              initial={{ opacity: 0, y: 12 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={SCROLL_VIEWPORT}
+              transition={{ duration: 0.45, delay: 0.16, ease: SCROLL_EASE }}
+            >
+              <button type="button" className="btn btn-primary" onClick={() => handleNavClick('/screenshots')}>
+                View App Screenshots ↓
+              </button>
+              <button type="button" className="btn btn-secondary" onClick={() => handleNavClick('/pricing')}>
+                See Pricing
+              </button>
+            </motion.div>
+          </div>
+        </section>
+
+        {/* SCREENSHOTS SECTION */}
+        <section
+          id="section-desk-preview"
+          className="lp-section lp-scroll-section"
+          aria-labelledby="desk-preview-heading"
+        >
+          <div className="lp-container">
+            <motion.div
+              className="lp-section-head-left"
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={SCROLL_VIEWPORT}
+              transition={{ duration: 0.55, ease: SCROLL_EASE }}
+            >
+              <h2 id="desk-preview-heading" className="lp-section-title">
+                Inside {brandName}
+              </h2>
+              <p className="lp-section-sub">
+                Clean reception views in light and dark mode.
+              </p>
+            </motion.div>
+
+            <div className="lp-screenshots-grid">
+              {APP_SCREENS.map((screen, idx) => (
+                <motion.figure
+                  key={screen.id}
+                  className="lp-shot-card"
+                  initial={{ opacity: 0, y: 28, scale: 0.97 }}
+                  whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                  viewport={SCROLL_VIEWPORT}
+                  transition={{ duration: 0.58, delay: (idx % 2) * 0.1, ease: SCROLL_EASE }}
+                  whileHover={{ y: -4 }}
+                >
+                  <div className="lp-shot-stage">
+                    <img
+                      src={screen.lightSrc}
+                      alt={screen.alt}
+                      width={1400}
+                      height={900}
+                      loading="lazy"
+                      decoding="async"
+                      className="lp-shot-img lp-shot-img-light"
+                    />
+                    <img
+                      src={screen.darkSrc}
+                      alt={`${screen.alt} (dark theme)`}
+                      width={1400}
+                      height={900}
+                      loading="lazy"
+                      decoding="async"
+                      className="lp-shot-img lp-shot-img-dark"
+                    />
+                  </div>
+                  <figcaption className="lp-shot-caption">
+                    <span className="lp-shot-kicker">{screen.kicker}</span>
+                    <h3>{screen.title}</h3>
+                  </figcaption>
+                </motion.figure>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* PRICING SECTION */}
+        <section
+          id="section-pricing"
+          className="lp-section lp-scroll-section lp-band-surface"
+          aria-labelledby="pricing-heading"
+        >
+          <div className="lp-container">
+            <motion.div
+              className="lp-pricing-top"
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={SCROLL_VIEWPORT}
+              transition={{ duration: 0.55, ease: SCROLL_EASE }}
+            >
+              <div>
+                <h2 id="pricing-heading" className="lp-section-title">
+                  Simple pricing for your gym
+                </h2>
+                <p className="lp-section-sub">
+                  {!catalogLoaded
+                    ? 'Loading current plans…'
+                    : branding?.trial_enabled === true
+                      ? `Includes a ${branding?.default_trial_days ?? 14}-day free trial on the Basic plan.`
+                      : 'Choose an active plan to get your gym workspace online.'}
+                </p>
+              </div>
 
                 <PricingBillingSwitch
                   billingCycle={billingCycle}
@@ -778,7 +923,7 @@ export function LandingPage({
                     return minPct === maxPct ? `Save ${maxPct}%` : `Up to ${maxPct}% off`;
                   })()}
                 />
-              </div>
+              </motion.div>
 
               {catalogLoaded && branding?.trial_enabled === true ? (
                 <div
@@ -978,68 +1123,94 @@ export function LandingPage({
               )}
             </div>
           </section>
-        ) : null}
 
-        {/* DEDICATED ABOUT PAGE */}
-        {activeSection === 'about' ? (
-          <section id="section-about" className="lp-section lp-subpage-section" aria-labelledby="about-heading">
-            <div className="lp-container">
-              <div className="lp-about-block lp-about-solo">
-                <h1 id="about-heading" className="lp-section-title">
-                  Practical software for gyms and fitness clubs.
-                </h1>
-                <p className="lp-about-text">
-                  {brandName} keeps your member roster, daily attendance, plan expiries, and payment
-                  receipts organized cleanly without spreadsheets.
-                </p>
+        {/* ABOUT SECTION */}
+        <section
+          id="section-about"
+          className="lp-section lp-scroll-section"
+          aria-labelledby="about-heading"
+        >
+          <div className="lp-container">
+            <motion.div
+              className="lp-about-block lp-about-solo"
+              initial={{ opacity: 0, y: 24 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={SCROLL_VIEWPORT}
+              transition={{ duration: 0.58, ease: SCROLL_EASE }}
+            >
+              <h2 id="about-heading" className="lp-section-title">
+                Practical software for gyms and fitness clubs.
+              </h2>
+              <p className="lp-about-text">
+                {brandName} keeps your member roster, daily attendance, plan expiries, and payment
+                receipts organized cleanly without spreadsheets.
+              </p>
 
-                <dl className="lp-about-highlights">
-                  <div>
-                    <dt>Private Gym Workspace</dt>
-                    <dd>
-                      Each gym&apos;s members, staff accounts, and financial records stay strictly
-                      separated to your own workspace.
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Clear Payment History</dt>
-                    <dd>
-                      Record Cash, UPI, Card, and Bank transfers with printable PDF receipts for
-                      members.
-                    </dd>
-                  </div>
-                </dl>
+              <dl className="lp-about-highlights">
+                <motion.div
+                  initial={{ opacity: 0, y: 16 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={SCROLL_VIEWPORT}
+                  transition={{ duration: 0.45, delay: 0.08, ease: SCROLL_EASE }}
+                >
+                  <dt>Private Gym Workspace</dt>
+                  <dd>
+                    Each gym&apos;s members, staff accounts, and financial records stay strictly
+                    separated to your own workspace.
+                  </dd>
+                </motion.div>
+                <motion.div
+                  initial={{ opacity: 0, y: 16 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={SCROLL_VIEWPORT}
+                  transition={{ duration: 0.45, delay: 0.16, ease: SCROLL_EASE }}
+                >
+                  <dt>Clear Payment History</dt>
+                  <dd>
+                    Record Cash, UPI, Card, and Bank transfers with printable PDF receipts for
+                    members.
+                  </dd>
+                </motion.div>
+              </dl>
 
-                <div className="lp-subpage-cta-row">
-                  <button type="button" className="btn btn-primary" onClick={() => onNavigate('/register')}>
-                    Get Started →
-                  </button>
-                  <button type="button" className="btn btn-secondary" onClick={() => onNavigate('/contact')}>
-                    Contact Us
-                  </button>
-                </div>
+              <div className="lp-subpage-cta-row">
+                <button type="button" className="btn btn-primary" onClick={() => onNavigate('/register')}>
+                  Get Started →
+                </button>
+                <button type="button" className="btn btn-secondary" onClick={() => handleNavClick('/contact')}>
+                  Contact Us
+                </button>
               </div>
-            </div>
-          </section>
-        ) : null}
+            </motion.div>
+          </div>
+        </section>
 
-        {/* DEDICATED CONTACT PAGE */}
-        {activeSection === 'contact' ? (
-          <section id="section-contact" className="lp-section lp-subpage-section" aria-labelledby="contact-heading">
-            <div className="lp-container">
-              <div className="lp-about-contact-grid">
-                <div className="lp-contact-info">
-                  <div className="lp-contact-brand-row">
-                    <div className="lp-contact-logo-box">
-                      <img src="/images/fitsync-logo.png" alt={`${brandName} logo`} />
-                    </div>
-                    <div>
-                      <div className="lp-contact-eyebrow">Contact</div>
-                      <h1 id="contact-heading" className="lp-contact-title">
-                        Talk to our team
-                      </h1>
-                    </div>
+        {/* CONTACT SECTION */}
+        <section
+          id="section-contact"
+          className="lp-section lp-scroll-section lp-band-surface"
+          aria-labelledby="contact-heading"
+        >
+          <div className="lp-container">
+            <div className="lp-about-contact-grid">
+              <motion.div
+                className="lp-contact-info"
+                initial={{ opacity: 0, x: -20 }}
+                whileInView={{ opacity: 1, x: 0 }}
+                viewport={SCROLL_VIEWPORT}
+                transition={{ duration: 0.56, ease: SCROLL_EASE }}
+              >
+                <div className="lp-contact-brand-row">
+                  <div className="lp-contact-logo-box">
+                    <img src="/images/fitsync-logo.png" alt={`${brandName} logo`} />
                   </div>
+                  <div>
+                    <div className="lp-contact-eyebrow">Contact</div>
+                    <h2 id="contact-heading" className="lp-contact-title">
+                      Talk to our team
+                    </h2>
+                  </div>
+                </div>
 
                   <p className="lp-contact-lead">
                     Questions about setup, member imports, or multi-branch accounts? Reach out
@@ -1093,10 +1264,16 @@ export function LandingPage({
                       </div>
                     </li>
                   </ul>
-                </div>
+              </motion.div>
 
-                <div className="lp-contact-card">
-                  <h3>Send a message</h3>
+              <motion.div
+                className="lp-contact-card"
+                initial={{ opacity: 0, x: 20 }}
+                whileInView={{ opacity: 1, x: 0 }}
+                viewport={SCROLL_VIEWPORT}
+                transition={{ duration: 0.56, delay: 0.08, ease: SCROLL_EASE }}
+              >
+                <h3>Send a message</h3>
                   <p>Leave your inquiry below and our team will get back to you shortly.</p>
 
                 {contactError ? (
@@ -1194,11 +1371,38 @@ export function LandingPage({
                     </button>
                   </form>
                 )}
-                </div>
-              </div>
+              </motion.div>
             </div>
-          </section>
-        ) : null}
+          </div>
+        </section>
+
+        {/* FINAL CTA */}
+        <section className="lp-final-cta" aria-labelledby="final-cta-heading">
+          <div className="lp-container">
+            <motion.div
+              className="lp-final-cta-card"
+              initial={{ opacity: 0, y: 24, scale: 0.985 }}
+              whileInView={{ opacity: 1, y: 0, scale: 1 }}
+              viewport={SCROLL_VIEWPORT}
+              transition={{ duration: 0.58, ease: SCROLL_EASE }}
+            >
+              <div>
+                <span className="lp-final-kicker mono">READY TO SIMPLIFY</span>
+                <h2 id="final-cta-heading">Run your front desk without spreadsheets.</h2>
+                <p>Set up your gym workspace in minutes and invite your reception staff.</p>
+              </div>
+              <div className="lp-hero-ctas" style={{ margin: 0 }}>
+                <button
+                  type="button"
+                  className="btn btn-on-dark btn-lg"
+                  onClick={() => onNavigate(hasGymSession ? '/desk' : '/register')}
+                >
+                  {hasGymSession ? 'Open Gym Desk →' : 'Get Started →'}
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        </section>
       </main>
 
       {/* FOOTER */}
@@ -1385,5 +1589,6 @@ export function LandingPage({
         </div>
       </ModalDialog>
     </div>
+    </MotionConfig>
   );
 }
