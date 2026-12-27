@@ -286,18 +286,35 @@ export function LoginView({
           {liveAnnouncement}
         </div>
 
-        <div className="auth-stage">
-          <section className="auth-card" aria-labelledby="auth-heading">
-            <div className="auth-card-head">
-              <h1 id="auth-heading" className="auth-card-title">
-                {authTab === 'signup' ? 'Create your gym account' : 'Sign in to your gym'}
-              </h1>
-              <p className="auth-card-subtitle">
-                {authTab === 'signup'
-                  ? 'Start with your owner login, then add your gym branch.'
-                  : 'Enter your Gym Owner or staff credentials.'}
-              </p>
-            </div>
+        <div className="auth-stage auth-stage-split">
+          <div className="auth-split-card">
+            <aside className="auth-visual-panel" aria-hidden="true">
+              <img
+                src="/images/hero-gym-equipment.jpg"
+                alt=""
+                className="auth-visual-photo"
+              />
+              <div className="auth-visual-scrim" />
+              <div className="auth-visual-content">
+                <div className="auth-visual-brand">
+                  <img src="/images/fitsync-logo.png" alt="" className="auth-visual-logo" />
+                </div>
+                <p className="auth-visual-headline">Run your floor without friction.</p>
+              </div>
+            </aside>
+
+            <div className="auth-form-panel">
+              <section className="auth-card auth-card-flat" aria-labelledby="auth-heading">
+                <div className="auth-card-head">
+                  <h1 id="auth-heading" className="auth-card-title">
+                    {authTab === 'signup' ? 'Create your gym account' : 'Sign in to your gym'}
+                  </h1>
+                  <p className="auth-card-subtitle">
+                    {authTab === 'signup'
+                      ? 'Start with your owner login, then add your gym branch.'
+                      : 'Enter your Gym Owner or staff credentials.'}
+                  </p>
+                </div>
 
             {selectedPlanSlug && authTab === 'signup' ? (
               <div className="auth-plan-chip">
@@ -529,33 +546,39 @@ export function LoginView({
             </button>
           </section>
 
-          <div className="auth-switch-bar">
-            {authTab === 'signin' ? (
-              <>
-                <span>New gym workspace?</span>
-                <button
-                  type="button"
-                  className="auth-switch-btn"
-                  onClick={() => switchAuthMode('signup')}
-                >
-                  Create an account
-                </button>
-              </>
-            ) : (
-              <>
-                <span>Already have a workspace?</span>
-                <button
-                  type="button"
-                  className="auth-switch-btn"
-                  onClick={() => switchAuthMode('signin')}
-                >
-                  Sign in
-                </button>
-              </>
-            )}
+              <div className="auth-switch-bar">
+                {authTab === 'signin' ? (
+                  <>
+                    <span>New gym workspace?</span>
+                    <button
+                      type="button"
+                      className="auth-switch-btn"
+                      onClick={() => switchAuthMode('signup')}
+                    >
+                      Create an account
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <span>Already have a workspace?</span>
+                    <button
+                      type="button"
+                      className="auth-switch-btn"
+                      onClick={() => switchAuthMode('signin')}
+                    >
+                      Sign in
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       </main>
+
+      <footer className="auth-footer">
+        <span>© {new Date().getFullYear()} GYM OS</span>
+      </footer>
 
       <div className="theme-floating-bottom-right">
         <ThemeToggle compact />

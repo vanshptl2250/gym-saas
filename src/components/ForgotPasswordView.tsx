@@ -184,18 +184,35 @@ export function ForgotPasswordView({
       </header>
 
       <main className="auth-main">
-        <div className="auth-stage">
-          <section className="auth-card" aria-labelledby="forgot-heading">
-            <div className="auth-card-head">
-              <h1 id="forgot-heading" className="auth-card-title">
-                {mode === 'recovery' ? 'Set a new password' : 'Reset password'}
-              </h1>
-              <p className="auth-card-subtitle">
-                {mode === 'recovery'
-                  ? 'Choose a new password (minimum 6 characters).'
-                  : 'Enter your email and we will send a recovery link.'}
-              </p>
-            </div>
+        <div className="auth-stage auth-stage-split">
+          <div className="auth-split-card">
+            <aside className="auth-visual-panel" aria-hidden="true">
+              <img
+                src="/images/hero-gym-equipment.jpg"
+                alt=""
+                className="auth-visual-photo"
+              />
+              <div className="auth-visual-scrim" />
+              <div className="auth-visual-content">
+                <div className="auth-visual-brand">
+                  <img src="/images/fitsync-logo.png" alt="" className="auth-visual-logo" />
+                </div>
+                <p className="auth-visual-headline">Back on the floor in seconds.</p>
+              </div>
+            </aside>
+
+            <div className="auth-form-panel">
+              <section className="auth-card auth-card-flat" aria-labelledby="forgot-heading">
+                <div className="auth-card-head">
+                  <h1 id="forgot-heading" className="auth-card-title">
+                    {mode === 'recovery' ? 'Set a new password' : 'Reset password'}
+                  </h1>
+                  <p className="auth-card-subtitle">
+                    {mode === 'recovery'
+                      ? 'Choose a new password (minimum 6 characters).'
+                      : 'Enter your email and we will send a recovery link.'}
+                  </p>
+                </div>
 
             {errorMessage ? (
               <div className="alert alert-error" role="alert" style={{ marginBlockEnd: '1rem' }}>
@@ -334,9 +351,15 @@ export function ForgotPasswordView({
                 </button>
               </form>
             )}
-          </section>
+              </section>
+            </div>
+          </div>
         </div>
       </main>
+
+      <footer className="auth-footer">
+        <span>© {new Date().getFullYear()} GYM OS</span>
+      </footer>
 
       <div className="theme-floating-bottom-right">
         <ThemeToggle compact />

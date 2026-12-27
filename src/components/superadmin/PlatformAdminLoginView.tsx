@@ -220,24 +220,41 @@ export function PlatformAdminLoginView({
           {liveAnnouncement}
         </div>
 
-        <div className="auth-stage">
-          <section className="auth-card" aria-labelledby="pa-auth-heading">
-            <div className="auth-card-head">
-              <h1 id="pa-auth-heading" className="auth-card-title">
-                {mode === 'forgot'
-                  ? 'Reset admin password'
-                  : mode === 'recovery'
-                    ? 'Set new password'
-                    : 'Admin sign in'}
-              </h1>
-              <p className="auth-card-subtitle">
-                {mode === 'forgot'
-                  ? 'Enter your administrator email for a recovery link.'
-                  : mode === 'recovery'
-                    ? 'Choose a new password (minimum 6 characters).'
-                    : 'Manage registered gyms, plans, and platform billing.'}
-              </p>
-            </div>
+        <div className="auth-stage auth-stage-split">
+          <div className="auth-split-card">
+            <aside className="auth-visual-panel" aria-hidden="true">
+              <img
+                src="/images/hero-gym-banner.jpg"
+                alt=""
+                className="auth-visual-photo"
+              />
+              <div className="auth-visual-scrim" />
+              <div className="auth-visual-content">
+                <div className="auth-visual-brand">
+                  <img src="/images/fitsync-logo.png" alt="" className="auth-visual-logo" />
+                </div>
+                <p className="auth-visual-headline">Platform operations console.</p>
+              </div>
+            </aside>
+
+            <div className="auth-form-panel">
+              <section className="auth-card auth-card-flat" aria-labelledby="pa-auth-heading">
+                <div className="auth-card-head">
+                  <h1 id="pa-auth-heading" className="auth-card-title">
+                    {mode === 'forgot'
+                      ? 'Reset admin password'
+                      : mode === 'recovery'
+                        ? 'Set new password'
+                        : 'Admin sign in'}
+                  </h1>
+                  <p className="auth-card-subtitle">
+                    {mode === 'forgot'
+                      ? 'Enter your administrator email for a recovery link.'
+                      : mode === 'recovery'
+                        ? 'Choose a new password (minimum 6 characters).'
+                        : 'Manage registered gyms, plans, and platform billing.'}
+                  </p>
+                </div>
 
             {!isConfigured ? (
               <div className="alert alert-error" role="alert" style={{ marginBlockEnd: '1rem' }}>
@@ -488,9 +505,15 @@ export function PlatformAdminLoginView({
                 </button>
               </form>
             )}
-          </section>
+              </section>
+            </div>
+          </div>
         </div>
       </main>
+
+      <footer className="auth-footer">
+        <span>© {new Date().getFullYear()} GYM OS · Platform Admin</span>
+      </footer>
 
       <div className="theme-floating-bottom-right">
         <ThemeToggle compact />
