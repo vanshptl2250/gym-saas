@@ -185,7 +185,7 @@ export function MembershipDonutChart({ breakdown, totalMembers }: MembershipDonu
       key: 'active',
       label: 'Active',
       count: breakdown.active,
-      color: '#1366f1',
+      color: '#2563eb',
     },
     {
       key: 'expired',

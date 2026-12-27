@@ -68,7 +68,7 @@ async function generateBrandedQrDataUrl(
     margin: 2,
     errorCorrectionLevel: 'H',
     color: {
-      dark: '#0f172a',
+      dark: '#09090b',
       light: '#ffffff',
     },
   });
@@ -98,7 +98,7 @@ async function generateBrandedQrDataUrl(
   drawRoundedRectPath(ctx, badgeX, badgeY, badgeSize, badgeSize, 18);
   ctx.fill();
   ctx.lineWidth = 3;
-  ctx.strokeStyle = '#e2e8f0';
+  ctx.strokeStyle = '#e4e4e7';
   ctx.stroke();
 
   const innerW = badgeSize - pad * 2;
@@ -172,14 +172,14 @@ async function printQrStandeeInCleanFrame(gym: GymTenant, qrDataUrl: string | nu
     @page { size: auto; margin: 16mm; }
     * { box-sizing: border-box; }
     html, body {
-      margin: 0; padding: 0; background: #fff; color: #0f172a;
+      margin: 0; padding: 0; background: #fff; color: #09090b;
       color-scheme: only light;
       font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
       print-color-adjust: exact; -webkit-print-color-adjust: exact;
     }
     .standee {
       max-width: 420px; margin: 24px auto; padding: 32px 28px;
-      border: 1.5px solid #cbd5e1; border-radius: 18px; text-align: center;
+      border: 1.5px solid #d4d4d8; border-radius: 18px; text-align: center;
       background: #fff;
     }
     .standee-logo {
@@ -188,11 +188,11 @@ async function printQrStandeeInCleanFrame(gym: GymTenant, qrDataUrl: string | nu
     }
     .standee-logo.is-default { filter: brightness(0); }
     .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #09090b; }
-    h1 { margin: 8px 0 4px; font-size: 24px; font-weight: 800; color: #0f172a; }
-    .sub { margin: 0 0 20px; font-size: 13px; color: #475569; }
-    .qr-box { display: inline-flex; align-items: center; justify-content: center; padding: 14px; border: 1px solid #e2e8f0; border-radius: 14px; background: #fff; }
+    h1 { margin: 8px 0 4px; font-size: 24px; font-weight: 800; color: #09090b; }
+    .sub { margin: 0 0 20px; font-size: 13px; color: #52525b; }
+    .qr-box { display: inline-flex; align-items: center; justify-content: center; padding: 14px; border: 1px solid #e4e4e7; border-radius: 14px; background: #fff; }
     .qr-box img { display: block; width: 240px; height: 240px; }
-    ol { text-align: left; margin: 20px auto 0; max-width: 32ch; padding-left: 20px; font-size: 13px; line-height: 1.6; color: #334155; }
+    ol { text-align: left; margin: 20px auto 0; max-width: 32ch; padding-left: 20px; font-size: 13px; line-height: 1.6; color: #3f3f46; }
   `;
   doc.head.appendChild(style);
 
@@ -363,13 +363,13 @@ export function QrPosterDialog({
               }
             }}
           />
-          <div style={{ fontSize: '0.8rem', fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#1366f1' }}>
+          <div style={{ fontSize: '0.8rem', fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#09090b' }}>
             Scan &amp; Check In
           </div>
-          <h2 style={{ margin: '0.2rem 0 0', fontSize: '1.35rem', fontWeight: 800, color: '#0f172a' }}>
+          <h2 style={{ margin: '0.2rem 0 0', fontSize: '1.35rem', fontWeight: 800, color: '#09090b' }}>
             {gym.name}
           </h2>
-          <p style={{ margin: '0.25rem 0 0.85rem', fontSize: '0.875rem', color: '#475569' }}>
+          <p style={{ margin: '0.25rem 0 0.85rem', fontSize: '0.875rem', color: '#52525b' }}>
             {gym.city} • Dedicated Gym QR ({gym.id.slice(0, 8)}…)
           </p>
 
@@ -384,7 +384,7 @@ export function QrPosterDialog({
             ) : qrError ? (
               <p style={{ color: '#dc2626', fontSize: '0.85rem', margin: '2rem 1rem' }}>{qrError}</p>
             ) : (
-              <p style={{ color: '#475569', fontSize: '0.85rem', margin: '2rem 1rem' }}>
+              <p style={{ color: '#52525b', fontSize: '0.85rem', margin: '2rem 1rem' }}>
                 Generating QR…
               </p>
             )}
@@ -397,7 +397,7 @@ export function QrPosterDialog({
               maxInlineSize: '34ch',
               paddingInlineStart: '1.25rem',
               fontSize: '0.875rem',
-              color: '#334155',
+              color: '#3f3f46',
               lineHeight: 1.55,
             }}
           >

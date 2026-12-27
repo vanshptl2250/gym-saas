@@ -283,8 +283,8 @@ export function renderReceiptToCanvas(
   const contentW = canvasWidth - padX * 2;
   const rightX = padX + contentW;
 
-  const accentHex = data.isReversal ? '#dc2626' : '#1152d4';
-  const accentSoftHex = data.isReversal ? '#fef2f2' : '#eff6ff';
+  const accentHex = data.isReversal ? '#dc2626' : '#09090b';
+  const accentSoftHex = data.isReversal ? '#fef2f2' : '#f4f4f5';
   const badgeBg = data.isReversal ? '#fee2e2' : '#dcfce7';
   const badgeInk = data.isReversal ? '#b91c1c' : '#047857';
 
@@ -301,7 +301,7 @@ export function renderReceiptToCanvas(
   ctx.fillRect(0, 0, canvasWidth, canvasHeight);
 
   // Outer A4 invoice frame border
-  ctx.strokeStyle = '#cbd5e1';
+  ctx.strokeStyle = '#d4d4d8';
   ctx.lineWidth = 2;
   ctx.strokeRect(28, 28, canvasWidth - 56, canvasHeight - 56);
 
@@ -322,18 +322,21 @@ export function renderReceiptToCanvas(
       ctx.drawImage(logoImg, padX, y, drawW, drawH);
       y += drawH + 16;
     } else {
+      ctx.save();
+      ctx.filter = 'brightness(0)';
       ctx.drawImage(logoImg, 40, 340, 944, 440, padX, y, 112, 52);
+      ctx.restore();
       y += 66;
     }
   }
   ctx.textAlign = 'start';
   ctx.textBaseline = 'top';
-  ctx.fillStyle = '#0f172a';
+  ctx.fillStyle = '#09090b';
   ctx.font = '800 38px "Bricolage Grotesque", "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
   const gymLines = wrapCanvasText(ctx, data.gymName, contentW * 0.56);
   ctx.fillText(gymLines[0], padX, y);
   const gymSubY = y + 48;
-  ctx.fillStyle = '#475569';
+  ctx.fillStyle = '#52525b';
   ctx.font = '500 21px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
   ctx.fillText(data.gymSubline, padX, gymSubY);
 
@@ -359,17 +362,17 @@ export function renderReceiptToCanvas(
 
   ctx.textAlign = 'end';
   ctx.textBaseline = 'top';
-  ctx.fillStyle = '#0f172a';
+  ctx.fillStyle = '#09090b';
   ctx.font = '700 28px "JetBrains Mono", Consolas, monospace';
   ctx.fillText(data.receiptNumber, rightX, badgeY + 48);
 
-  ctx.fillStyle = '#475569';
+  ctx.fillStyle = '#52525b';
   ctx.font = '500 21px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
   ctx.fillText(`Date: ${data.dateLabel}`, rightX, badgeY + 86);
 
   // Horizontal rule below header
   y = Math.max(gymSubY + 52, badgeY + 132);
-  ctx.strokeStyle = '#cbd5e1';
+  ctx.strokeStyle = '#d4d4d8';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(padX, y);
@@ -403,9 +406,9 @@ export function renderReceiptToCanvas(
 
   // Left card: BILL TO
   drawRoundedRect(ctx, leftBoxX, y, colW, boxH, 12);
-  ctx.fillStyle = '#f8fafc';
+  ctx.fillStyle = '#f4f4f5';
   ctx.fill();
-  ctx.strokeStyle = '#e2e8f0';
+  ctx.strokeStyle = '#e4e4e7';
   ctx.lineWidth = 2;
   ctx.stroke();
 
@@ -415,17 +418,17 @@ export function renderReceiptToCanvas(
   ctx.font = '800 16px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
   ctx.fillText('BILL TO', leftBoxX + 24, y + 22);
 
-  ctx.fillStyle = '#0f172a';
+  ctx.fillStyle = '#09090b';
   ctx.font = '800 24px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
   const nameLines = wrapCanvasText(ctx, data.memberName, colW - 48);
   ctx.fillText(nameLines[0], leftBoxX + 24, y + 50);
 
   let bY = y + 90;
   for (const item of billToLines) {
-    ctx.fillStyle = '#64748b';
+    ctx.fillStyle = '#71717a';
     ctx.font = '500 18px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
     ctx.fillText(`${item.label}:`, leftBoxX + 24, bY);
-    ctx.fillStyle = '#0f172a';
+    ctx.fillStyle = '#09090b';
     ctx.font = '600 18px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
     const valLines = wrapCanvasText(ctx, item.value, colW - 150);
     ctx.fillText(valLines[0], leftBoxX + 128, bY);
@@ -434,9 +437,9 @@ export function renderReceiptToCanvas(
 
   // Right card: PAYMENT DETAILS
   drawRoundedRect(ctx, rightBoxX, y, colW, boxH, 12);
-  ctx.fillStyle = '#f8fafc';
+  ctx.fillStyle = '#f4f4f5';
   ctx.fill();
-  ctx.strokeStyle = '#e2e8f0';
+  ctx.strokeStyle = '#e4e4e7';
   ctx.lineWidth = 2;
   ctx.stroke();
 
@@ -449,11 +452,11 @@ export function renderReceiptToCanvas(
   let mY = y + 54;
   for (const item of metaLines) {
     ctx.textAlign = 'start';
-    ctx.fillStyle = '#64748b';
+    ctx.fillStyle = '#71717a';
     ctx.font = '500 18px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
     ctx.fillText(item.label, rightBoxX + 24, mY);
     ctx.textAlign = 'end';
-    ctx.fillStyle = '#0f172a';
+    ctx.fillStyle = '#09090b';
     ctx.font = item.mono
       ? '700 17px "JetBrains Mono", Consolas, monospace'
       : '600 18px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
@@ -482,7 +485,7 @@ export function renderReceiptToCanvas(
   const itemRowH = Math.max(96, 40 + descLines.length * 30 + (noteLines.length ? 10 + noteLines.length * 25 : 0));
 
   // Table Header Bar
-  ctx.fillStyle = '#0f172a';
+  ctx.fillStyle = '#09090b';
   ctx.fillRect(padX, y, contentW, tableHeaderH);
 
   ctx.textBaseline = 'middle';
@@ -502,11 +505,11 @@ export function renderReceiptToCanvas(
   ctx.fillRect(padX, rowTopY, contentW, itemRowH);
 
   // Table Border + Internal Vertical Dividers
-  ctx.strokeStyle = '#cbd5e1';
+  ctx.strokeStyle = '#d4d4d8';
   ctx.lineWidth = 2;
   ctx.strokeRect(padX, y, contentW, tableHeaderH + itemRowH);
 
-  ctx.strokeStyle = '#e2e8f0';
+  ctx.strokeStyle = '#e4e4e7';
   ctx.lineWidth = 1.5;
   for (const vx of [cDescX, cModeX, cAmtX]) {
     ctx.beginPath();
@@ -518,12 +521,12 @@ export function renderReceiptToCanvas(
   // Row Content
   ctx.textBaseline = 'top';
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#475569';
+  ctx.fillStyle = '#52525b';
   ctx.font = '600 21px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
   ctx.fillText('1', cIdxX + cIdxW / 2, rowTopY + 26);
 
   ctx.textAlign = 'start';
-  ctx.fillStyle = '#0f172a';
+  ctx.fillStyle = '#09090b';
   ctx.font = '700 22px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
   descLines.forEach((line, idx) => {
     ctx.fillText(line, cDescX + 18, rowTopY + 24 + idx * 30);
@@ -531,20 +534,20 @@ export function renderReceiptToCanvas(
 
   if (noteLines.length > 0) {
     const noteStartY = rowTopY + 32 + descLines.length * 30;
-    ctx.fillStyle = '#64748b';
+    ctx.fillStyle = '#71717a';
     ctx.font = '500 18px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
     noteLines.forEach((line, idx) => {
       ctx.fillText(line, cDescX + 18, noteStartY + idx * 25);
     });
   }
 
-  ctx.fillStyle = '#334155';
+  ctx.fillStyle = '#3f3f46';
   ctx.font = '600 20px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
   const modeLines = wrapCanvasText(ctx, data.paymentMode, cModeW - 28);
   ctx.fillText(modeLines[0], cModeX + 16, rowTopY + 26);
 
   ctx.textAlign = 'end';
-  ctx.fillStyle = '#0f172a';
+  ctx.fillStyle = '#09090b';
   ctx.font = '700 23px "JetBrains Mono", Consolas, monospace';
   ctx.fillText(data.totalAmount, cAmtX + cAmtW - 22, rowTopY + 26);
 
@@ -556,11 +559,11 @@ export function renderReceiptToCanvas(
 
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'start';
-  ctx.fillStyle = '#475569';
+  ctx.fillStyle = '#52525b';
   ctx.font = '500 20px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
   ctx.fillText('Subtotal', totalsX + 20, y + 22);
   ctx.textAlign = 'end';
-  ctx.fillStyle = '#0f172a';
+  ctx.fillStyle = '#09090b';
   ctx.font = '600 20px "JetBrains Mono", Consolas, monospace';
   ctx.fillText(data.totalAmount, rightX - 20, y + 22);
 
@@ -575,12 +578,12 @@ export function renderReceiptToCanvas(
   ctx.lineTo(rightX, y);
   ctx.stroke();
 
-  ctx.strokeStyle = '#cbd5e1';
+  ctx.strokeStyle = '#d4d4d8';
   ctx.lineWidth = 1.5;
   ctx.strokeRect(totalsX, y, totalsW, 74);
 
   ctx.textAlign = 'start';
-  ctx.fillStyle = '#0f172a';
+  ctx.fillStyle = '#09090b';
   ctx.font = '800 22px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
   ctx.fillText(data.totalLabel, totalsX + 20, y + 37);
 
@@ -615,7 +618,7 @@ export function renderReceiptToCanvas(
   const sigW = 280;
   const sigX = rightX - sigW;
   const sigLineY = footerBlockY + 54;
-  ctx.strokeStyle = '#475569';
+  ctx.strokeStyle = '#52525b';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(sigX, sigLineY);
@@ -623,15 +626,15 @@ export function renderReceiptToCanvas(
   ctx.stroke();
 
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#334155';
+  ctx.fillStyle = '#3f3f46';
   ctx.font = '700 17px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
   ctx.fillText('Authorized Signature', sigX + sigW / 2, sigLineY + 12);
-  ctx.fillStyle = '#64748b';
+  ctx.fillStyle = '#71717a';
   ctx.font = '500 16px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
   ctx.fillText('FIT SYNC · GYM OS Desk', sigX + sigW / 2, sigLineY + 36);
 
   // Micro footer line
-  ctx.strokeStyle = '#e2e8f0';
+  ctx.strokeStyle = '#e4e4e7';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(padX, canvasHeight - 96);
@@ -640,7 +643,7 @@ export function renderReceiptToCanvas(
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#64748b';
+  ctx.fillStyle = '#71717a';
   ctx.font = '500 17px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
   ctx.fillText(
     `Computer-generated invoice • ${data.gymName} • ${data.receiptNumber}`,
@@ -747,7 +750,7 @@ export function printReceiptInCleanFrame(payment: PaymentView, gym: GymTenant): 
       margin: 0;
       padding: 0;
       background: #ffffff;
-      color: #0f172a;
+      color: #09090b;
       color-scheme: only light;
       font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
       print-color-adjust: exact;
@@ -756,8 +759,8 @@ export function printReceiptInCleanFrame(payment: PaymentView, gym: GymTenant): 
     .sheet {
       max-width: 780px;
       margin: 0 auto;
-      border: 1px solid #cbd5e1;
-      border-top: 6px solid ${data.isReversal ? '#dc2626' : '#1152d4'};
+      border: 1px solid #d4d4d8;
+      border-top: 6px solid ${data.isReversal ? '#dc2626' : '#09090b'};
       background: #ffffff;
       padding: 28px 32px;
     }
@@ -768,20 +771,21 @@ export function printReceiptInCleanFrame(payment: PaymentView, gym: GymTenant): 
       gap: 20px;
       padding-bottom: 18px;
       margin-bottom: 20px;
-      border-bottom: 1px solid #cbd5e1;
+      border-bottom: 1px solid #d4d4d8;
     }
     .eyebrow {
       font-size: 11px;
       font-weight: 800;
       letter-spacing: 0.08em;
       text-transform: uppercase;
-      color: ${data.isReversal ? '#dc2626' : '#1152d4'};
+      color: ${data.isReversal ? '#dc2626' : '#09090b'};
       margin-bottom: 6px;
     }
     .head-brand { display: flex; align-items: center; gap: 14px; }
     .head-logo { max-width: 72px; max-height: 52px; object-fit: contain; border-radius: 8px; flex-shrink: 0; }
-    .gym-name { font-size: 22px; font-weight: 800; color: #0f172a; }
-    .gym-sub { font-size: 13px; color: #475569; margin-top: 4px; }
+    .head-logo[src*="fitsync-logo.png"] { filter: brightness(0); }
+    .gym-name { font-size: 22px; font-weight: 800; color: #09090b; }
+    .gym-sub { font-size: 13px; color: #52525b; margin-top: 4px; }
     .head-right { text-align: right; }
     .badge {
       display: inline-block;
@@ -796,7 +800,7 @@ export function printReceiptInCleanFrame(payment: PaymentView, gym: GymTenant): 
     .badge-ok { background: #dcfce7; color: #047857; }
     .badge-rev { background: #fee2e2; color: #b91c1c; }
     .rec-no { font-family: ui-monospace, Consolas, monospace; font-weight: 700; font-size: 16px; }
-    .rec-date { font-size: 13px; color: #475569; margin-top: 2px; }
+    .rec-date { font-size: 13px; color: #52525b; margin-top: 2px; }
     .meta-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -804,8 +808,8 @@ export function printReceiptInCleanFrame(payment: PaymentView, gym: GymTenant): 
       margin-bottom: 22px;
     }
     .meta-box {
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
+      background: #f4f4f5;
+      border: 1px solid #e4e4e7;
       border-radius: 8px;
       padding: 14px 16px;
     }
@@ -814,7 +818,7 @@ export function printReceiptInCleanFrame(payment: PaymentView, gym: GymTenant): 
       font-weight: 800;
       letter-spacing: 0.08em;
       text-transform: uppercase;
-      color: ${data.isReversal ? '#dc2626' : '#1152d4'};
+      color: ${data.isReversal ? '#dc2626' : '#09090b'};
       margin-bottom: 8px;
     }
     .member-name { font-size: 15px; font-weight: 800; margin-bottom: 6px; }
@@ -825,17 +829,17 @@ export function printReceiptInCleanFrame(payment: PaymentView, gym: GymTenant): 
       font-size: 12px;
       padding: 2px 0;
     }
-    .meta-label { color: #64748b; }
-    .meta-val { color: #0f172a; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+    .meta-label { color: #71717a; }
+    .meta-val { color: #09090b; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
     .mono { font-family: ui-monospace, Consolas, monospace; }
     table.items {
       width: 100%;
       border-collapse: collapse;
-      border: 1px solid #cbd5e1;
+      border: 1px solid #d4d4d8;
       margin-bottom: 18px;
     }
     table.items thead th {
-      background: #0f172a;
+      background: #09090b;
       color: #ffffff;
       font-size: 11px;
       font-weight: 700;
@@ -850,27 +854,27 @@ export function printReceiptInCleanFrame(payment: PaymentView, gym: GymTenant): 
     table.items tbody td.idx { text-align: center; width: 44px; }
     table.items tbody td {
       padding: 14px 12px;
-      border-top: 1px solid #cbd5e1;
-      border-left: 1px solid #e2e8f0;
+      border-top: 1px solid #d4d4d8;
+      border-left: 1px solid #e4e4e7;
       font-size: 13px;
       vertical-align: top;
     }
     table.items tbody td:first-child { border-left: 0; }
-    .item-title { font-weight: 700; color: #0f172a; }
-    .item-note { font-size: 12px; color: #64748b; margin-top: 4px; }
+    .item-title { font-weight: 700; color: #09090b; }
+    .item-note { font-size: 12px; color: #71717a; margin-top: 4px; }
     .totals-wrap { display: flex; justify-content: flex-end; margin-bottom: 32px; }
     table.totals { width: 280px; border-collapse: collapse; }
     table.totals td { padding: 8px 12px; font-size: 13px; }
     table.totals td:last-child { text-align: right; font-family: ui-monospace, Consolas, monospace; font-weight: 600; }
     table.totals tr.grand td {
-      background: ${data.isReversal ? '#fef2f2' : '#eff6ff'};
-      border-top: 2px solid ${data.isReversal ? '#dc2626' : '#1152d4'};
-      border-bottom: 1px solid #cbd5e1;
+      background: ${data.isReversal ? '#fef2f2' : '#f4f4f5'};
+      border-top: 2px solid ${data.isReversal ? '#dc2626' : '#09090b'};
+      border-bottom: 1px solid #d4d4d8;
       font-weight: 800;
       font-size: 15px;
       padding: 11px 12px;
     }
-    table.totals tr.grand td:last-child { color: ${data.isReversal ? '#dc2626' : '#1152d4'}; }
+    table.totals tr.grand td:last-child { color: ${data.isReversal ? '#dc2626' : '#09090b'}; }
     .foot-grid {
       display: grid;
       grid-template-columns: 1fr 200px;
@@ -888,15 +892,15 @@ export function printReceiptInCleanFrame(payment: PaymentView, gym: GymTenant): 
       line-height: 1.45;
     }
     .sig-box { text-align: center; padding-top: 32px; }
-    .sig-line { border-top: 1px solid #475569; padding-top: 6px; font-size: 11px; font-weight: 700; color: #334155; }
-    .sig-sub { font-size: 10px; color: #64748b; margin-top: 2px; }
+    .sig-line { border-top: 1px solid #52525b; padding-top: 6px; font-size: 11px; font-weight: 700; color: #3f3f46; }
+    .sig-sub { font-size: 10px; color: #71717a; margin-top: 2px; }
     .micro-foot {
       margin-top: 24px;
       padding-top: 12px;
-      border-top: 1px solid #e2e8f0;
+      border-top: 1px solid #e4e4e7;
       text-align: center;
       font-size: 10px;
-      color: #64748b;
+      color: #71717a;
     }
   `;
   doc.head.appendChild(style);

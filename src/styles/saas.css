@@ -1,19 +1,19 @@
 /* ============================================================================
-   GYM OS Architectural Editorial System — Public Site, Interactive Workbench & Admin
-   Warm Parchment (#f4f2ed) · Crisp Paper (#ffffff) · Studio Ink (#101319) · Cobalt (var(--ink-btn-bg))
+   GYM OS — Option D Soft Nordic Bento × Option C Swiss Monochrome + Cobalt
+   Canvas (#f2f3f5 / #09090b) · Surface (#ffffff / #121215) · Ink (#09090b / #fafafa)
    ============================================================================ */
 
 .btn-on-dark {
   background: #ffffff;
-  color: #101319;
+  color: #09090b;
   border: 1px solid rgba(255, 255, 255, 0.85);
   font-weight: 700;
   box-shadow: 0 8px 20px -6px rgba(0, 0, 0, 0.45);
 }
 
 .btn-on-dark:hover:not(:disabled) {
-  background: #f4f2ed;
-  color: #101319;
+  background: #f4f4f5;
+  color: #09090b;
   transform: translateY(-1px);
 }
 
@@ -335,7 +335,7 @@
 }
 
 .lp-mega-popover::backdrop {
-  background-color: rgba(10, 13, 20, 0);
+  background-color: rgba(9, 9, 11, 0);
   backdrop-filter: blur(0px);
   transition-property: background-color, backdrop-filter, display, overlay;
   transition-duration: 210ms;
@@ -361,13 +361,13 @@
 }
 
 .lp-mega-popover:is(:popover-open, .\:popover-open)::backdrop {
-  background-color: rgba(10, 13, 20, 0.14);
+  background-color: rgba(9, 9, 11, 0.14);
   backdrop-filter: blur(3px);
 }
 
 @starting-style {
   .lp-mega-popover:is(:popover-open, .\:popover-open)::backdrop {
-    background-color: rgba(10, 13, 20, 0);
+    background-color: rgba(9, 9, 11, 0);
     backdrop-filter: blur(0px);
   }
 }
@@ -527,7 +527,7 @@
 }
 
 .lp-nav-links::backdrop {
-  background-color: rgba(10, 13, 20, 0);
+  background-color: rgba(9, 9, 11, 0);
   backdrop-filter: blur(0px);
   transition-property: background-color, backdrop-filter, display, overlay;
   transition-duration: 220ms;
@@ -557,13 +557,13 @@
 }
 
 .lp-header:not(.is-wide) .lp-nav-links:is(:popover-open, .\:popover-open)::backdrop {
-  background-color: rgba(10, 13, 20, 0.24);
+  background-color: rgba(9, 9, 11, 0.24);
   backdrop-filter: blur(6px);
 }
 
 @starting-style {
   .lp-header:not(.is-wide) .lp-nav-links:is(:popover-open, .\:popover-open)::backdrop {
-    background-color: rgba(10, 13, 20, 0);
+    background-color: rgba(9, 9, 11, 0);
     backdrop-filter: blur(0px);
   }
 }
@@ -865,7 +865,7 @@
 .lp-hero-photo-scrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(10, 13, 20, 0.04) 55%, rgba(10, 13, 20, 0.56) 100%);
+  background: linear-gradient(180deg, rgba(9, 9, 11, 0.04) 55%, rgba(9, 9, 11, 0.56) 100%);
   pointer-events: none;
 }
 
@@ -880,7 +880,7 @@
   padding: 0.42rem 0.95rem;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.28);
-  background: rgba(16, 19, 25, 0.72);
+  background: rgba(9, 9, 11, 0.78);
   backdrop-filter: blur(14px) saturate(160%);
   color: #ffffff;
   font-size: 0.8rem;
@@ -1982,13 +1982,13 @@ a.lp-contact-item-title:hover {
 }
 
 .lp-final-cta-card {
-  background-color: #0e121a;
+  background-color: #09090b;
   background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
   background-size: 20px 20px;
-  color: #f4f2ed;
+  color: #fafafa;
   border-radius: var(--radius-lg);
   padding: clamp(1.85rem, 3.5vw, 3rem);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2000,7 +2000,7 @@ a.lp-contact-item-title:hover {
   display: block;
   font-size: 0.7rem;
   letter-spacing: 0.08em;
-  color: rgba(244, 242, 237, 0.62);
+  color: rgba(250, 250, 250, 0.62);
   margin-block-end: 0.45rem;
 }
 
@@ -2014,7 +2014,7 @@ a.lp-contact-item-title:hover {
 
 .lp-final-cta-card p {
   margin: 0;
-  color: rgba(244, 242, 237, 0.78);
+  color: rgba(250, 250, 250, 0.78);
   max-inline-size: 48ch;
 }
 
@@ -2291,7 +2291,7 @@ dialog.mobile-drawer {
 }
 
 dialog.mobile-drawer::backdrop {
-  background-color: rgba(10, 13, 20, 0);
+  background-color: rgba(9, 9, 11, 0);
   backdrop-filter: blur(0px);
   transition-property: background-color, backdrop-filter, display, overlay;
   transition-duration: 240ms;
@@ -2324,13 +2324,13 @@ dialog.mobile-drawer[open]:where(:not([data-closing])) {
 }
 
 dialog.mobile-drawer[open]:where(:not([data-closing]))::backdrop {
-  background-color: rgba(10, 13, 20, 0.46);
+  background-color: rgba(9, 9, 11, 0.46);
   backdrop-filter: blur(8px);
 }
 
 @starting-style {
   dialog.mobile-drawer[open]:where(:not([data-closing]))::backdrop {
-    background-color: rgba(10, 13, 20, 0);
+    background-color: rgba(9, 9, 11, 0);
     backdrop-filter: blur(0px);
   }
 }
@@ -2347,7 +2347,7 @@ dialog.mobile-drawer[open][data-closing] {
 }
 
 dialog.mobile-drawer[open][data-closing]::backdrop {
-  background-color: rgba(10, 13, 20, 0);
+  background-color: rgba(9, 9, 11, 0);
   backdrop-filter: blur(0px);
 }
 
@@ -2714,7 +2714,7 @@ dialog.mobile-drawer[open][data-closing]::backdrop {
 }
 
 .sa-popover-card::backdrop {
-  background-color: rgba(10, 13, 20, 0);
+  background-color: rgba(9, 9, 11, 0);
   backdrop-filter: blur(0px);
   transition-property: background-color, backdrop-filter, display, overlay;
   transition-duration: 210ms;
@@ -2723,13 +2723,13 @@ dialog.mobile-drawer[open][data-closing]::backdrop {
 }
 
 .sa-popover-card:is(:popover-open, .\:popover-open)::backdrop {
-  background-color: rgba(10, 13, 20, 0.16);
+  background-color: rgba(9, 9, 11, 0.16);
   backdrop-filter: blur(4px);
 }
 
 @starting-style {
   .sa-popover-card:is(:popover-open, .\:popover-open)::backdrop {
-    background-color: rgba(10, 13, 20, 0);
+    background-color: rgba(9, 9, 11, 0);
     backdrop-filter: blur(0px);
   }
 }

@@ -5,14 +5,14 @@
   --lime: #84cc16;
   --lime-bright: #a3e635;
   --lime-hover: #65a30d;
-  --lime-ink: #0f172a;
+  --lime-ink: #09090b;
   --lime-soft-light: #f7fee7;
   --lime-soft-dark: rgba(132, 204, 22, 0.16);
   --lime-border-light: #bef264;
   --lime-border-dark: rgba(163, 230, 53, 0.35);
   --lime-text-light: #3f6212;
   --lime-text-dark: #bef264;
-  --charcoal: #111827;
+  --charcoal: #09090b;
 
   /* Raw Palette Pairs — Option C Swiss Monochrome + Cobalt on Soft Bento Canvas */
   --bg-canvas-light: #f2f3f5;
@@ -130,8 +130,8 @@
   --status-live-ink-light: #065f46;
   --status-live-ink-dark: #a7f3d0;
 
-  --toast-bg-light: #0f172a;
-  --toast-bg-dark: #1e293b;
+  --toast-bg-light: #09090b;
+  --toast-bg-dark: #18181b;
 
   --auth-bg-light: #f2f3f5;
   --auth-bg-dark: #09090b;
@@ -499,9 +499,9 @@
   --scrollbar-track: var(--scrollbar-track-light);
   --scrollbar-thumb: var(--scrollbar-thumb-light);
   --focus-ring: var(--focus-ring-light);
-  --shadow-sm: 0 2px 8px -2px rgba(16, 19, 25, 0.06), 0 1px 2px rgba(16, 19, 25, 0.03);
-  --shadow-card: 0 6px 20px -6px rgba(16, 19, 25, 0.07), 0 1px 3px rgba(16, 19, 25, 0.03);
-  --shadow-md: 0 18px 40px -12px rgba(16, 19, 25, 0.14), 0 4px 12px -4px rgba(16, 19, 25, 0.06);
+  --shadow-sm: 0 2px 8px -2px rgba(9, 9, 11, 0.06), 0 1px 2px rgba(9, 9, 11, 0.03);
+  --shadow-card: 0 6px 20px -6px rgba(9, 9, 11, 0.07), 0 1px 3px rgba(9, 9, 11, 0.03);
+  --shadow-md: 0 18px 40px -12px rgba(9, 9, 11, 0.14), 0 4px 12px -4px rgba(9, 9, 11, 0.06);
 }
 
 /* Native light-dark() automatic scheme mapping for supporting browsers */

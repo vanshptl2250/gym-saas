@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="light" />
-    <meta name="theme-color" content="#101319" />
+    <meta name="theme-color" content="#09090b" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -33,17 +33,25 @@
         navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {});
       }
     </script>
+    <style>
+      .boot-splash-logo { filter: brightness(0); }
+      :root:has(> head > meta[name="color-scheme"][content="dark"]) .boot-splash-logo { filter: brightness(0) invert(1); }
+      @media (prefers-color-scheme: dark) {
+        :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .boot-splash-logo { filter: brightness(0) invert(1); }
+      }
+    </style>
     <title>GYM OS — Reception Desk, INR Billing &amp; Member Ledger</title>
   </head>
   <body>
     <div id="root">
       <div
-        style="min-height:100dvh;display:grid;place-items:center;padding:24px;background:light-dark(#f4f2ed,#090c11);color:light-dark(#101319,#f2f4f8);font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif"
+        style="min-height:100dvh;display:grid;place-items:center;padding:24px;background:light-dark(#f2f3f5,#09090b);color:light-dark(#09090b,#fafafa);font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif"
       >
         <div style="display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center">
           <img
             src="/images/fitsync-logo.png"
             alt=""
+            class="boot-splash-logo"
             style="width:108px;height:52px;object-fit:contain;display:block"
           />
           <div style="font-size:15px;font-weight:700;letter-spacing:-0.015em">GYM OS</div>

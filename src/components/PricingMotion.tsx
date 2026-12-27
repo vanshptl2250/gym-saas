@@ -49,7 +49,7 @@ export function PricingBillingSwitch({
         x: x / window.innerWidth,
         y: y / window.innerHeight,
       },
-      colors: ['#2563eb', '#3b82f6', '#60a5fa', '#22c55e', '#f8fafc'],
+      colors: ['#09090b', '#2563eb', '#3b82f6', '#71717a', '#fafafa'],
       ticks: 200,
       gravity: 1.2,
       decay: 0.94,

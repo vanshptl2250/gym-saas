@@ -238,8 +238,8 @@ textarea {
   inline-size: 2.25rem;
   block-size: 2.25rem;
   border-radius: 11px;
-  background: linear-gradient(135deg, var(--accent) 0%, #0d53cc 100%);
-  color: #fff;
+  background: var(--bg-subtle);
+  color: var(--text-primary);
   display: grid;
   place-items: center;
   font-size: 0.95rem;
@@ -268,11 +268,6 @@ textarea {
   object-fit: contain;
   object-position: center;
   display: block;
-}
-
-html:has(meta[name='color-scheme'][content='dark']) .brand-logo-img,
-html:has(meta[name='color-scheme'][content='dark']) .boot-loader-logo {
-  filter: brightness(1.42) saturate(1.12);
 }
 
 .shell-main-column {
@@ -688,7 +683,7 @@ html:has(meta[name='color-scheme'][content='dark']) .boot-loader-logo {
   position: absolute;
   border-radius: 999px;
   background: #ffffff;
-  box-shadow: 0 0 4px rgba(191, 219, 254, 0.95);
+  box-shadow: 0 0 4px rgba(255, 255, 255, 0.85);
 }
 
 .theme-sky-stars i:nth-child(1) {
@@ -928,7 +923,7 @@ html:has(meta[name='color-scheme'][content='dark']) .boot-loader-logo {
 }
 
 .anchored-popover::backdrop {
-  background-color: rgba(10, 13, 20, 0);
+  background-color: rgba(9, 9, 11, 0);
   backdrop-filter: blur(0px);
   transition-property: background-color, backdrop-filter, display, overlay;
   transition-duration: 210ms;
@@ -937,13 +932,13 @@ html:has(meta[name='color-scheme'][content='dark']) .boot-loader-logo {
 }
 
 .anchored-popover:is(:popover-open, .\:popover-open)::backdrop {
-  background-color: rgba(10, 13, 20, 0.14);
+  background-color: rgba(9, 9, 11, 0.14);
   backdrop-filter: blur(3px);
 }
 
 @starting-style {
   .anchored-popover:is(:popover-open, .\:popover-open)::backdrop {
-    background-color: rgba(10, 13, 20, 0);
+    background-color: rgba(9, 9, 11, 0);
     backdrop-filter: blur(0px);
   }
 }
@@ -1260,7 +1255,7 @@ html:has(meta[name='color-scheme'][content='dark']) .boot-loader-logo {
 }
 
 .Drawer::backdrop {
-  background: rgba(10, 13, 20, calc(var(--drawer-backdrop) * 0.48));
+  background: rgba(9, 9, 11, calc(var(--drawer-backdrop) * 0.48));
   backdrop-filter: blur(calc(var(--drawer-backdrop) * 8px));
 }
 
@@ -1411,7 +1406,7 @@ dialog.modal-dialog:modal {
 }
 
 dialog.modal-dialog::backdrop {
-  background-color: rgba(10, 13, 20, 0);
+  background-color: rgba(9, 9, 11, 0);
   backdrop-filter: blur(0px);
   overflow: hidden;
   overscroll-behavior: contain;
@@ -1448,13 +1443,13 @@ dialog.modal-dialog[open]:where(:not([data-closing])) {
 }
 
 dialog.modal-dialog[open]:where(:not([data-closing]))::backdrop {
-  background-color: rgba(10, 13, 20, 0.48);
+  background-color: rgba(9, 9, 11, 0.48);
   backdrop-filter: blur(8px);
 }
 
 @starting-style {
   dialog.modal-dialog[open]:where(:not([data-closing]))::backdrop {
-    background-color: rgba(10, 13, 20, 0);
+    background-color: rgba(9, 9, 11, 0);
     backdrop-filter: blur(0px);
   }
 }
@@ -1473,7 +1468,7 @@ dialog.modal-dialog[open][data-closing] {
 }
 
 dialog.modal-dialog[open][data-closing]::backdrop {
-  background-color: rgba(10, 13, 20, 0);
+  background-color: rgba(9, 9, 11, 0);
   backdrop-filter: blur(0px);
 }
 
@@ -2435,7 +2430,7 @@ input[type='checkbox']:not(.cobalt-switch):disabled {
   block-size: 18px;
   border-radius: 999px;
   background: #ffffff;
-  box-shadow: 0 1px 3px rgba(16, 19, 25, 0.24);
+  box-shadow: 0 1px 3px rgba(9, 9, 11, 0.24);
   transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -3011,7 +3006,7 @@ progress.loading-spinner:indeterminate {
   --size: 32px;
   --thickness: 2.75px;
   --spinner-color: var(--accent);
-  --track-color: rgba(148, 163, 184, 0.24);
+  --track-color: rgba(113, 113, 122, 0.24);
   --spinner-duration: 1.25s;
   --_used-spinner-duration: var(--spinner-duration);
 
@@ -3221,8 +3216,8 @@ progress.loading-spinner.loading-spinner-sm:indeterminate {
 }
 
 .toast-item-success {
-  background: #0c4a6e;
-  border-color: #7dd3fc;
+  background: #064e3b;
+  border-color: #6ee7b7;
 }
 
 .toast-close {
@@ -3869,7 +3864,7 @@ progress.loading-spinner.loading-spinner-sm:indeterminate {
 }
 
 .invoice-table thead th {
-  background: #0f172a;
+  background: #09090b;
   color: #ffffff;
   font-size: 0.72rem;
   font-weight: 700;
@@ -4588,10 +4583,10 @@ progress.loading-spinner.loading-spinner-sm:indeterminate {
 
 /* Printable Reception QR Card (High contrast white quiet zone regardless of theme) */
 .qr-poster-card {
-  border: 1px solid #cbd5e1;
+  border: 1px solid #d4d4d8;
   border-radius: var(--radius-md);
   background: #ffffff;
-  color: #0f172a;
+  color: #09090b;
   padding: 1.5rem 1.25rem;
   text-align: center;
 }
@@ -4603,7 +4598,7 @@ progress.loading-spinner.loading-spinner-sm:indeterminate {
   padding: 0.75rem;
   border-radius: var(--radius-md);
   background: #ffffff;
-  border: 2px solid #e2e8f0;
+  border: 2px solid #e4e4e7;
   margin-inline: auto;
 }
 
@@ -5394,7 +5389,7 @@ progress.import-progress::-moz-progress-bar {
   html,
   body {
     background: #ffffff !important;
-    color: #0f172a !important;
+    color: #09090b !important;
     color-scheme: only light !important;
     block-size: auto !important;
     min-block-size: 0 !important;
@@ -5420,7 +5415,7 @@ progress.import-progress::-moz-progress-bar {
     border-radius: 0 !important;
     box-shadow: none !important;
     background: #ffffff !important;
-    color: #0f172a !important;
+    color: #09090b !important;
     transform: none !important;
     filter: none !important;
     opacity: 1 !important;
@@ -5435,11 +5430,11 @@ progress.import-progress::-moz-progress-bar {
 
   .receipt-print-area {
     --bg-surface: #ffffff;
-    --bg-subtle: #f1f5f9;
-    --text-primary: #0f172a;
-    --text-secondary: #475569;
-    --border-subtle: #e2e8f0;
-    --border-strong: #cbd5e1;
+    --bg-subtle: #f4f4f5;
+    --text-primary: #09090b;
+    --text-secondary: #52525b;
+    --border-subtle: #e4e4e7;
+    --border-strong: #d4d4d8;
     --warning-soft: #fef3c7;
     --warning-border: #fcd34d;
     --alert-warn-ink: #78350f;
@@ -5452,10 +5447,10 @@ progress.import-progress::-moz-progress-bar {
     inline-size: 100% !important;
     max-inline-size: 100% !important;
     padding: 1.25rem !important;
-    border: 1px solid #cbd5e1 !important;
+    border: 1px solid #d4d4d8 !important;
     border-radius: 12px !important;
     background: #ffffff !important;
-    color: #0f172a !important;
+    color: #09090b !important;
     break-inside: avoid;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;

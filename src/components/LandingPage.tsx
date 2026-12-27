@@ -1344,27 +1344,27 @@ export function LandingPage({
               <defs>
                 <linearGradient id={laptopScreenGradId} x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#ffffff" />
-                  <stop offset="100%" stopColor="#f1f5f9" />
+                  <stop offset="100%" stopColor="#f4f4f5" />
                 </linearGradient>
               </defs>
-              <line x1="10" y1="77" x2="118" y2="77" stroke="#93c5fd" strokeWidth="2.5" strokeLinecap="round" />
-              <rect x="26" y="8" width="76" height="58" rx="6" fill="#1e293b" stroke="#475569" strokeWidth="1.5" />
+              <line x1="10" y1="77" x2="118" y2="77" stroke="#d4d4d8" strokeWidth="2.5" strokeLinecap="round" />
+              <rect x="26" y="8" width="76" height="58" rx="6" fill="#18181b" stroke="#3f3f46" strokeWidth="1.5" />
               <rect x="30" y="12" width="68" height="50" rx="3" fill={`url(#${laptopScreenGradId})`} />
-              <rect x="35" y="49" width="58" height="10" rx="2.5" fill="#dbeafe" />
-              <rect x="41" y="51.5" width="5" height="5" rx="1.2" fill="#94a3b8" />
-              <rect x="50" y="51.5" width="5" height="5" rx="1.2" fill="#64748b" />
-              <rect x="61" y="51" width="6" height="6" rx="1.5" fill="#1366f1" />
-              <rect x="71" y="51.5" width="5" height="5" rx="1.2" fill="#64748b" />
-              <rect x="80" y="51.5" width="5" height="5" rx="1.2" fill="#94a3b8" />
+              <rect x="35" y="49" width="58" height="10" rx="2.5" fill="#f4f4f5" />
+              <rect x="41" y="51.5" width="5" height="5" rx="1.2" fill="#a1a1aa" />
+              <rect x="50" y="51.5" width="5" height="5" rx="1.2" fill="#71717a" />
+              <rect x="61" y="51" width="6" height="6" rx="1.5" fill="#2563eb" />
+              <rect x="71" y="51.5" width="5" height="5" rx="1.2" fill="#71717a" />
+              <rect x="80" y="51.5" width="5" height="5" rx="1.2" fill="#a1a1aa" />
               <path
                 d="M64 26v16m0 0-5-5m5 5 5-5"
                 fill="none"
-                stroke="#1366f1"
+                stroke="#09090b"
                 strokeWidth="2.6"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
-              <path d="M18 68h92a2 2 0 0 1 2 2.2l-.7 3.8H16.7l-.7-3.8A2 2 0 0 1 18 68Z" fill="#60a5fa" />
+              <path d="M18 68h92a2 2 0 0 1 2 2.2l-.7 3.8H16.7l-.7-3.8A2 2 0 0 1 18 68Z" fill="#52525b" />
             </svg>
           </div>
 

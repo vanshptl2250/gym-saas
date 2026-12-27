@@ -70,34 +70,34 @@ export function buildReceiptEmailDraft(
     .map(
       (row) =>
         `<tr>
-          <td style="padding:8px 0;border-bottom:1px solid #e5e7eb;color:#475569;font-size:14px;">${escapeHtml(row.label)}</td>
-          <td style="padding:8px 0;border-bottom:1px solid #e5e7eb;color:#0f172a;font-size:14px;font-weight:600;text-align:right;${row.mono ? 'font-family:ui-monospace,Consolas,monospace;' : ''}">${escapeHtml(row.value)}</td>
+          <td style="padding:8px 0;border-bottom:1px solid #e4e4e7;color:#52525b;font-size:14px;">${escapeHtml(row.label)}</td>
+          <td style="padding:8px 0;border-bottom:1px solid #e4e4e7;color:#09090b;font-size:14px;font-weight:600;text-align:right;${row.mono ? 'font-family:ui-monospace,Consolas,monospace;' : ''}">${escapeHtml(row.value)}</td>
         </tr>`,
     )
     .join('');
 
   const htmlBody = `
-  <div style="font-family:'Segoe UI',system-ui,-apple-system,sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;color:#0f172a;">
-    <div style="border-bottom:1px dashed #94a3b8;padding-bottom:14px;margin-bottom:14px;">
-      <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#1d4ed8;">${escapeHtml(data.title)}</div>
+  <div style="font-family:'Segoe UI',system-ui,-apple-system,sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#ffffff;border:1px solid #e4e4e7;border-radius:16px;color:#09090b;">
+    <div style="border-bottom:1px dashed #d4d4d8;padding-bottom:14px;margin-bottom:14px;">
+      <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#2563eb;">${escapeHtml(data.title)}</div>
       <div style="font-size:20px;font-weight:800;margin-top:4px;">${escapeHtml(data.gymName)}</div>
-      <div style="font-size:13px;color:#475569;margin-top:2px;">${escapeHtml(data.gymSubline)}</div>
+      <div style="font-size:13px;color:#52525b;margin-top:2px;">${escapeHtml(data.gymSubline)}</div>
     </div>
-    <p style="font-size:14px;color:#334155;margin:0 0 12px;">
+    <p style="font-size:14px;color:#3f3f46;margin:0 0 12px;">
       Hello <strong>${escapeHtml(payment.member_name)}</strong>, ${data.isReversal ? 'an audit reversal voucher has been issued for your account.' : 'thank you for your payment. Here is your receipt:'}
     </p>
     <table style="width:100%;border-collapse:collapse;margin-bottom:14px;">
       <tr>
-        <td style="padding:8px 0;border-bottom:1px solid #e5e7eb;color:#475569;font-size:14px;">Receipt Number</td>
-        <td style="padding:8px 0;border-bottom:1px solid #e5e7eb;color:#0f172a;font-size:14px;font-weight:700;text-align:right;font-family:ui-monospace,Consolas,monospace;">${escapeHtml(data.receiptNumber)}</td>
+        <td style="padding:8px 0;border-bottom:1px solid #e4e4e7;color:#52525b;font-size:14px;">Receipt Number</td>
+        <td style="padding:8px 0;border-bottom:1px solid #e4e4e7;color:#09090b;font-size:14px;font-weight:700;text-align:right;font-family:ui-monospace,Consolas,monospace;">${escapeHtml(data.receiptNumber)}</td>
       </tr>
       <tr>
-        <td style="padding:8px 0;border-bottom:1px solid #e5e7eb;color:#475569;font-size:14px;">Date</td>
-        <td style="padding:8px 0;border-bottom:1px solid #e5e7eb;color:#0f172a;font-size:14px;font-weight:600;text-align:right;">${escapeHtml(data.dateLabel)}</td>
+        <td style="padding:8px 0;border-bottom:1px solid #e4e4e7;color:#52525b;font-size:14px;">Date</td>
+        <td style="padding:8px 0;border-bottom:1px solid #e4e4e7;color:#09090b;font-size:14px;font-weight:600;text-align:right;">${escapeHtml(data.dateLabel)}</td>
       </tr>
       ${rowsHtml}
     </table>
-    <div style="display:flex;justify-content:space-between;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:8px;padding:12px 14px;font-size:17px;font-weight:800;">
+    <div style="display:flex;justify-content:space-between;background:#f4f4f5;border:1px solid #d4d4d8;border-radius:10px;padding:12px 14px;font-size:17px;font-weight:800;">
       <span>${escapeHtml(data.totalLabel)}</span>
       <span>${escapeHtml(data.totalAmount)}</span>
     </div>
@@ -157,19 +157,19 @@ export function buildRenewalEmailDraft(input: RenewalEmailInput): ReceiptEmailDr
 
   const paidRow = input.paidAmountLabel
     ? `<tr>
-        <td style="padding:8px 0;border-bottom:1px solid #e5e7eb;color:#475569;font-size:14px;">Amount Recorded</td>
-        <td style="padding:8px 0;border-bottom:1px solid #e5e7eb;color:#0f172a;font-size:14px;font-weight:700;text-align:right;">${escapeHtml(input.paidAmountLabel)}</td>
+        <td style="padding:8px 0;border-bottom:1px solid #e4e4e7;color:#52525b;font-size:14px;">Amount Recorded</td>
+        <td style="padding:8px 0;border-bottom:1px solid #e4e4e7;color:#09090b;font-size:14px;font-weight:700;text-align:right;">${escapeHtml(input.paidAmountLabel)}</td>
       </tr>`
     : '';
 
   const htmlBody = `
-  <div style="font-family:'Segoe UI',system-ui,-apple-system,sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;color:#0f172a;">
-    <div style="border-bottom:1px dashed #94a3b8;padding-bottom:14px;margin-bottom:14px;">
-      <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#1d4ed8;">${escapeHtml(actionLabel)}</div>
+  <div style="font-family:'Segoe UI',system-ui,-apple-system,sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#ffffff;border:1px solid #e4e4e7;border-radius:16px;color:#09090b;">
+    <div style="border-bottom:1px dashed #d4d4d8;padding-bottom:14px;margin-bottom:14px;">
+      <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#2563eb;">${escapeHtml(actionLabel)}</div>
       <div style="font-size:20px;font-weight:800;margin-top:4px;">${escapeHtml(input.gymName)}</div>
-      <div style="font-size:13px;color:#475569;margin-top:2px;">${escapeHtml(input.gymCity)} • ${escapeHtml(input.gymPhone)}</div>
+      <div style="font-size:13px;color:#52525b;margin-top:2px;">${escapeHtml(input.gymCity)} • ${escapeHtml(input.gymPhone)}</div>
     </div>
-    <p style="font-size:14px;color:#334155;margin:0 0 12px;">
+    <p style="font-size:14px;color:#3f3f46;margin:0 0 12px;">
       Hello <strong>${escapeHtml(input.memberName)}</strong>, ${
         input.isRenewal
           ? 'your membership has been renewed. Here are your updated plan details:'
@@ -178,20 +178,20 @@ export function buildRenewalEmailDraft(input: RenewalEmailInput): ReceiptEmailDr
     </p>
     <table style="width:100%;border-collapse:collapse;margin-bottom:14px;">
       <tr>
-        <td style="padding:8px 0;border-bottom:1px solid #e5e7eb;color:#475569;font-size:14px;">Plan</td>
-        <td style="padding:8px 0;border-bottom:1px solid #e5e7eb;color:#0f172a;font-size:14px;font-weight:700;text-align:right;">${escapeHtml(input.planName)}</td>
+        <td style="padding:8px 0;border-bottom:1px solid #e4e4e7;color:#52525b;font-size:14px;">Plan</td>
+        <td style="padding:8px 0;border-bottom:1px solid #e4e4e7;color:#09090b;font-size:14px;font-weight:700;text-align:right;">${escapeHtml(input.planName)}</td>
       </tr>
       <tr>
-        <td style="padding:8px 0;border-bottom:1px solid #e5e7eb;color:#475569;font-size:14px;">Start Date</td>
-        <td style="padding:8px 0;border-bottom:1px solid #e5e7eb;color:#0f172a;font-size:14px;font-weight:600;text-align:right;">${escapeHtml(input.startDateLabel)}</td>
+        <td style="padding:8px 0;border-bottom:1px solid #e4e4e7;color:#52525b;font-size:14px;">Start Date</td>
+        <td style="padding:8px 0;border-bottom:1px solid #e4e4e7;color:#09090b;font-size:14px;font-weight:600;text-align:right;">${escapeHtml(input.startDateLabel)}</td>
       </tr>
       <tr>
-        <td style="padding:8px 0;border-bottom:1px solid #e5e7eb;color:#475569;font-size:14px;">Valid Until</td>
-        <td style="padding:8px 0;border-bottom:1px solid #e5e7eb;color:#0f172a;font-size:14px;font-weight:600;text-align:right;">${escapeHtml(input.endDateLabel)}</td>
+        <td style="padding:8px 0;border-bottom:1px solid #e4e4e7;color:#52525b;font-size:14px;">Valid Until</td>
+        <td style="padding:8px 0;border-bottom:1px solid #e4e4e7;color:#09090b;font-size:14px;font-weight:600;text-align:right;">${escapeHtml(input.endDateLabel)}</td>
       </tr>
       ${paidRow}
     </table>
-    <p style="margin:12px 0 0;font-size:13px;color:#475569;">
+    <p style="margin:12px 0 0;font-size:13px;color:#52525b;">
       Thank you for training with <strong>${escapeHtml(input.gymName)}</strong>!
     </p>
   </div>`.trim();
