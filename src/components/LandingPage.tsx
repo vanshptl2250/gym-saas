@@ -1353,7 +1353,7 @@ export function LandingPage({
               <rect x="35" y="49" width="58" height="10" rx="2.5" fill="#f4f4f5" />
               <rect x="41" y="51.5" width="5" height="5" rx="1.2" fill="#a1a1aa" />
               <rect x="50" y="51.5" width="5" height="5" rx="1.2" fill="#71717a" />
-              <rect x="61" y="51" width="6" height="6" rx="1.5" fill="#2563eb" />
+              <rect x="61" y="51" width="6" height="6" rx="1.5" fill="#09090b" />
               <rect x="71" y="51.5" width="5" height="5" rx="1.2" fill="#71717a" />
               <rect x="80" y="51.5" width="5" height="5" rx="1.2" fill="#a1a1aa" />
               <path

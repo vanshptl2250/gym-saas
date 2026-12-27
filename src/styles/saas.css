@@ -1541,8 +1541,8 @@
     inset-inline-start: anchor(self-start);
     inset-inline-end: anchor(self-end);
     border-radius: 8px;
-    background: linear-gradient(180deg, #18181b 0%, var(--ink-btn-bg) 100%);
-    box-shadow: 0 4px 12px -2px rgba(9, 9, 11, 0.16);
+    background: var(--ink-btn-bg);
+    box-shadow: 0 4px 12px -2px rgba(9, 9, 11, 0.18);
     z-index: 0;
   }
 
@@ -1573,13 +1573,14 @@
 
 .lp-billing-toggle button[aria-pressed='true'] {
   anchor-name: --billing-pill;
-  color: #ffffff;
+  color: var(--ink-btn-fg);
   font-weight: 700;
 }
 
 @supports not (position-anchor: --billing-pill) {
   .lp-billing-toggle button[aria-pressed='true'] {
-    background: var(--accent);
+    background: var(--ink-btn-bg);
+    color: var(--ink-btn-fg);
   }
 }
 
@@ -1593,8 +1594,8 @@
 }
 
 .lp-billing-toggle button[aria-pressed='true'] .lp-save-pill {
-  background: rgba(255, 255, 255, 0.22);
-  color: #ffffff;
+  background: color-mix(in srgb, var(--ink-btn-fg) 18%, transparent);
+  color: var(--ink-btn-fg);
 }
 
 .lp-switch-wrap {
@@ -1666,6 +1667,10 @@
   background: #ffffff;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
   pointer-events: none;
+}
+
+.lp-switch-track.is-checked .lp-switch-thumb {
+  background: var(--ink-btn-fg);
 }
 
 .lp-price-flow {
@@ -2585,7 +2590,7 @@ dialog.mobile-drawer[open][data-closing]::backdrop {
   block-size: 18px;
   border-radius: 999px;
   background: var(--accent);
-  color: #ffffff;
+  color: var(--ink-btn-fg);
   font-size: 0.7rem;
   font-weight: 800;
   display: inline-grid;

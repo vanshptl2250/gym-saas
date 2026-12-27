@@ -609,7 +609,7 @@ export function PlansSection({
                         ? {
                             background: 'var(--accent)',
                             borderColor: 'var(--accent)',
-                            color: '#ffffff',
+                            color: 'var(--ink-btn-fg)',
                           }
                         : undefined
                     }

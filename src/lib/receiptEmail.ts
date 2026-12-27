@@ -79,7 +79,7 @@ export function buildReceiptEmailDraft(
   const htmlBody = `
   <div style="font-family:'Segoe UI',system-ui,-apple-system,sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#ffffff;border:1px solid #e4e4e7;border-radius:16px;color:#09090b;">
     <div style="border-bottom:1px dashed #d4d4d8;padding-bottom:14px;margin-bottom:14px;">
-      <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#2563eb;">${escapeHtml(data.title)}</div>
+      <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#09090b;">${escapeHtml(data.title)}</div>
       <div style="font-size:20px;font-weight:800;margin-top:4px;">${escapeHtml(data.gymName)}</div>
       <div style="font-size:13px;color:#52525b;margin-top:2px;">${escapeHtml(data.gymSubline)}</div>
     </div>
@@ -165,7 +165,7 @@ export function buildRenewalEmailDraft(input: RenewalEmailInput): ReceiptEmailDr
   const htmlBody = `
   <div style="font-family:'Segoe UI',system-ui,-apple-system,sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#ffffff;border:1px solid #e4e4e7;border-radius:16px;color:#09090b;">
     <div style="border-bottom:1px dashed #d4d4d8;padding-bottom:14px;margin-bottom:14px;">
-      <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#2563eb;">${escapeHtml(actionLabel)}</div>
+      <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#09090b;">${escapeHtml(actionLabel)}</div>
       <div style="font-size:20px;font-weight:800;margin-top:4px;">${escapeHtml(input.gymName)}</div>
       <div style="font-size:13px;color:#52525b;margin-top:2px;">${escapeHtml(input.gymCity)} • ${escapeHtml(input.gymPhone)}</div>
     </div>
