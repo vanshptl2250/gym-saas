@@ -14,70 +14,70 @@
   --lime-text-dark: #bef264;
   --charcoal: #111827;
 
-  /* Raw Palette Pairs — Warm Parchment & Architectural Charcoal + Precision Cobalt */
-  --bg-canvas-light: #f4f2ed;
-  --bg-canvas-dark: #090c11;
+  /* Raw Palette Pairs — Option C Swiss Monochrome + Cobalt on Soft Bento Canvas */
+  --bg-canvas-light: #f2f3f5;
+  --bg-canvas-dark: #09090b;
 
   --bg-surface-light: #ffffff;
-  --bg-surface-dark: #11161f;
+  --bg-surface-dark: #121215;
 
-  --bg-subtle-light: #eae7df;
-  --bg-subtle-dark: #171d29;
+  --bg-subtle-light: #f4f4f5;
+  --bg-subtle-dark: #1a1a1f;
 
   --bg-elevated-light: #ffffff;
-  --bg-elevated-dark: #151c28;
+  --bg-elevated-dark: #16161a;
 
-  --bg-hover-light: #f0eee7;
-  --bg-hover-dark: #1d2536;
+  --bg-hover-light: #ececef;
+  --bg-hover-dark: #202026;
 
-  --bg-header-glass-light: rgba(244, 242, 237, 0.8);
-  --bg-header-glass-dark: rgba(13, 17, 25, 0.8);
+  --bg-header-glass-light: rgba(242, 243, 245, 0.82);
+  --bg-header-glass-dark: rgba(9, 9, 11, 0.82);
 
-  --bg-popover-glass-light: rgba(255, 255, 255, 0.86);
-  --bg-popover-glass-dark: rgba(17, 22, 31, 0.86);
+  --bg-popover-glass-light: rgba(255, 255, 255, 0.9);
+  --bg-popover-glass-dark: rgba(18, 18, 21, 0.9);
 
   /* Ink Pairs (WCAG AA+ contrast in both themes) */
-  --text-primary-light: #101319;
-  --text-primary-dark: #f2f4f8;
+  --text-primary-light: #09090b;
+  --text-primary-dark: #fafafa;
 
-  --text-secondary-light: #444a57;
-  --text-secondary-dark: #c5ccd9;
+  --text-secondary-light: #52525b;
+  --text-secondary-dark: #c4c4cc;
 
-  --text-muted-light: #636976;
-  --text-muted-dark: #8c95a6;
+  --text-muted-light: #71717a;
+  --text-muted-dark: #a1a1aa;
 
-  /* Architectural Hairline Borders (>= 3:1 non-text contrast for form controls) */
-  --border-subtle-light: #dedad0;
-  --border-subtle-dark: #222a3a;
+  /* Crisp Hairline Borders (Option C precision) */
+  --border-subtle-light: #e4e4e7;
+  --border-subtle-dark: #27272a;
 
-  --border-strong-light: #c4bfb2;
-  --border-strong-dark: #354159;
+  --border-strong-light: #d4d4d8;
+  --border-strong-dark: #3f3f46;
 
-  --border-input-light: #686d78;
-  --border-input-dark: #6b768c;
+  --border-input-light: #a1a1aa;
+  --border-input-dark: #52525b;
 
-  /* Primary Charcoal Ink Button Pair + Brand Precision Cobalt Pairs */
-  --ink-btn-bg-light: #101319;
-  --ink-btn-bg-dark: #f2f4f8;
+  /* Monochrome Primary Button Pair + Surgical Cobalt Accent Pairs */
+  --ink-btn-bg-light: #09090b;
+  --ink-btn-bg-dark: #fafafa;
   --ink-btn-fg-light: #ffffff;
-  --ink-btn-fg-dark: #0b0e14;
-  --ink-btn-hover-light: #232834;
-  --ink-btn-hover-dark: #e2e6ef;
+  --ink-btn-fg-dark: #09090b;
+  --ink-btn-hover-light: #27272a;
+  --ink-btn-hover-dark: #e4e4e7;
 
-  --accent-light: #1152d4;
+  --accent-light: #2563eb;
   --accent-dark: #3b82f6;
 
-  --accent-hover-light: #0d41ac;
+  --accent-hover-light: #1d4ed8;
   --accent-hover-dark: #2563eb;
 
-  --accent-soft-light: #ebf1fc;
-  --accent-soft-dark: rgba(59, 130, 246, 0.16);
+  --accent-soft-light: #eff6ff;
+  --accent-soft-dark: rgba(59, 130, 246, 0.14);
 
-  --accent-border-light: #bfd2f8;
+  --accent-border-light: #bfdbfe;
   --accent-border-dark: rgba(96, 165, 250, 0.34);
 
-  --accent-text-light: #0e41ad;
-  --accent-text-dark: #7db4fd;
+  --accent-text-light: #1d4ed8;
+  --accent-text-dark: #93c5fd;
 
   /* Semantic Status Pairs */
   --success-light: #047857;
@@ -133,21 +133,21 @@
   --toast-bg-light: #0f172a;
   --toast-bg-dark: #1e293b;
 
-  --auth-bg-light: #f4f2ed;
-  --auth-bg-dark: #090c11;
+  --auth-bg-light: #f2f3f5;
+  --auth-bg-dark: #09090b;
 
-  --hero-scrim-strong-light: rgba(246, 245, 241, 0.99);
-  --hero-scrim-strong-dark: rgba(17, 22, 34, 0.96);
-  --hero-scrim-mid-light: rgba(246, 245, 241, 0.92);
-  --hero-scrim-mid-dark: rgba(17, 22, 34, 0.86);
-  --hero-scrim-end-light: rgba(246, 245, 241, 0.16);
-  --hero-scrim-end-dark: rgba(17, 22, 34, 0.28);
+  --hero-scrim-strong-light: rgba(242, 243, 245, 0.99);
+  --hero-scrim-strong-dark: rgba(9, 9, 11, 0.96);
+  --hero-scrim-mid-light: rgba(242, 243, 245, 0.92);
+  --hero-scrim-mid-dark: rgba(9, 9, 11, 0.86);
+  --hero-scrim-end-light: rgba(242, 243, 245, 0.16);
+  --hero-scrim-end-dark: rgba(9, 9, 11, 0.28);
 
-  --quick-card-bg-light: linear-gradient(180deg, #faf9f6 0%, #f1efe9 100%);
-  --quick-card-bg-dark: linear-gradient(180deg, #141a28 0%, #101521 100%);
+  --quick-card-bg-light: #ffffff;
+  --quick-card-bg-dark: #121215;
 
-  --promo-card-bg-light: linear-gradient(135deg, #f3f5fa 0%, #e7edf8 100%);
-  --promo-card-bg-dark: linear-gradient(135deg, #141a28 0%, #1a243b 100%);
+  --promo-card-bg-light: #ffffff;
+  --promo-card-bg-dark: #121215;
 
   --av-blue-bg-light: #dbeafe;
   --av-blue-bg-dark: rgba(59, 130, 246, 0.22);
@@ -177,13 +177,13 @@
   --av-amber-border-light: #fde68a;
   --av-amber-border-dark: rgba(251, 191, 36, 0.35);
 
-  --scrollbar-track-light: #eef2f9;
-  --scrollbar-track-dark: #0f172a;
-  --scrollbar-thumb-light: #94a3b8;
-  --scrollbar-thumb-dark: #475569;
+  --scrollbar-track-light: #f2f3f5;
+  --scrollbar-track-dark: #09090b;
+  --scrollbar-thumb-light: #c4c4cc;
+  --scrollbar-thumb-dark: #3f3f46;
 
-  --focus-ring-light: #1366f1;
-  --focus-ring-dark: #60a5fa;
+  --focus-ring-light: #2563eb;
+  --focus-ring-dark: #3b82f6;
 
   /* Default (Light) Active Semantic Tokens */
   --bg-canvas: var(--bg-canvas-light);
@@ -254,15 +254,15 @@
   --scrollbar-thumb: var(--scrollbar-thumb-light);
   --focus-ring: var(--focus-ring-light);
 
-  /* Radii & Editorial Elevation */
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
+  /* Radii & Soft Nordic Bento Elevation (Option D geometry) */
+  --radius-sm: 12px;
+  --radius-md: 18px;
+  --radius-lg: 22px;
 
-  --shadow-xs: 0 1px 2px rgba(16, 19, 25, 0.04);
-  --shadow-sm: 0 2px 8px -2px rgba(16, 19, 25, 0.06), 0 1px 2px rgba(16, 19, 25, 0.03);
-  --shadow-card: 0 6px 20px -6px rgba(16, 19, 25, 0.07), 0 1px 3px rgba(16, 19, 25, 0.03);
-  --shadow-md: 0 18px 40px -12px rgba(16, 19, 25, 0.14), 0 4px 12px -4px rgba(16, 19, 25, 0.06);
+  --shadow-xs: 0 1px 2px rgba(9, 9, 11, 0.04);
+  --shadow-sm: 0 4px 14px -4px rgba(9, 9, 11, 0.06), 0 1px 3px rgba(9, 9, 11, 0.03);
+  --shadow-card: 0 8px 28px -10px rgba(9, 9, 11, 0.08), 0 1px 3px rgba(9, 9, 11, 0.04);
+  --shadow-md: 0 20px 44px -14px rgba(9, 9, 11, 0.14), 0 4px 12px -4px rgba(9, 9, 11, 0.06);
 
   --target-size: 24px;
 
