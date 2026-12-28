@@ -1,0 +1,1989 @@
+<!doctype html>
+<html lang="en" data-theme="swiss">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GYM OS — 4Tech Presentation by Vansh Patel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    /* ============================================================
+       3 ART-DIRECTED PRESENTATION DESIGNS
+       1. swiss      — Option D Bento × Option C Swiss Monochrome (Light)
+       2. executive  — 4Tech Executive Obsidian Slate (Dark Boardroom)
+       3. editorial  — Warm Editorial Alabaster & Emerald Keynote
+       ============================================================ */
+    :root,
+    html[data-theme="swiss"] {
+      --bg: #f2f3f5;
+      --bg-stage: #e9ebef;
+      --surface: #ffffff;
+      --surface-soft: #f4f4f5;
+      --ink: #09090b;
+      --ink-2: #52525b;
+      --ink-3: #71717a;
+      --border: #e4e4e7;
+      --border-strong: #d4d4d8;
+      --accent: #09090b;
+      --accent-fg: #fafafa;
+      --accent-soft: #f4f4f5;
+      --accent-2: #2563eb;
+      --ok: #047857;
+      --ok-soft: #dcfce7;
+      --warn: #b45309;
+      --warn-soft: #fef3c7;
+      --bad: #dc2626;
+      --bad-soft: #fee2e2;
+      --logo-filter: brightness(0);
+      --font-display: "Bricolage Grotesque", "Plus Jakarta Sans", system-ui, sans-serif;
+      --font-body: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+      --radius-lg: 22px;
+      --radius-md: 16px;
+      --shadow: 0 22px 60px -24px rgba(9, 9, 11, 0.16), 0 4px 14px -4px rgba(9, 9, 11, 0.06);
+      --card-shadow: 0 6px 20px -8px rgba(9, 9, 11, 0.08);
+      --topbar-bg: rgba(255, 255, 255, 0.82);
+    }
+
+    html[data-theme="executive"] {
+      --bg: #09090b;
+      --bg-stage: #050507;
+      --surface: #121216;
+      --surface-soft: #1a1a20;
+      --ink: #fafafa;
+      --ink-2: #c4c4cc;
+      --ink-3: #8c8c96;
+      --border: #27272e;
+      --border-strong: #3a3a45;
+      --accent: #fafafa;
+      --accent-fg: #09090b;
+      --accent-soft: rgba(255, 255, 255, 0.08);
+      --accent-2: #3b82f6;
+      --ok: #34d399;
+      --ok-soft: rgba(16, 185, 129, 0.16);
+      --warn: #fbbf24;
+      --warn-soft: rgba(245, 158, 11, 0.16);
+      --bad: #f87171;
+      --bad-soft: rgba(239, 68, 68, 0.18);
+      --logo-filter: brightness(0) invert(1);
+      --font-display: "Bricolage Grotesque", "Plus Jakarta Sans", system-ui, sans-serif;
+      --font-body: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+      --radius-lg: 22px;
+      --radius-md: 16px;
+      --shadow: 0 28px 70px -24px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.05);
+      --card-shadow: 0 10px 26px -12px rgba(0, 0, 0, 0.55);
+      --topbar-bg: rgba(18, 18, 22, 0.82);
+    }
+
+    html[data-theme="editorial"] {
+      --bg: #f6f3ed;
+      --bg-stage: #ebe6dc;
+      --surface: #fffdf9;
+      --surface-soft: #f1ece2;
+      --ink: #1c1917;
+      --ink-2: #57534e;
+      --ink-3: #78716c;
+      --border: #e2dacb;
+      --border-strong: #cfc4b0;
+      --accent: #047857;
+      --accent-fg: #ffffff;
+      --accent-soft: #e6f4ef;
+      --accent-2: #065f46;
+      --ok: #047857;
+      --ok-soft: #dcfce7;
+      --warn: #b45309;
+      --warn-soft: #fef3c7;
+      --bad: #b91c1c;
+      --bad-soft: #fee2e2;
+      --logo-filter: brightness(0);
+      --font-display: "Instrument Serif", Georgia, "Times New Roman", serif;
+      --font-body: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --shadow: 0 24px 60px -24px rgba(28, 25, 23, 0.16), 0 4px 12px -4px rgba(28, 25, 23, 0.06);
+      --card-shadow: 0 6px 18px -8px rgba(28, 25, 23, 0.08);
+      --topbar-bg: rgba(255, 253, 249, 0.86);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg-stage);
+      color: var(--ink);
+      font-family: var(--font-body);
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 320ms ease, color 320ms ease;
+    }
+
+    /* ============ PROGRESS BAR ============ */
+    .deck-progress {
+      position: fixed;
+      inset: 0 0 auto 0;
+      height: 3px;
+      z-index: 90;
+      background: transparent;
+      pointer-events: none;
+    }
+    .deck-progress-fill {
+      height: 100%;
+      background: var(--accent);
+      width: 10%;
+      transition: width 460ms cubic-bezier(0.22, 1, 0.36, 1), background-color 320ms ease;
+    }
+
+    /* ============ AUDIENCE LAYOUT ============ */
+    .audience-shell {
+      height: 100dvh;
+      display: grid;
+      grid-template-rows: 1fr auto;
+      padding: 16px 20px 14px;
+      gap: 12px;
+      overflow: hidden;
+    }
+
+    .stage-wrap {
+      position: relative;
+      display: grid;
+      place-items: center;
+      min-height: 0;
+      width: 100%;
+    }
+
+    .deck-viewport {
+      position: relative;
+      width: min(100%, calc((100dvh - 88px) * 16 / 9));
+      aspect-ratio: 16 / 9;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      container-type: inline-size;
+      transition: background-color 320ms ease, border-color 320ms ease, box-shadow 320ms ease;
+    }
+
+    /* Slides */
+    .slide {
+      position: absolute;
+      inset: 0;
+      padding: 4.2cqw 4.8cqw 3.8cqw;
+      display: flex;
+      flex-direction: column;
+      gap: 1.8cqw;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transform: translateX(48px) scale(0.985);
+      transition:
+        opacity 480ms cubic-bezier(0.22, 1, 0.36, 1),
+        transform 540ms cubic-bezier(0.22, 1, 0.36, 1),
+        visibility 0s linear 540ms;
+      overflow: hidden;
+    }
+    .slide.is-prev {
+      transform: translateX(-48px) scale(0.985);
+    }
+    .slide.is-active {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transform: translateX(0) scale(1);
+      transition:
+        opacity 480ms cubic-bezier(0.22, 1, 0.36, 1),
+        transform 540ms cubic-bezier(0.22, 1, 0.36, 1),
+        visibility 0s linear 0s;
+    }
+
+    /* Staggered element reveal inside active slide */
+    .slide .anim {
+      opacity: 0;
+      transform: translateY(16px);
+      transition:
+        opacity 480ms cubic-bezier(0.22, 1, 0.36, 1),
+        transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .slide.is-active .anim { opacity: 1; transform: translateY(0); }
+    .slide.is-active .anim.d1 { transition-delay: 80ms; }
+    .slide.is-active .anim.d2 { transition-delay: 150ms; }
+    .slide.is-active .anim.d3 { transition-delay: 220ms; }
+    .slide.is-active .anim.d4 { transition-delay: 290ms; }
+    .slide.is-active .anim.d5 { transition-delay: 360ms; }
+
+    /* Ambient slide chrome */
+    .slide-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.5cqw;
+      flex-shrink: 0;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55cqw;
+      font-family: var(--font-mono);
+      font-size: 0.92cqw;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+    }
+    .eyebrow .dot {
+      width: 0.55cqw;
+      height: 0.55cqw;
+      border-radius: 999px;
+      background: var(--accent);
+      display: inline-block;
+    }
+    .brand-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.6cqw;
+      font-size: 0.95cqw;
+      font-weight: 700;
+      color: var(--ink-2);
+    }
+    .brand-chip img {
+      height: 1.75cqw;
+      width: auto;
+      object-fit: contain;
+      filter: var(--logo-filter);
+      transition: filter 280ms ease;
+    }
+
+    h1.slide-hero-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 4.55cqw;
+      font-weight: 800;
+      line-height: 1.02;
+      letter-spacing: -0.035em;
+      color: var(--ink);
+    }
+    html[data-theme="editorial"] h1.slide-hero-title,
+    html[data-theme="editorial"] h2.slide-title {
+      font-weight: 400;
+      letter-spacing: -0.015em;
+    }
+    h2.slide-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 2.9cqw;
+      font-weight: 800;
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      color: var(--ink);
+    }
+    .slide-sub {
+      margin: 0.5cqw 0 0;
+      font-size: 1.25cqw;
+      line-height: 1.48;
+      color: var(--ink-2);
+      max-width: 68ch;
+    }
+
+    .slide-body {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 1.4cqw;
+    }
+
+    .slide-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.85cqw;
+      color: var(--ink-3);
+      font-family: var(--font-mono);
+      flex-shrink: 0;
+      padding-top: 0.6cqw;
+      border-top: 1px solid var(--border);
+    }
+
+    /* Bento Cards & Grids */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 1.25cqw;
+      padding: 1.6cqw 1.75cqw;
+      box-shadow: var(--card-shadow);
+      transition: background-color 320ms ease, border-color 320ms ease, transform 240ms ease;
+    }
+    .card-soft {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 1.1cqw;
+      padding: 1.25cqw 1.45cqw;
+    }
+    .card-accent {
+      background: var(--accent);
+      color: var(--accent-fg);
+      border-color: var(--accent);
+    }
+    .card-accent .muted { color: color-mix(in srgb, var(--accent-fg) 76%, transparent); }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.35cqw; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.2cqw; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.1cqw; }
+    .grid-hero { display: grid; grid-template-columns: 1.08fr 0.92fr; gap: 2.6cqw; align-items: center; flex: 1; min-height: 0; }
+
+    .card-kicker {
+      font-family: var(--font-mono);
+      font-size: 0.8cqw;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--ink-3);
+      margin-bottom: 0.55cqw;
+    }
+    .card h3 {
+      margin: 0 0 0.4cqw;
+      font-size: 1.32cqw;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      line-height: 1.2;
+    }
+    .card p {
+      margin: 0;
+      font-size: 1.02cqw;
+      line-height: 1.48;
+      color: var(--ink-2);
+    }
+    .stat-num {
+      font-family: var(--font-display);
+      font-size: 2.8cqw;
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -0.03em;
+      color: var(--ink);
+    }
+    .stat-label {
+      margin-top: 0.4cqw;
+      font-size: 0.94cqw;
+      font-weight: 600;
+      color: var(--ink-2);
+    }
+
+    /* Pills & Badges */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45cqw;
+      padding: 0.42cqw 0.95cqw;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      font-size: 0.92cqw;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .pill-solid {
+      background: var(--accent);
+      color: var(--accent-fg);
+      border-color: var(--accent);
+    }
+    .pill-ok { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+    .pill-warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+    .pill-bad { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
+    .mono { font-family: var(--font-mono); }
+
+    /* Hero Image Frame */
+    .hero-photo {
+      position: relative;
+      height: 100%;
+      max-height: 39cqw;
+      border-radius: 1.6cqw;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+    }
+    .hero-photo img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .slide.is-active .hero-photo img { transform: scale(1.03); }
+    .hero-photo-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, transparent 48%, rgba(9, 9, 11, 0.82) 100%);
+      pointer-events: none;
+    }
+    .hero-photo-overlay {
+      position: absolute;
+      inset: auto 1.5cqw 1.35cqw 1.5cqw;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      color: #ffffff;
+    }
+    .hero-photo-overlay img {
+      width: 5.5cqw;
+      height: auto;
+      filter: brightness(0) invert(1);
+    }
+
+    /* Presenter Meta on Slide 1 */
+    .presenter-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75cqw;
+      margin-top: 1.4cqw;
+    }
+    .avatar-dot {
+      width: 2.8cqw;
+      height: 2.8cqw;
+      border-radius: 999px;
+      background: var(--accent);
+      color: var(--accent-fg);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 1.05cqw;
+      flex-shrink: 0;
+    }
+
+    /* Screenshot Mock Frames */
+    .shot-frame {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 1.15cqw;
+      overflow: hidden;
+      box-shadow: var(--card-shadow);
+      display: flex;
+      flex-direction: column;
+    }
+    .shot-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.52cqw 0.9cqw;
+      background: var(--surface-soft);
+      border-bottom: 1px solid var(--border);
+      font-size: 0.8cqw;
+      font-family: var(--font-mono);
+      color: var(--ink-3);
+    }
+    .shot-dots { display: inline-flex; gap: 0.35cqw; }
+    .shot-dots i { width: 0.55cqw; height: 0.55cqw; border-radius: 999px; background: var(--border-strong); display: inline-block; }
+    .shot-img-wrap {
+      position: relative;
+      aspect-ratio: 16 / 10;
+      overflow: hidden;
+      background: var(--surface-soft);
+    }
+    .shot-img-wrap img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top left;
+      transition: opacity 320ms ease;
+    }
+    .shot-img-wrap .img-dark { opacity: 0; }
+    .deck-viewport[data-shot-mode="dark"] .shot-img-wrap .img-light { opacity: 0; }
+    .deck-viewport[data-shot-mode="dark"] .shot-img-wrap .img-dark { opacity: 1; }
+
+    .shot-toggle {
+      display: inline-flex;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      padding: 0.2cqw;
+      gap: 0.15cqw;
+    }
+    .shot-toggle button {
+      border: 0;
+      background: transparent;
+      color: var(--ink-2);
+      font: inherit;
+      font-size: 0.82cqw;
+      font-weight: 700;
+      padding: 0.3cqw 0.8cqw;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background-color 180ms ease, color 180ms ease;
+    }
+    .shot-toggle button.active {
+      background: var(--accent);
+      color: var(--accent-fg);
+    }
+
+    /* Comparison Matrix Table */
+    .matrix-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.96cqw;
+      background: var(--surface);
+      border-radius: 1.15cqw;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .matrix-table th,
+    .matrix-table td {
+      padding: 0.68cqw 1cqw;
+      border-bottom: 1px solid var(--border);
+      text-align: center;
+    }
+    .matrix-table th:first-child,
+    .matrix-table td:first-child { text-align: left; font-weight: 600; }
+    .matrix-table thead th {
+      background: var(--surface-soft);
+      font-family: var(--font-mono);
+      font-size: 0.82cqw;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-2);
+    }
+    .matrix-table tr:last-child td { border-bottom: 0; }
+    .mk-yes { color: var(--ok); font-weight: 800; font-size: 1.05cqw; }
+    .mk-no { color: var(--bad); font-weight: 800; font-size: 1.05cqw; opacity: 0.8; }
+
+    /* Swatches */
+    .swatch-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.65cqw; margin-top: 0.8cqw; }
+    .swatch {
+      border-radius: 0.7cqw;
+      border: 1px solid var(--border-strong);
+      overflow: hidden;
+      background: var(--surface);
+    }
+    .swatch-box { height: 2.8cqw; }
+    .swatch-meta { padding: 0.35cqw 0.45cqw; font-family: var(--font-mono); font-size: 0.68cqw; color: var(--ink-2); text-align: center; }
+
+    /* Bullet Lists */
+    .clean-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.62cqw; }
+    .clean-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.6cqw;
+      font-size: 0.98cqw;
+      line-height: 1.42;
+      color: var(--ink-2);
+    }
+    .clean-list li strong { color: var(--ink); }
+    .bullet-dot {
+      width: 0.5cqw;
+      height: 0.5cqw;
+      margin-top: 0.46cqw;
+      border-radius: 999px;
+      background: var(--accent);
+      flex-shrink: 0;
+    }
+
+    /* ============ CONTROLS TOOLBAR ============ */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: var(--topbar-bg);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 10px 6px 14px;
+      max-width: 1180px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .tb-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .tb-btn {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: var(--font-body);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease, transform 120ms ease;
+    }
+    .tb-btn:hover { background: var(--surface-soft); transform: translateY(-1px); }
+    .tb-btn:active { transform: scale(0.97); }
+    .tb-btn.active {
+      background: var(--accent);
+      color: var(--accent-fg);
+      border-color: var(--accent);
+    }
+    .tb-counter {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--ink);
+      min-width: 58px;
+      text-align: center;
+    }
+    .theme-pills {
+      display: inline-flex;
+      padding: 2px;
+      border-radius: 999px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      gap: 2px;
+    }
+    .theme-pill {
+      border: 0;
+      background: transparent;
+      color: var(--ink-2);
+      font: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background-color 160ms ease, color 160ms ease;
+    }
+    .theme-pill.active {
+      background: var(--accent);
+      color: var(--accent-fg);
+    }
+
+    /* Overview Grid Modal */
+    .overview-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(9, 9, 11, 0.72);
+      backdrop-filter: blur(8px);
+      z-index: 120;
+      display: none;
+      padding: 28px;
+      overflow-y: auto;
+    }
+    .overview-modal.open { display: block; }
+    .overview-inner {
+      max-width: 1160px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 24px;
+    }
+    .overview-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+    .overview-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+    .ov-tile {
+      text-align: left;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--ink);
+      border-radius: 14px;
+      padding: 14px;
+      cursor: pointer;
+      transition: border-color 160ms ease, transform 160ms ease;
+    }
+    .ov-tile:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .ov-tile.current { border: 2px solid var(--accent); background: var(--surface); }
+    .ov-num { font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); font-weight: 700; }
+    .ov-title { font-weight: 700; font-size: 14px; margin-top: 4px; line-height: 1.3; }
+    .ov-time { font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); margin-top: 8px; }
+
+    /* Popup blocked toast */
+    .toast {
+      position: fixed;
+      bottom: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--ink);
+      color: var(--bg);
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 150;
+      display: none;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+    }
+    .toast.show { display: block; }
+
+    /* ============================================================
+       PRESENTER VIEW MODE (?presenter=1) — PRIVATE SPEAKER NOTES
+       ============================================================ */
+    body.is-presenter {
+      background: #0b0b0e;
+      color: #f4f4f5;
+      overflow: hidden;
+    }
+    .presenter-app {
+      display: none;
+      height: 100dvh;
+      grid-template-rows: auto 1fr auto;
+      padding: 16px 20px;
+      gap: 14px;
+    }
+    body.is-presenter .audience-shell,
+    body.is-presenter .deck-progress { display: none; }
+    body.is-presenter .presenter-app { display: grid; }
+
+    .p-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: #141418;
+      border: 1px solid #27272e;
+      border-radius: 16px;
+      padding: 10px 16px;
+    }
+    .p-brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 14px; }
+    .p-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: #2563eb;
+      color: #fff;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .p-timers { display: flex; align-items: center; gap: 14px; font-family: var(--font-mono); }
+    .p-clock { font-size: 20px; font-weight: 700; color: #fafafa; }
+    .p-clock.over { color: #f87171; }
+    .p-pace { font-size: 12px; color: #a1a1aa; }
+    .p-btn {
+      border: 1px solid #3f3f46;
+      background: #1d1d24;
+      color: #fafafa;
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .p-btn:hover { background: #2b2b35; }
+    .p-btn.primary { background: #fafafa; color: #09090b; border-color: #fafafa; }
+
+    .p-main {
+      display: grid;
+      grid-template-columns: 1.08fr 0.92fr;
+      gap: 16px;
+      min-height: 0;
+    }
+    .p-left {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      gap: 12px;
+      min-height: 0;
+    }
+    .p-panel {
+      background: #141418;
+      border: 1px solid #27272e;
+      border-radius: 16px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .p-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #a1a1aa;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .p-current-title {
+      font-family: "Bricolage Grotesque", sans-serif;
+      font-size: 24px;
+      font-weight: 800;
+      margin: 0 0 6px;
+      line-height: 1.15;
+    }
+    .p-current-meta {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: #93c5fd;
+      margin-bottom: 10px;
+    }
+    .p-current-summary {
+      font-size: 14px;
+      color: #d4d4d8;
+      line-height: 1.5;
+      margin: 0;
+    }
+    .p-next-box {
+      background: #1a1a21;
+      border: 1px dashed #3f3f46;
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .p-next-title { font-weight: 700; font-size: 15px; color: #fafafa; margin: 4px 0; }
+    .p-notes-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding-right: 6px;
+    }
+    .p-notes-body {
+      font-size: 16.5px;
+      line-height: 1.68;
+      color: #f4f4f5;
+      white-space: pre-line;
+    }
+    .p-cue-list {
+      margin-top: 16px;
+      padding-top: 12px;
+      border-top: 1px solid #27272e;
+      display: grid;
+      gap: 6px;
+    }
+    .p-cue {
+      font-size: 13px;
+      color: #a1a1aa;
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+    }
+    .p-cue strong { color: #34d399; }
+
+    .p-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: #141418;
+      border: 1px solid #27272e;
+      border-radius: 16px;
+      padding: 10px 16px;
+    }
+    .p-dots { display: flex; gap: 6px; flex-wrap: wrap; }
+    .p-dot {
+      border: 1px solid #3f3f46;
+      background: #1a1a21;
+      color: #a1a1aa;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .p-dot.active { background: #fafafa; color: #09090b; border-color: #fafafa; }
+
+    @media (max-width: 900px) {
+      .p-main { grid-template-columns: 1fr; overflow-y: auto; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .slide, .slide .anim, .deck-progress-fill, .hero-photo img {
+        transition-duration: 0.01ms !important;
+        transition-delay: 0ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck-progress" aria-hidden="true">
+    <div class="deck-progress-fill" id="progressFill"></div>
+  </div>
+
+  <!-- ================= AUDIENCE PRESENTATION VIEW ================= -->
+  <div class="audience-shell">
+    <div class="stage-wrap">
+      <div class="deck-viewport" id="deckViewport" data-shot-mode="light">
+
+        <!-- SLIDE 1: TITLE & INTRO -->
+        <section class="slide is-active" data-index="0">
+          <div class="slide-top anim">
+            <span class="eyebrow"><span class="dot"></span> 4Tech Internal Showcase · 2026</span>
+            <span class="pill mono">thegymsaas.vercel.app</span>
+          </div>
+          <div class="grid-hero">
+            <div>
+              <div class="anim d1" style="display:flex;align-items:center;gap:0.9cqw;margin-bottom:1.1cqw">
+                <img src="assets/fitsync-logo.png" alt="FitSync logo" style="height:2.9cqw;width:auto;filter:var(--logo-filter);transition:filter 280ms ease" />
+                <span class="pill pill-solid">Multi-Tenant SaaS</span>
+              </div>
+              <h1 class="slide-hero-title anim d2">GYM OS</h1>
+              <p class="slide-sub anim d3" style="font-size:1.45cqw;max-width:34ch">
+                A clean, secure operating system for gyms — memberships, daily QR attendance, and exact INR billing.
+              </p>
+              <div class="presenter-strip anim d4">
+                <div class="avatar-dot">VP</div>
+                <div>
+                  <div style="font-weight:800;font-size:1.15cqw;line-height:1.15">Vansh Patel</div>
+                  <div style="font-size:0.92cqw;color:var(--ink-2)">Database Management &amp; UI/UX Design · <strong>4Tech</strong></div>
+                </div>
+              </div>
+              <div class="anim d5" style="display:flex;gap:0.7cqw;margin-top:1.4cqw;flex-wrap:wrap">
+                <span class="pill mono">⏱ 5–7 min briefing</span>
+                <span class="pill mono">10 slides</span>
+                <span class="pill mono">Press P for Presenter View</span>
+              </div>
+            </div>
+            <div class="hero-photo anim d3">
+              <img src="assets/hero-gym-equipment.jpg" alt="Modern gym strength training floor" />
+              <div class="hero-photo-scrim"></div>
+              <div class="hero-photo-overlay">
+                <div>
+                  <div style="font-family:var(--font-mono);font-size:0.78cqw;letter-spacing:0.08em;opacity:0.82">LIVE PRODUCTION WEB APP</div>
+                  <div style="font-size:1.35cqw;font-weight:800">Reception Desk + Platform Admin</div>
+                </div>
+                <img src="assets/fitsync-logo.png" alt="" />
+              </div>
+            </div>
+          </div>
+          <div class="slide-foot">
+            <span>GYM OS · FitSync</span>
+            <span>4Tech · Office No. 222</span>
+            <span>01 / 10</span>
+          </div>
+        </section>
+
+        <!-- SLIDE 2: THE PROBLEM & OPPORTUNITY -->
+        <section class="slide" data-index="1">
+          <div class="slide-top anim">
+            <span class="eyebrow"><span class="dot"></span> 01 · The Problem</span>
+            <span class="brand-chip"><img src="assets/fitsync-logo.png" alt="" /> GYM OS</span>
+          </div>
+          <div>
+            <h2 class="slide-title anim d1">Why gyms outgrow paper registers &amp; spreadsheets</h2>
+            <p class="slide-sub anim d2">Local fitness clubs run high-volume daily check-ins and recurring renewals on fragile manual tools.</p>
+          </div>
+          <div class="slide-body">
+            <div class="grid-2">
+              <div class="card anim d2">
+                <div class="card-kicker">Pain Point 01</div>
+                <h3>Missed Renewals &amp; Lost Revenue</h3>
+                <p>No live view of expiring plans or unpaid balances means reception forgets follow-ups until members stop showing up.</p>
+              </div>
+              <div class="card anim d3">
+                <div class="card-kicker">Pain Point 02</div>
+                <h3>Billing &amp; Math Mistakes</h3>
+                <p>Manual receipts and floating-point spreadsheet formulas cause rounding drift, edited entries, and zero audit trail.</p>
+              </div>
+              <div class="card anim d4">
+                <div class="card-kicker">Pain Point 03</div>
+                <h3>No Tenant or Role Security</h3>
+                <p>Shared Excel files expose member phone numbers, revenue, and private gym records to anyone at the front desk.</p>
+              </div>
+              <div class="card anim d5">
+                <div class="card-kicker">Pain Point 04</div>
+                <h3>Cluttered Legacy Software</h3>
+                <p>Outdated dashboards slow down morning rush check-ins and frustrate staff who need fast, obvious workflows.</p>
+              </div>
+            </div>
+            <div class="card card-accent anim d5" style="display:flex;align-items:center;justify-content:space-between;gap:1.5cqw;padding:1.25cqw 1.7cqw">
+              <div>
+                <div style="font-family:var(--font-mono);font-size:0.78cqw;letter-spacing:0.08em;opacity:0.8">OUR GOAL AT 4TECH</div>
+                <div style="font-size:1.25cqw;font-weight:700;margin-top:0.2cqw">One minimal, secure, multi-tenant SaaS built for real Indian gym front desks.</div>
+              </div>
+              <span class="pill" style="background:rgba(255,255,255,0.16);border-color:transparent;color:inherit;flex-shrink:0">Zero spreadsheets</span>
+            </div>
+          </div>
+          <div class="slide-foot">
+            <span>Problem &amp; Opportunity</span>
+            <span>Vansh Patel · 4Tech</span>
+            <span>02 / 10</span>
+          </div>
+        </section>
+
+        <!-- SLIDE 3: PRODUCT OVERVIEW -->
+        <section class="slide" data-index="2">
+          <div class="slide-top anim">
+            <span class="eyebrow"><span class="dot"></span> 02 · Complete Product Overview</span>
+            <span class="brand-chip"><img src="assets/fitsync-logo.png" alt="" /> GYM OS</span>
+          </div>
+          <div>
+            <h2 class="slide-title anim d1">One backend. Two isolated apps. Every workflow.</h2>
+            <p class="slide-sub anim d2">Everything runs on one Supabase Postgres 17 backend with strict gym-level isolation.</p>
+          </div>
+          <div class="slide-body">
+            <div class="grid-4">
+              <div class="card anim d2">
+                <div class="card-kicker">Surface 01</div>
+                <h3>Public Marketing Site</h3>
+                <p>Scrollable animated landing page, live pricing catalog, screenshots gallery, desktop shortcut install, and Contact page.</p>
+              </div>
+              <div class="card anim d3">
+                <div class="card-kicker">Surface 02</div>
+                <h3>Gym Desk App</h3>
+                <p>Dashboard KPIs, Members directory, Attendance calendar, Payments ledger, Plans, Reports, Staff logins &amp; Branches.</p>
+              </div>
+              <div class="card anim d4">
+                <div class="card-kicker">Surface 03</div>
+                <h3>QR Self Check-in</h3>
+                <p>Dedicated doorway QR URL per gym with masked confirmation names, walk-in trial registration &amp; rate limiting.</p>
+              </div>
+              <div class="card anim d5">
+                <div class="card-kicker">Surface 04</div>
+                <h3>Platform Admin Console</h3>
+                <p>Separate isolated app for SaaS operators: gyms, plans, 2-way yearly discount, trial toggle, billing, audit logs &amp; support.</p>
+              </div>
+            </div>
+
+            <!-- Inline Architecture Flow SVG -->
+            <div class="card anim d5" style="padding:1.25cqw 1.6cqw">
+              <div class="card-kicker" style="margin-bottom:0.7cqw">High-Level System Architecture</div>
+              <svg viewBox="0 0 980 120" style="width:100%;height:auto;display:block" aria-label="Architecture diagram">
+                <defs>
+                  <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor" opacity="0.55" />
+                  </marker>
+                </defs>
+                <rect x="8" y="20" width="185" height="80" rx="14" fill="var(--surface-soft)" stroke="var(--border-strong)" />
+                <text x="100" y="54" text-anchor="middle" fill="var(--ink)" font-size="14" font-weight="700">User &amp; Gym Desk</text>
+                <text x="100" y="75" text-anchor="middle" fill="var(--ink-3)" font-size="11">React 19 · Vite · Vercel</text>
+
+                <rect x="215" y="20" width="175" height="80" rx="14" fill="var(--surface-soft)" stroke="var(--border-strong)" />
+                <text x="302" y="54" text-anchor="middle" fill="var(--ink)" font-size="14" font-weight="700">Platform Admin</text>
+                <text x="302" y="75" text-anchor="middle" fill="var(--ink-3)" font-size="11">Isolated SaaS Console</text>
+
+                <line x1="390" y1="60" x2="438" y2="60" stroke="var(--ink-3)" stroke-width="2" marker-end="url(#arr)" />
+
+                <rect x="446" y="14" width="270" height="92" rx="16" fill="var(--accent)" />
+                <text x="581" y="48" text-anchor="middle" fill="var(--accent-fg)" font-size="15" font-weight="800">Supabase Backend</text>
+                <text x="581" y="69" text-anchor="middle" fill="var(--accent-fg)" opacity="0.82" font-size="11.5">Postgres 17 · RLS · Triggers · Realtime</text>
+                <text x="581" y="88" text-anchor="middle" fill="var(--accent-fg)" opacity="0.78" font-size="11">Auth (Email + Google) · Storage</text>
+
+                <line x1="716" y1="60" x2="764" y2="60" stroke="var(--ink-3)" stroke-width="2" marker-end="url(#arr)" />
+
+                <rect x="772" y="20" width="200" height="80" rx="14" fill="var(--surface-soft)" stroke="var(--border-strong)" />
+                <text x="872" y="54" text-anchor="middle" fill="var(--ink)" font-size="14" font-weight="700">Edge Functions</text>
+                <text x="872" y="75" text-anchor="middle" fill="var(--ink-3)" font-size="11">Staff Resolver · Receipt Mail</text>
+              </svg>
+            </div>
+          </div>
+          <div class="slide-foot">
+            <span>Product Overview</span>
+            <span>thegymsaas.vercel.app</span>
+            <span>03 / 10</span>
+          </div>
+        </section>
+
+        <!-- SLIDE 4: LIVE DEMO SCREENSHOTS 1 (DASHBOARD + MEMBERS) -->
+        <section class="slide" data-index="3">
+          <div class="slide-top anim">
+            <span class="eyebrow"><span class="dot"></span> 03 · Live App Showcase (1/2)</span>
+            <div class="shot-toggle" role="group" aria-label="Screenshot theme">
+              <button type="button" data-shot-btn="light" class="active">Light UI</button>
+              <button type="button" data-shot-btn="dark">Dark UI</button>
+            </div>
+          </div>
+          <div>
+            <h2 class="slide-title anim d1">Reception Dashboard &amp; Members Directory</h2>
+            <p class="slide-sub anim d2">Real screens from the deployed Option D × Option C design — switch Light / Dark live above.</p>
+          </div>
+          <div class="slide-body">
+            <div class="grid-2" style="align-items:stretch">
+              <div class="shot-frame anim d2">
+                <div class="shot-bar">
+                  <span class="shot-dots"><i></i><i></i><i></i></span>
+                  <span>/desk — Dashboard</span>
+                  <span>Live KPIs</span>
+                </div>
+                <div class="shot-img-wrap">
+                  <img class="img-light" src="assets/app-dashboard-light.png" alt="GYM OS Dashboard light mode" />
+                  <img class="img-dark" src="assets/app-dashboard-dark.png" alt="GYM OS Dashboard dark mode" />
+                </div>
+              </div>
+              <div class="shot-frame anim d3">
+                <div class="shot-bar">
+                  <span class="shot-dots"><i></i><i></i><i></i></span>
+                  <span>/desk — Members</span>
+                  <span>Pagination 25/50/100</span>
+                </div>
+                <div class="shot-img-wrap">
+                  <img class="img-light" src="assets/app-members-light.png" alt="GYM OS Members light mode" />
+                  <img class="img-dark" src="assets/app-members-dark.png" alt="GYM OS Members dark mode" />
+                </div>
+              </div>
+            </div>
+            <div class="grid-4 anim d4">
+              <div class="card-soft"><strong style="font-size:0.95cqw">Ctrl+K Lookup</strong><div style="font-size:0.84cqw;color:var(--ink-2)">Instant name, ID, or phone search</div></div>
+              <div class="card-soft"><strong style="font-size:0.95cqw">Side-by-Side Status</strong><div style="font-size:0.84cqw;color:var(--ink-2)">Plan validity &amp; dues together</div></div>
+              <div class="card-soft"><strong style="font-size:0.95cqw">Bulk Excel Import</strong><div style="font-size:0.84cqw;color:var(--ink-2)">Auto-mapping &amp; dedupe (Basic+)</div></div>
+              <div class="card-soft"><strong style="font-size:0.95cqw">Limit Enforcement</strong><div style="font-size:0.84cqw;color:var(--ink-2)">Buttons auto-lock at plan cap</div></div>
+            </div>
+          </div>
+          <div class="slide-foot">
+            <span>Real App Screenshots</span>
+            <span>Dashboard &amp; Members</span>
+            <span>04 / 10</span>
+          </div>
+        </section>
+
+        <!-- SLIDE 5: LIVE DEMO SCREENSHOTS 2 (ATTENDANCE + PAYMENTS) -->
+        <section class="slide" data-index="4">
+          <div class="slide-top anim">
+            <span class="eyebrow"><span class="dot"></span> 04 · Live App Showcase (2/2)</span>
+            <div class="shot-toggle" role="group" aria-label="Screenshot theme">
+              <button type="button" data-shot-btn="light" class="active">Light UI</button>
+              <button type="button" data-shot-btn="dark">Dark UI</button>
+            </div>
+          </div>
+          <div>
+            <h2 class="slide-title anim d1">Attendance Calendar &amp; Immutable INR Payments</h2>
+            <p class="slide-sub anim d2">Built for morning rush check-ins and trustworthy, auditable billing.</p>
+          </div>
+          <div class="slide-body">
+            <div class="grid-2">
+              <div class="shot-frame anim d2">
+                <div class="shot-bar">
+                  <span class="shot-dots"><i></i><i></i><i></i></span>
+                  <span>/desk — Attendance</span>
+                  <span>IST Calendar + QR</span>
+                </div>
+                <div class="shot-img-wrap">
+                  <img class="img-light" src="assets/app-attendance-light.png" alt="GYM OS Attendance light mode" />
+                  <img class="img-dark" src="assets/app-attendance-dark.png" alt="GYM OS Attendance dark mode" />
+                </div>
+              </div>
+              <div class="shot-frame anim d3">
+                <div class="shot-bar">
+                  <span class="shot-dots"><i></i><i></i><i></i></span>
+                  <span>/desk — Payments</span>
+                  <span>Paise-Exact Ledger</span>
+                </div>
+                <div class="shot-img-wrap">
+                  <img class="img-light" src="assets/app-payments-light.png" alt="GYM OS Payments light mode" />
+                  <img class="img-dark" src="assets/app-payments-dark.png" alt="GYM OS Payments dark mode" />
+                </div>
+              </div>
+            </div>
+            <div class="grid-4 anim d4">
+              <div class="card-soft"><strong style="font-size:0.95cqw">Once-Per-Day Lock</strong><div style="font-size:0.84cqw;color:var(--ink-2)">Prevents duplicate IST check-ins</div></div>
+              <div class="card-soft"><strong style="font-size:0.95cqw">Branded QR Standee</strong><div style="font-size:0.84cqw;color:var(--ink-2)">Gym logo inside QR (Pro+)</div></div>
+              <div class="card-soft"><strong style="font-size:0.95cqw">Audit Reversals</strong><div style="font-size:0.84cqw;color:var(--ink-2)">Immutable ledger; no silent deletes</div></div>
+              <div class="card-soft"><strong style="font-size:0.95cqw">A4 PDF + Gmail</strong><div style="font-size:0.84cqw;color:var(--ink-2)">Auto receipt download &amp; prefill</div></div>
+            </div>
+          </div>
+          <div class="slide-foot">
+            <span>Real App Screenshots</span>
+            <span>Attendance &amp; Payments</span>
+            <span>05 / 10</span>
+          </div>
+        </section>
+
+        <!-- SLIDE 6: MY ROLE #1 — UI/UX DESIGN -->
+        <section class="slide" data-index="5">
+          <div class="slide-top anim">
+            <span class="eyebrow"><span class="dot"></span> 05 · My Role — UI/UX Design</span>
+            <span class="pill pill-solid">Vansh Patel</span>
+          </div>
+          <div>
+            <h2 class="slide-title anim d1">Design System: Option D Bento × Option C Monochrome</h2>
+            <p class="slide-sub anim d2">Replaced heavy blue glows with a calm, human-crafted Swiss Monochrome interface across every page.</p>
+          </div>
+          <div class="slide-body">
+            <div class="grid-3">
+              <div class="card anim d2">
+                <div class="card-kicker">01 · Visual System</div>
+                <h3>Minimal &amp; Low-Friction</h3>
+                <ul class="clean-list" style="margin-top:0.55cqw">
+                  <li><span class="bullet-dot"></span><span><strong>Floating 22px Bento Rail</strong> &amp; 20px cards with diffuse shadows</span></li>
+                  <li><span class="bullet-dot"></span><span><strong>Semantic status only:</strong> emerald (paid), amber (due soon), red (expired/locked)</span></li>
+                  <li><span class="bullet-dot"></span><span><strong>High-contrast typography:</strong> Bricolage Grotesque + Plus Jakarta Sans + JetBrains Mono</span></li>
+                </ul>
+              </div>
+              <div class="card anim d3">
+                <div class="card-kicker">02 · Theme &amp; Branding</div>
+                <h3>True Light / Dark Continuity</h3>
+                <ul class="clean-list" style="margin-top:0.55cqw">
+                  <li><span class="bullet-dot"></span><span><strong>Persistent theme sync</strong> via <span class="mono">color-scheme</span> + <span class="mono">localStorage</span> across all pages</span></li>
+                  <li><span class="bullet-dot"></span><span><strong>Adaptive FitSync logo:</strong> dark on light mode, white on dark mode, crisp dark on print</span></li>
+                  <li><span class="bullet-dot"></span><span><strong>White-label ready:</strong> Pro/Enterprise gyms upload custom logos in full color</span></li>
+                </ul>
+              </div>
+              <div class="card anim d4">
+                <div class="card-kicker">03 · Motion &amp; UX Flows</div>
+                <h3>Purposeful Animation</h3>
+                <ul class="clean-list" style="margin-top:0.55cqw">
+                  <li><span class="bullet-dot"></span><span><strong>Scrollable landing page</strong> with scroll-spy nav, progress bar &amp; parallax</span></li>
+                  <li><span class="bullet-dot"></span><span><strong>Pricing polish:</strong> rolling INR prices, spring cards &amp; confetti annual toggle</span></li>
+                  <li><span class="bullet-dot"></span><span><strong>Desktop shortcut installer</strong> + clean Auth split-bento redesign</span></li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="card anim d5" style="padding:1.15cqw 1.5cqw">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:1cqw">
+                <span class="card-kicker" style="margin:0">Active Option C Color Tokens (Light ↔ Dark)</span>
+                <span style="font-size:0.84cqw;color:var(--ink-3)">Respects <span class="mono">prefers-reduced-motion</span> · WCAG AA+ contrast</span>
+              </div>
+              <div class="swatch-row">
+                <div class="swatch"><div class="swatch-box" style="background:#f2f3f5"></div><div class="swatch-meta">#F2F3F5 · Canvas</div></div>
+                <div class="swatch"><div class="swatch-box" style="background:#ffffff"></div><div class="swatch-meta">#FFFFFF · Surface</div></div>
+                <div class="swatch"><div class="swatch-box" style="background:#09090b"></div><div class="swatch-meta">#09090B · Ink</div></div>
+                <div class="swatch"><div class="swatch-box" style="background:#047857"></div><div class="swatch-meta">#047857 · Active</div></div>
+                <div class="swatch"><div class="swatch-box" style="background:#dc2626"></div><div class="swatch-meta">#DC2626 · Locked/Due</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="slide-foot">
+            <span>My Role: UI/UX Design</span>
+            <span>Option D × Option C</span>
+            <span>06 / 10</span>
+          </div>
+        </section>
+
+        <!-- SLIDE 7: MY ROLE #2 — DATABASE MANAGEMENT -->
+        <section class="slide" data-index="6">
+          <div class="slide-top anim">
+            <span class="eyebrow"><span class="dot"></span> 06 · My Role — Database Management</span>
+            <span class="pill pill-solid">Supabase Postgres 17</span>
+          </div>
+          <div>
+            <h2 class="slide-title anim d1">Multi-tenant schema built for security &amp; integrity</h2>
+            <p class="slide-sub anim d2">Every business rule is enforced at the database layer — never trusted to the browser alone.</p>
+          </div>
+          <div class="slide-body">
+            <div class="grid-4 anim d2">
+              <div class="card"><div class="stat-num">32</div><div class="stat-label">Idempotent SQL migrations (<span class="mono">001–032</span>)</div></div>
+              <div class="card"><div class="stat-num">RLS</div><div class="stat-label">Strict tenant isolation on every table</div></div>
+              <div class="card"><div class="stat-num">Paise</div><div class="stat-label">Exact integer INR arithmetic (no float drift)</div></div>
+              <div class="card"><div class="stat-num">2</div><div class="stat-label">Hardened Supabase Edge Functions</div></div>
+            </div>
+
+            <div class="grid-2 anim d3">
+              <div class="card">
+                <div class="card-kicker">Schema &amp; Business Logic Triggers</div>
+                <ul class="clean-list">
+                  <li><span class="bullet-dot"></span><span><strong>Core tables:</strong> <span class="mono">gyms</span>, <span class="mono">user_profiles</span>, <span class="mono">members</span>, <span class="mono">membership_plans</span>, <span class="mono">member_memberships</span>, <span class="mono">payments</span>, <span class="mono">attendance</span>, <span class="mono">trial_visitors</span></span></li>
+                  <li><span class="bullet-dot"></span><span><strong>Immutable ledger:</strong> updates/deletes blocked; corrections post audit reversals</span></li>
+                  <li><span class="bullet-dot"></span><span><strong>Dynamic limits:</strong> triggers enforce <span class="mono">max_members</span>, <span class="mono">max_trainers</span>, <span class="mono">max_branches</span></span></li>
+                  <li><span class="bullet-dot"></span><span><strong>Sequential Member IDs</strong> (<span class="mono">1, 2, 3…</span>) &amp; soft-delete via <span class="mono">archived_at</span></span></li>
+                </ul>
+              </div>
+              <div class="card">
+                <div class="card-kicker">Security Audit Hardening (024–032)</div>
+                <ul class="clean-list">
+                  <li><span class="bullet-dot"></span><span><strong>Per-gym staff accounts:</strong> same email works across gyms via <span class="mono">resolve-staff-login</span> Edge Function</span></li>
+                  <li><span class="bullet-dot"></span><span><strong>Billing guard trigger:</strong> owners cannot tamper with plan/status columns directly</span></li>
+                  <li><span class="bullet-dot"></span><span><strong>Anon lockdown:</strong> sensitive RPCs revoked (<span class="mono">401</span> verified live)</span></li>
+                  <li><span class="bullet-dot"></span><span><strong>Abuse protection:</strong> IP + email rate limits, masked QR names, honeypot forms</span></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+          <div class="slide-foot">
+            <span>My Role: Database Management</span>
+            <span>PostgreSQL 17 · RLS · Edge Functions</span>
+            <span>07 / 10</span>
+          </div>
+        </section>
+
+        <!-- SLIDE 8: PLANS, FEATURE GATING & RBAC -->
+        <section class="slide" data-index="7">
+          <div class="slide-top anim">
+            <span class="eyebrow"><span class="dot"></span> 07 · Monetization &amp; Access Control</span>
+            <span class="brand-chip"><img src="assets/fitsync-logo.png" alt="" /> GYM OS</span>
+          </div>
+          <div>
+            <h2 class="slide-title anim d1">Live plan feature gating &amp; 4-role RBAC</h2>
+            <p class="slide-sub anim d2">Changes saved in Platform Admin sync live via Realtime to the landing page and owner workspaces.</p>
+          </div>
+          <div class="slide-body">
+            <table class="matrix-table anim d2">
+              <thead>
+                <tr>
+                  <th>Feature</th>
+                  <th>Free</th>
+                  <th>Basic (14d Trial)</th>
+                  <th>Pro</th>
+                  <th>Enterprise</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>Manual Attendance, Members &amp; Ledger</td><td class="mk-yes">✓</td><td class="mk-yes">✓</td><td class="mk-yes">✓</td><td class="mk-yes">✓</td></tr>
+                <tr><td>A4 PDF Receipts &amp; Gmail Drafts</td><td class="mk-yes">✓</td><td class="mk-yes">✓</td><td class="mk-yes">✓</td><td class="mk-yes">✓</td></tr>
+                <tr><td>Excel Bulk Import &amp; Operational Reports</td><td class="mk-no">×</td><td class="mk-yes">✓</td><td class="mk-yes">✓</td><td class="mk-yes">✓</td></tr>
+                <tr><td>QR Doorway Attendance &amp; Trial QR</td><td class="mk-no">×</td><td class="mk-no">×</td><td class="mk-yes">✓</td><td class="mk-yes">✓</td></tr>
+                <tr><td>Custom Gym Logo (Desk, Invoice, QR)</td><td class="mk-no">×</td><td class="mk-no">×</td><td class="mk-yes">✓</td><td class="mk-yes">✓</td></tr>
+                <tr><td>WhatsApp Broadcast &amp; Multi-Branch Logins</td><td class="mk-no">×</td><td class="mk-no">×</td><td class="mk-no">×</td><td class="mk-yes">✓</td></tr>
+              </tbody>
+            </table>
+
+            <div class="grid-4 anim d4">
+              <div class="card-soft"><strong>Owner</strong><div style="font-size:0.84cqw;color:var(--ink-2)">Full control, reversals, staff, branches, logo &amp; My Plan</div></div>
+              <div class="card-soft"><strong>Branch Manager</strong><div style="font-size:0.84cqw;color:var(--ink-2)">Members, plans, QR, payments &amp; operational reports</div></div>
+              <div class="card-soft"><strong>Receptionist</strong><div style="font-size:0.84cqw;color:var(--ink-2)">Check-ins, add members, assign/renew plans &amp; QR</div></div>
+              <div class="card-soft"><strong>Floor Trainer</strong><div style="font-size:0.84cqw;color:var(--ink-2)">Today’s attendance &amp; view-only member status</div></div>
+            </div>
+          </div>
+          <div class="slide-foot">
+            <span>Plans &amp; RBAC</span>
+            <span>Fail-closed live catalog</span>
+            <span>08 / 10</span>
+          </div>
+        </section>
+
+        <!-- SLIDE 9: BENEFITS & TECH STACK -->
+        <section class="slide" data-index="8">
+          <div class="slide-top anim">
+            <span class="eyebrow"><span class="dot"></span> 08 · Business Benefits &amp; Stack</span>
+            <span class="brand-chip"><img src="assets/fitsync-logo.png" alt="" /> GYM OS</span>
+          </div>
+          <div>
+            <h2 class="slide-title anim d1">Why this matters for gyms — and for 4Tech</h2>
+            <p class="slide-sub anim d2">Measurable operational wins backed by a fast, testable modern stack.</p>
+          </div>
+          <div class="slide-body">
+            <div class="grid-2">
+              <div class="card anim d2">
+                <div class="card-kicker">For Gym Owners</div>
+                <h3>Higher Retention &amp; Zero Leaks</h3>
+                <p>Instant visibility into expiring plans, dues, and immutable cash/UPI/card totals — plus custom branding and branch scaling on Pro/Enterprise.</p>
+              </div>
+              <div class="card anim d3">
+                <div class="card-kicker">For Front-Desk Staff</div>
+                <h3>Faster Morning Check-ins</h3>
+                <p>Minimal UI, instant search, one-tap check-in, Excel import, and auto-generated PDF receipts with pre-filled Gmail drafts cut repetitive desk time.</p>
+              </div>
+              <div class="card anim d4">
+                <div class="card-kicker">For Gym Members</div>
+                <h3>Smoother, More Private Experience</h3>
+                <p>Scan-and-go doorway QR check-in, masked confirmation names, clear renewal emails, and professional A4 receipts build member trust.</p>
+              </div>
+              <div class="card anim d5">
+                <div class="card-kicker">For 4Tech</div>
+                <h3>Reusable Multi-Tenant Blueprint</h3>
+                <p>Proven RLS isolation, Realtime catalog sync, Edge Functions, dual-app deployment, and <strong>24/24 passing automated tests</strong> accelerate future SaaS builds.</p>
+              </div>
+            </div>
+
+            <div class="card-soft anim d5" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75cqw">
+              <span class="card-kicker" style="margin:0">Tech Stack</span>
+              <div style="display:flex;flex-wrap:wrap;gap:0.55cqw">
+                <span class="pill mono">React 19</span>
+                <span class="pill mono">TypeScript 5.9</span>
+                <span class="pill mono">Vite 6</span>
+                <span class="pill mono">Supabase Postgres 17</span>
+                <span class="pill mono">framer-motion</span>
+                <span class="pill mono">Vercel + /api/health</span>
+                <span class="pill pill-ok mono">24/24 Tests Pass</span>
+              </div>
+            </div>
+          </div>
+          <div class="slide-foot">
+            <span>Benefits &amp; Tech Stack</span>
+            <span>Ready for internal &amp; client demos</span>
+            <span>09 / 10</span>
+          </div>
+        </section>
+
+        <!-- SLIDE 10: CLOSING, ROADMAP & Q&A -->
+        <section class="slide" data-index="9">
+          <div class="slide-top anim">
+            <span class="eyebrow"><span class="dot"></span> 09 · Live Demo &amp; Next Steps</span>
+            <span class="pill mono">thegymsaas.vercel.app</span>
+          </div>
+          <div class="grid-hero">
+            <div>
+              <h1 class="slide-hero-title anim d1" style="font-size:4.1cqw">Thank you.<br />Any questions?</h1>
+              <p class="slide-sub anim d2">Let’s walk through the live deployment together — from landing page to desk check-in and Platform Admin.</p>
+
+              <div class="card anim d3" style="margin-top:1.3cqw">
+                <div class="card-kicker">Planned Next Milestones</div>
+                <ul class="clean-list">
+                  <li><span class="bullet-dot"></span><span><strong>Server-side Razorpay:</strong> order creation, webhook verification &amp; atomic plan activation</span></li>
+                  <li><span class="bullet-dot"></span><span><strong>Rotating QR tokens:</strong> cryptographic anti-guess check-in protection</span></li>
+                  <li><span class="bullet-dot"></span><span><strong>Automated email relay:</strong> enable optional Resend secret for one-click receipts</span></li>
+                </ul>
+              </div>
+
+              <div class="anim d4" style="display:flex;flex-wrap:wrap;gap:0.65cqw;margin-top:1.2cqw;font-size:0.9cqw;color:var(--ink-2)">
+                <span class="pill"><strong>Vansh Patel</strong> · DB &amp; UI/UX</span>
+                <span class="pill">4Tech · Office No. 222</span>
+                <span class="pill mono">support@gymos.in</span>
+                <span class="pill mono">+91 9510126362</span>
+              </div>
+            </div>
+            <div class="hero-photo anim d3">
+              <img src="assets/hero-gym-banner.jpg" alt="GYM OS modern gym interior" />
+              <div class="hero-photo-scrim"></div>
+              <div class="hero-photo-overlay">
+                <div>
+                  <div style="font-family:var(--font-mono);font-size:0.78cqw;opacity:0.85">OPEN FOR LIVE DEMO</div>
+                  <div style="font-size:1.4cqw;font-weight:800">thegymsaas.vercel.app</div>
+                </div>
+                <img src="assets/fitsync-logo.png" alt="" />
+              </div>
+            </div>
+          </div>
+          <div class="slide-foot">
+            <span>Q&amp;A · Live Walkthrough</span>
+            <span>Vansh Patel · 4Tech</span>
+            <span>10 / 10</span>
+          </div>
+        </section>
+
+      </div>
+    </div>
+
+    <!-- Bottom Presentation Toolbar -->
+    <div class="toolbar" role="toolbar" aria-label="Presentation controls">
+      <div class="tb-group">
+        <button type="button" class="tb-btn" id="prevBtn" title="Previous (←)">← Prev</button>
+        <span class="tb-counter" id="slideCounter">1 / 10</span>
+        <button type="button" class="tb-btn" id="nextBtn" title="Next (→)">Next →</button>
+      </div>
+
+      <div class="tb-group">
+        <div class="theme-pills" role="group" aria-label="Presentation design theme">
+          <button type="button" class="theme-pill active" data-theme-btn="swiss">Swiss</button>
+          <button type="button" class="theme-pill" data-theme-btn="executive">Executive</button>
+          <button type="button" class="theme-pill" data-theme-btn="editorial">Editorial</button>
+        </div>
+      </div>
+
+      <div class="tb-group">
+        <button type="button" class="tb-btn" id="overviewBtn" title="Grid (G)">Slides</button>
+        <button type="button" class="tb-btn" id="presenterBtn" title="Open Presenter View with private notes (P)">Presenter View</button>
+        <button type="button" class="tb-btn" id="fullscreenBtn" title="Fullscreen (F)">Fullscreen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Slide Overview Modal -->
+  <div class="overview-modal" id="overviewModal" role="dialog" aria-modal="true" aria-label="Slide overview">
+    <div class="overview-inner">
+      <div class="overview-head">
+        <div>
+          <strong style="font-size:18px">Slide Overview — GYM OS (5–7 min)</strong>
+          <div style="font-size:12.5px;color:var(--ink-3)">Click any slide to jump · Press Esc to close</div>
+        </div>
+        <button type="button" class="tb-btn" id="closeOverviewBtn">Close</button>
+      </div>
+      <div class="overview-grid" id="overviewGrid"></div>
+    </div>
+  </div>
+
+  <!-- ================= PRESENTER VIEW (?presenter=1) ================= -->
+  <div class="presenter-app" aria-label="Presenter View">
+    <header class="p-header">
+      <div class="p-brand">
+        <span class="p-badge">Presenter View</span>
+        <span>GYM OS · 4Tech (Private Notes — hidden from audience)</span>
+      </div>
+      <div class="p-timers">
+        <div>
+          <span class="p-clock" id="pClock">00:00</span>
+          <span class="p-pace" id="pPace">/ 06:20 target</span>
+        </div>
+        <button type="button" class="p-btn" id="pTimerToggle">Start Timer</button>
+        <button type="button" class="p-btn" id="pTimerReset">Reset</button>
+      </div>
+    </header>
+
+    <main class="p-main">
+      <div class="p-left">
+        <section class="p-panel">
+          <div class="p-label">
+            <span>Current Slide</span>
+            <span id="pSlideNum">1 / 10</span>
+          </div>
+          <h2 class="p-current-title" id="pCurTitle">GYM OS</h2>
+          <div class="p-current-meta" id="pCurTime">Target: 0:00 – 0:30 (30s)</div>
+          <p class="p-current-summary" id="pCurSummary"></p>
+        </section>
+
+        <section class="p-panel">
+          <div class="p-label">
+            <span>Up Next</span>
+            <span id="pNextTime"></span>
+          </div>
+          <div class="p-next-box">
+            <div class="p-next-title" id="pNextTitle">—</div>
+            <div style="font-size:13px;color:#a1a1aa;line-height:1.45" id="pNextSummary"></div>
+          </div>
+          <div style="margin-top:auto;padding-top:14px">
+            <div class="p-label" style="margin-bottom:6px">Audience Theme</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button type="button" class="p-btn" data-p-theme="swiss">Swiss</button>
+              <button type="button" class="p-btn" data-p-theme="executive">Executive</button>
+              <button type="button" class="p-btn" data-p-theme="editorial">Editorial</button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section class="p-panel">
+        <div class="p-label">
+          <span>Your Speaking Script (Not on Slide)</span>
+          <span id="pWordCount"></span>
+        </div>
+        <div class="p-notes-scroll">
+          <div class="p-notes-body" id="pNotes"></div>
+          <div class="p-cue-list" id="pCues"></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="p-footer">
+      <div style="display:flex;gap:8px">
+        <button type="button" class="p-btn" id="pPrev">← Previous</button>
+        <button type="button" class="p-btn primary" id="pNext">Next Slide →</button>
+      </div>
+      <div class="p-dots" id="pDots"></div>
+      <div style="font-family:var(--font-mono);font-size:11.5px;color:#a1a1aa">Keys: ← → Space</div>
+    </footer>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const SLIDES_META = [
+      {
+        title: "Title & Introduction — GYM OS",
+        range: "0:00 – 0:30",
+        durationSec: 30,
+        summary: "Introduce yourself (Vansh Patel), 4Tech context, live URL (thegymsaas.vercel.app), and your dual role: Database Management & UI/UX Design.",
+        notes: `Good morning / afternoon everyone at 4Tech!
+My name is Vansh Patel, and today I’m excited to walk you through GYM OS — our multi-tenant Gym Management SaaS platform, live at thegymsaas.vercel.app.
+
+My core responsibilities on this project were Database Management and UI/UX Design.
+Over the next 6 minutes, I’ll show you the problem we solved, give you a quick look at the real app screens, explain my database and design decisions, and highlight why this matters for both gym owners and 4Tech.`,
+        cues: ["Smile & pause after greeting", "Point out live URL: thegymsaas.vercel.app", "Mention 6-minute runtime upfront"]
+      },
+      {
+        title: "The Problem & Opportunity",
+        range: "0:30 – 1:05",
+        durationSec: 35,
+        summary: "Frame the 4 real operational problems faced by gyms using paper registers and Excel sheets.",
+        notes: `Think about how most local gyms operate today. Morning rush starts at 6 AM, members are walking in, fees are coming in through Cash and UPI, and someone at the desk is trying to track everything in a paper register or a shared Excel sheet.
+
+That creates four real problems:
+First, missed renewals — owners only notice someone expired after they stop coming.
+Second, billing and math mistakes — manual receipts and floating-point spreadsheets leave no proper audit trail.
+Third, zero security — any staff member can see private phone numbers and revenue data.
+And fourth, clunky legacy software that slows down the front desk.
+
+Our goal at 4Tech was simple: build one minimal, secure, multi-tenant SaaS designed specifically for real Indian gym front desks.`,
+        cues: ["Keep tone conversational", "Pause slightly on 'four real problems'", "Transition smoothly to Product Overview"]
+      },
+      {
+        title: "Complete Product Overview",
+        range: "1:05 – 1:45",
+        durationSec: 40,
+        summary: "Explain how one Supabase backend powers 4 surfaces: Public site, Gym Desk app, QR self check-in, and isolated Platform Admin console.",
+        notes: `GYM OS isn’t just a single dashboard — it’s a complete ecosystem powered by one Supabase PostgreSQL 17 backend, split cleanly into two isolated web apps.
+
+On the user side, we have:
+1. A clean, scrollable, animated public landing page with live pricing.
+2. The Gym Desk app where owners and staff manage members, attendance, billing, plans, reports, and Enterprise branches.
+3. A dedicated public doorway QR check-in screen for each gym.
+
+And completely separated from that is the standalone Platform Admin console, where SaaS operators manage gyms, subscription plans, discounts, free trials, audit logs, and support tickets.
+
+Notice on the architecture flow: both frontends stay isolated, talk securely to Supabase Postgres with RLS, and rely on Edge Functions for sensitive actions.`,
+        cues: ["Trace left-to-right across the SVG diagram", "Emphasize 'two isolated apps'", "Mention Vercel hosting"]
+      },
+      {
+        title: "Live App Showcase: Dashboard & Members",
+        range: "1:45 – 2:25",
+        durationSec: 40,
+        summary: "Walk through real screenshots of the Dashboard and Members Directory. Try toggling Light/Dark UI live!",
+        notes: `Let’s look at the actual deployed app screens — these are real renders from our current Option D × Option C build, not mockups.
+(Click the Dark UI / Light UI toggle once right here so the team sees theme continuity.)
+
+On the left is the Reception Dashboard: owners immediately see active members, today’s attendance, monthly revenue, upcoming renewals, and a 7-day trend chart.
+
+On the right is the Members Directory. We put Ctrl+K instant search at the top, side-by-side plan validity and payment dues badges, pagination for 25, 50, or 100 rows so large gyms stay fast, Excel bulk import for Basic+ plans, and buttons automatically lock the moment a gym hits its plan member limit.`,
+        cues: ["DEMO TIP: Click 'Dark UI' then back to 'Light UI' on this slide", "Highlight Ctrl+K and pagination", "Point out crisp monochrome design"]
+      },
+      {
+        title: "Live App Showcase: Attendance & Payments",
+        range: "2:25 – 3:05",
+        durationSec: 40,
+        summary: "Show IST attendance calendar, QR doorway check-in, immutable INR ledger, and A4 PDF + Gmail draft receipts.",
+        notes: `Here are the two workflows receptionists use every single hour: Attendance and Payments.
+
+On the Attendance Desk, we built a dynamic IST monthly calendar board with a strict once-per-day check-in lock — so the same member can’t be double-counted accidentally. On Pro and Enterprise plans, reception can also print a branded QR standee with the gym’s own logo right inside the QR code.
+
+On the Payments Ledger, every entry is immutable. Nobody can silently edit or delete a past payment — if someone makes a mistake, only the owner can post an auditable reversal. And whenever a plan is assigned or renewed, the app automatically generates a crisp A4 PDF receipt and opens a pre-filled Gmail draft ready for one click.`,
+        cues: ["Explain why immutable ledger beats delete buttons", "Mention IST timezone consistency", "Mention A4 PDF + Gmail workflow"]
+      },
+      {
+        title: "My Role #1: UI/UX Design",
+        range: "3:05 – 3:50",
+        durationSec: 45,
+        summary: "Detail Vansh's UI/UX work: Option D Bento × Option C Swiss Monochrome, persistent theming, logo adaptation, motion & desktop install.",
+        notes: `Now let me share my two specific roles on GYM OS — starting with UI/UX Design.
+
+Earlier versions felt cluttered with heavy blue glows, so I redesigned the entire system around what we call Option D Soft Nordic Bento layout paired with Option C Swiss Monochrome colors — soft rounded 20px cards, a floating 22px sidebar rail, clean black-and-white pill buttons, and neutral hairline borders.
+
+Color is now purely meaningful: emerald means paid or active, amber means expiring soon, and red means expired or locked.
+
+I also solved persistent Light/Dark mode across every page and tab, added dynamic logo recoloring so our FitSync logo adapts automatically while Pro gyms keep their own full-color uploaded logos, and added subtle motion — scroll-spy animations on the landing page, rolling INR numbers on pricing, and a one-click desktop shortcut installer.`,
+        cues: ["Point to the 5 color swatches at the bottom", "Optional: click a different deck theme pill briefly to show design mastery", "Connect design directly to reception speed"]
+      },
+      {
+        title: "My Role #2: Database Management",
+        range: "3:50 – 4:40",
+        durationSec: 50,
+        summary: "Highlight Vansh's database engineering: 32 SQL migrations, RLS, integer paise math, triggers, per-gym staff isolation & security audit fixes.",
+        notes: `My second major role was Database Management on Supabase PostgreSQL 17.
+My core rule was simple: enforce every critical business rule inside the database itself — never trust the browser alone.
+
+I designed and maintained 32 sequential, idempotent SQL migrations from 001 to 032.
+Every single tenant table uses Row-Level Security so one gym can never read or alter another gym’s data.
+All INR money values are stored as exact integer paise to completely eliminate floating-point drift.
+
+We enforce dynamic member, trainer, and branch caps using database triggers, use soft-delete with archived_at instead of destructive deletes, and solved a tricky real-world problem — letting the same staff email register independently across multiple gym profiles via our rate-limited resolve-staff-login Edge Function.
+
+Finally, migrations 031 and 032 locked down billing columns from owner tampering, revoked sensitive RPCs from anonymous callers, and added IP/email rate limiting plus masked QR names.`,
+        cues: ["Call out the 4 big metrics: 32, RLS, Paise, 2", "Emphasize 'never trust the browser alone'", "Slow down slightly — this is your technical spotlight"]
+      },
+      {
+        title: "Plans, Feature Gating & RBAC",
+        range: "4:40 – 5:15",
+        durationSec: 35,
+        summary: "Explain live plan matrix (Free/Basic/Pro/Enterprise) and 4-role RBAC.",
+        notes: `Here is how monetization and access control come together cleanly.
+
+We support four live tiers managed from Platform Admin: Free, Basic with a configurable 14-day free trial toggle, Pro, and Enterprise.
+Basic unlocks Excel import and Operational Reports. Pro unlocks QR doorway attendance and custom gym logo branding. Enterprise unlocks WhatsApp Broadcast and isolated Multi-Branch logins.
+
+When an admin changes a price, discount percentage, or limit in Platform Admin, it syncs live to the landing page and owner workspaces through Supabase Realtime — and if the catalog call ever fails, it fails closed so stale prices are never shown.
+
+Inside each gym, four staff roles — Owner, Branch Manager, Receptionist, and Floor Trainer — only see the exact screens and actions they’re allowed to use.`,
+        cues: ["Point to green ✓ and red × clarity", "Mention fail-closed pricing safety", "Keep it concise (~35 seconds)"]
+      },
+      {
+        title: "Key Benefits & Tech Stack",
+        range: "5:15 – 5:50",
+        durationSec: 35,
+        summary: "Connect engineering work to concrete value for owners, staff, members, and 4Tech.",
+        notes: `So what are the real benefits?
+For gym owners: better renewal visibility, zero billing leaks, and easy multi-branch scaling.
+For front-desk staff: faster morning check-ins, instant search, and automated A4 PDF + Gmail receipt drafts.
+For members: smooth doorway QR check-in, masked privacy confirmation, and clean digital receipts.
+And for us at 4Tech: this gives us a battle-tested multi-tenant SaaS blueprint — React 19, TypeScript, Vite, Supabase Postgres 17, Vercel, and 24 out of 24 passing automated unit tests — that we can reuse across future products.`,
+        cues: ["Highlight the 4Tech takeaway clearly", "Mention 24/24 passing automated tests"]
+      },
+      {
+        title: "Closing, Roadmap & Q&A",
+        range: "5:50 – 6:20",
+        durationSec: 30,
+        summary: "Share next milestones (server-side Razorpay, rotating QR tokens, Resend relay), invite questions and offer live walkthrough.",
+        notes: `Looking ahead, our three focused next milestones are:
+1. Moving Razorpay checkout to full server-side order creation and webhook verification for live billing.
+2. Adding rotating cryptographic QR tokens for even stronger check-in protection.
+3. Enabling the optional Resend email relay for one-click automated receipt delivery.
+
+To wrap up: GYM OS combines clean, human-made UI/UX with strict, auditable database engineering — live today at thegymsaas.vercel.app.
+
+Thank you everyone for your time! I’d love to answer any questions or jump into a quick live demo.`,
+        cues: ["State Razorpay server-side integration is intentionally the next step", "End warmly with clear pause for applause & Q&A", "Ready to open thegymsaas.vercel.app in another tab"]
+      }
+    ];
+
+    const TOTAL_TARGET_SEC = SLIDES_META.reduce((s, x) => s + x.durationSec, 0);
+    const params = new URLSearchParams(window.location.search);
+    const isPresenter = params.get('presenter') === '1';
+    const STORAGE_KEY = 'gym_os_presentation_state_v1';
+    const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('gym-os-deck-sync') : null;
+
+    let currentIndex = 0;
+    let currentTheme = 'swiss';
+    let shotMode = 'light';
+    let presenterWin = null;
+    let timerSec = 0;
+    let timerHandle = null;
+
+    function clampIndex(idx) {
+      return Math.max(0, Math.min(SLIDES_META.length - 1, idx));
+    }
+
+    function formatMMSS(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    }
+
+    function broadcastState(payload) {
+      const msg = { type: 'DECK_STATE', index: currentIndex, theme: currentTheme, shotMode, ...payload, ts: Date.now() };
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(msg)); } catch {}
+      try { channel?.postMessage(msg); } catch {}
+      try {
+        if (window.opener && !window.opener.closed) {
+          window.opener.postMessage(msg, '*');
+        }
+      } catch {}
+      try {
+        if (presenterWin && !presenterWin.closed) {
+          presenterWin.postMessage(msg, '*');
+        }
+      } catch {}
+    }
+
+    function applyTheme(theme, silent = false) {
+      if (!['swiss', 'executive', 'editorial'].includes(theme)) return;
+      currentTheme = theme;
+      document.documentElement.setAttribute('data-theme', theme);
+      // Match default screenshot polarity to theme unless explicitly toggled
+      if (!silent) {
+        shotMode = theme === 'executive' ? 'dark' : 'light';
+      }
+      const vp = document.getElementById('deckViewport');
+      if (vp) vp.setAttribute('data-shot-mode', shotMode);
+
+      document.querySelectorAll('[data-theme-btn]').forEach((b) => b.classList.toggle('active', b.dataset.themeBtn === theme));
+      document.querySelectorAll('[data-p-theme]').forEach((b) => b.classList.toggle('primary', b.dataset.pTheme === theme));
+      document.querySelectorAll('[data-shot-btn]').forEach((b) => b.classList.toggle('active', b.dataset.shotBtn === shotMode));
+
+      if (!silent) broadcastState();
+    }
+
+    function applyShotMode(mode, silent = false) {
+      shotMode = mode === 'dark' ? 'dark' : 'light';
+      const vp = document.getElementById('deckViewport');
+      if (vp) vp.setAttribute('data-shot-mode', shotMode);
+      document.querySelectorAll('[data-shot-btn]').forEach((b) => b.classList.toggle('active', b.dataset.shotBtn === shotMode));
+      if (!silent) broadcastState();
+    }
+
+    function renderSlides() {
+      const slideEls = document.querySelectorAll('.slide');
+      slideEls.forEach((el, idx) => {
+        el.classList.toggle('is-active', idx === currentIndex);
+        el.classList.toggle('is-prev', idx < currentIndex);
+      });
+      const fill = document.getElementById('progressFill');
+      if (fill) fill.style.width = `${((currentIndex + 1) / SLIDES_META.length) * 100}%`;
+      const counter = document.getElementById('slideCounter');
+      if (counter) counter.textContent = `${currentIndex + 1} / ${SLIDES_META.length}`;
+      renderOverview();
+      renderPresenter();
+    }
+
+    function goToSlide(idx, silent = false) {
+      const next = clampIndex(idx);
+      if (next === currentIndex && !silent) return;
+      currentIndex = next;
+      renderSlides();
+      if (!silent) broadcastState();
+    }
+
+    function renderOverview() {
+      const grid = document.getElementById('overviewGrid');
+      if (!grid) return;
+      grid.innerHTML = SLIDES_META.map(
+        (m, i) => `
+        <button type="button" class="ov-tile${i === currentIndex ? ' current' : ''}" data-ov-idx="${i}">
+          <div class="ov-num">SLIDE ${String(i + 1).padStart(2, '0')}</div>
+          <div class="ov-title">${m.title}</div>
+          <div class="ov-time">${m.range} (${m.durationSec}s)</div>
+        </button>`,
+      ).join('');
+      grid.querySelectorAll('[data-ov-idx]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          goToSlide(Number(btn.dataset.ovIdx));
+          document.getElementById('overviewModal').classList.remove('open');
+        });
+      });
+    }
+
+    function renderPresenter() {
+      if (!isPresenter) return;
+      const cur = SLIDES_META[currentIndex];
+      const nxt = SLIDES_META[currentIndex + 1];
+      document.getElementById('pSlideNum').textContent = `${currentIndex + 1} / ${SLIDES_META.length}`;
+      document.getElementById('pCurTitle').textContent = cur.title;
+      document.getElementById('pCurTime').textContent = `Target slot: ${cur.range}  •  Suggested pace: ${cur.durationSec}s`;
+      document.getElementById('pCurSummary').textContent = cur.summary;
+      document.getElementById('pNextTitle').textContent = nxt ? nxt.title : 'End of Presentation';
+      document.getElementById('pNextTime').textContent = nxt ? nxt.range : 'Done';
+      document.getElementById('pNextSummary').textContent = nxt ? nxt.summary : 'Pause for Q&A and open thegymsaas.vercel.app for live walkthrough.';
+      document.getElementById('pNotes').textContent = cur.notes;
+      const words = cur.notes.trim().split(/\s+/).length;
+      document.getElementById('pWordCount').textContent = `${words} words · ~${Math.round(words / 2.4)}s read`;
+
+      const cuesEl = document.getElementById('pCues');
+      cuesEl.innerHTML = cur.cues.map((c) => `<div class="p-cue"><strong>▸</strong><span>${c}</span></div>`).join('');
+
+      const dots = document.getElementById('pDots');
+      dots.innerHTML = SLIDES_META.map(
+        (_, i) => `<button type="button" class="p-dot${i === currentIndex ? ' active' : ''}" data-p-dot="${i}">${i + 1}</button>`,
+      ).join('');
+      dots.querySelectorAll('[data-p-dot]').forEach((b) => {
+        b.addEventListener('click', () => goToSlide(Number(b.dataset.pDot)));
+      });
+    }
+
+    function showToast(text) {
+      const el = document.getElementById('toast');
+      el.textContent = text;
+      el.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove('show'), 3600);
+    }
+
+    function openPresenterView() {
+      const url = new URL(window.location.href);
+      url.searchParams.set('presenter', '1');
+      presenterWin = window.open(url.toString(), 'GymOsPresenterView', 'width=1160,height=740,menubar=no,toolbar=no,location=no');
+      if (!presenterWin) {
+        showToast('Popup blocked — allow popups for this file, then press P again.');
+        return;
+      }
+      setTimeout(() => broadcastState(), 350);
+    }
+
+    function handleIncomingSync(msg) {
+      if (!msg || msg.type !== 'DECK_STATE') return;
+      if (typeof msg.theme === 'string' && msg.theme !== currentTheme) {
+        applyTheme(msg.theme, true);
+      }
+      if (typeof msg.shotMode === 'string' && msg.shotMode !== shotMode) {
+        applyShotMode(msg.shotMode, true);
+      }
+      if (typeof msg.index === 'number' && msg.index !== currentIndex) {
+        goToSlide(msg.index, true);
+      }
+    }
+
+    window.addEventListener('message', (e) => handleIncomingSync(e.data));
+    channel?.addEventListener('message', (e) => handleIncomingSync(e.data));
+    window.addEventListener('storage', (e) => {
+      if (e.key === STORAGE_KEY && e.newValue) {
+        try { handleIncomingSync(JSON.parse(e.newValue)); } catch {}
+      }
+    });
+
+    // Wire mode
+    if (isPresenter) {
+      document.body.classList.add('is-presenter');
+      document.title = 'Presenter View — GYM OS (4Tech)';
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        if (saved) {
+          currentIndex = clampIndex(saved.index ?? 0);
+          currentTheme = saved.theme || 'swiss';
+          shotMode = saved.shotMode || 'light';
+        }
+      } catch {}
+
+      document.getElementById('pPrev').addEventListener('click', () => goToSlide(currentIndex - 1));
+      document.getElementById('pNext').addEventListener('click', () => goToSlide(currentIndex + 1));
+      document.querySelectorAll('[data-p-theme]').forEach((btn) => {
+        btn.addEventListener('click', () => applyTheme(btn.dataset.pTheme));
+      });
+
+      const clockEl = document.getElementById('pClock');
+      const paceEl = document.getElementById('pPace');
+      const toggleBtn = document.getElementById('pTimerToggle');
+      paceEl.textContent = `/ ${formatMMSS(TOTAL_TARGET_SEC)} target`;
+
+      toggleBtn.addEventListener('click', () => {
+        if (timerHandle) {
+          clearInterval(timerHandle);
+          timerHandle = null;
+          toggleBtn.textContent = 'Resume Timer';
+        } else {
+          timerHandle = setInterval(() => {
+            timerSec += 1;
+            clockEl.textContent = formatMMSS(timerSec);
+            clockEl.classList.toggle('over', timerSec > 420); // > 7:00
+          }, 1000);
+          toggleBtn.textContent = 'Pause Timer';
+        }
+      });
+      document.getElementById('pTimerReset').addEventListener('click', () => {
+        if (timerHandle) { clearInterval(timerHandle); timerHandle = null; }
+        timerSec = 0;
+        clockEl.textContent = '00:00';
+        clockEl.classList.remove('over');
+        toggleBtn.textContent = 'Start Timer';
+      });
+    } else {
+      // Audience bindings
+      document.getElementById('prevBtn').addEventListener('click', () => goToSlide(currentIndex - 1));
+      document.getElementById('nextBtn').addEventListener('click', () => goToSlide(currentIndex + 1));
+      document.getElementById('presenterBtn').addEventListener('click', openPresenterView);
+      document.getElementById('overviewBtn').addEventListener('click', () => {
+        renderOverview();
+        document.getElementById('overviewModal').classList.add('open');
+      });
+      document.getElementById('closeOverviewBtn').addEventListener('click', () => {
+        document.getElementById('overviewModal').classList.remove('open');
+      });
+      document.getElementById('overviewModal').addEventListener('click', (e) => {
+        if (e.target.id === 'overviewModal') e.currentTarget.classList.remove('open');
+      });
+      document.getElementById('fullscreenBtn').addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        } else {
+          document.exitFullscreen?.().catch(() => {});
+        }
+      });
+      document.querySelectorAll('[data-theme-btn]').forEach((btn) => {
+        btn.addEventListener('click', () => applyTheme(btn.dataset.themeBtn));
+      });
+      document.querySelectorAll('[data-shot-btn]').forEach((btn) => {
+        btn.addEventListener('click', () => applyShotMode(btn.dataset.shotBtn));
+      });
+    }
+
+    // Keyboard shortcuts (both windows)
+    document.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+        e.preventDefault();
+        goToSlide(currentIndex + 1);
+      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+        e.preventDefault();
+        goToSlide(currentIndex - 1);
+      } else if (e.key === 'Home') {
+        goToSlide(0);
+      } else if (e.key === 'End') {
+        goToSlide(SLIDES_META.length - 1);
+      } else if (e.key.toLowerCase() === 'p' && !isPresenter) {
+        openPresenterView();
+      } else if (e.key.toLowerCase() === 'g' && !isPresenter) {
+        document.getElementById('overviewModal').classList.toggle('open');
+      } else if (e.key === 'Escape' && !isPresenter) {
+        document.getElementById('overviewModal').classList.remove('open');
+      } else if (e.key.toLowerCase() === 'f' && !isPresenter) {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+        else document.exitFullscreen?.().catch(() => {});
+      } else if (e.key.toLowerCase() === 't') {
+        const order = ['swiss', 'executive', 'editorial'];
+        applyTheme(order[(order.indexOf(currentTheme) + 1) % order.length]);
+      }
+    });
+
+    // Touch swipe support on audience view
+    let touchStartX = null;
+    document.getElementById('deckViewport')?.addEventListener('touchstart', (e) => {
+      touchStartX = e.changedTouches[0]?.clientX ?? null;
+    }, { passive: true });
+    document.getElementById('deckViewport')?.addEventListener('touchend', (e) => {
+      if (touchStartX === null) return;
+      const dx = (e.changedTouches[0]?.clientX ?? touchStartX) - touchStartX;
+      if (Math.abs(dx) > 48) goToSlide(currentIndex + (dx < 0 ? 1 : -1));
+      touchStartX = null;
+    }, { passive: true });
+
+    applyTheme(currentTheme, true);
+    renderSlides();
+  </script>
+</body>
+</html>
