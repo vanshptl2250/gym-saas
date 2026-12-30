@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { IconShield } from './components/Icons';
 import { PageLoader } from './components/PageLoader';
 import { ToastRegion, type ToastMessage } from './components/ToastRegion';
+import { syncDocumentFavicon } from './lib/favicon';
 import { canAccessRoute, getRoleCapabilities } from './lib/permissions';
 import { navigateToPath, parseAppLocation, type ParsedLocation } from './lib/router';
 import { subscribeGymMutation } from './lib/sync';
@@ -521,6 +522,15 @@ export function App() {
     }
     document.title = session ? ROUTE_TITLES[effectiveRoute] : 'Sign in | GYM OS';
   }, [qrGymId, recoveryMode, locationState, session, workspacePrompt, effectiveRoute]);
+
+  useEffect(() => {
+    if (qrGymId) return;
+    if (locationState.area === 'desk' && session?.gym?.logo_url) {
+      syncDocumentFavicon(session.gym.logo_url);
+      return;
+    }
+    syncDocumentFavicon(null);
+  }, [qrGymId, locationState.area, session?.gym?.logo_url]);
 
   useEffect(() => {
     if (isStandaloneDesktopApp() && window.location.pathname === '/') {

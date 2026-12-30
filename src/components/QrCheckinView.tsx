@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { formatIndiaTime } from '../lib/date';
+import { syncDocumentFavicon } from '../lib/favicon';
 import { normalizePhoneInput } from '../lib/phone';
 import { gymService, ServiceError } from '../services/serviceManager';
 import type { QrCheckinResult, QrGymInfo, QrTrialVisitorResult } from '../types/domain';
@@ -29,6 +30,7 @@ export function QrCheckinView({ gymId }: QrCheckinViewProps) {
 
   useEffect(() => {
     document.title = gymInfo ? `${gymInfo.gym_name} | Check-in` : 'Member Check-in';
+    syncDocumentFavicon(gymInfo?.logo_url ?? null);
   }, [gymInfo]);
 
   useEffect(() => {
