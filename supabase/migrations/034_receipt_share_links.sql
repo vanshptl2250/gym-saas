@@ -18,7 +18,7 @@ create table if not exists public.receipt_share_links (
 alter table public.receipt_share_links enable row level security;
 
 revoke all on table public.receipt_share_links from anon;
-grant select, insert, update, delete on table public.receipt_share_links to authenticated;
+grant select, insert, update, delete on table public.receipt_share_links to authenticated, service_role;
 
 drop policy if exists "receipt_share_links_staff_select" on public.receipt_share_links;
 create policy "receipt_share_links_staff_select"
