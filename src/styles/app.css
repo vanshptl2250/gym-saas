@@ -3941,13 +3941,12 @@ progress.loading-spinner.loading-spinner-sm:indeterminate {
 }
 
 .invoice-foot-grid {
-  display: grid;
-  grid-template-columns: 1fr 190px;
-  gap: 1.25rem;
-  align-items: end;
+  display: flex;
+  justify-content: flex-end;
 }
 
 .invoice-sig-box {
+  inline-size: min(100%, 200px);
   text-align: center;
   padding-block-start: 1.5rem;
 }

@@ -99,7 +99,14 @@ export function ReceiptDialog({ payment, gym, onClose }: ReceiptDialogProps) {
 
     try {
       const { pdfBytes } = await generateReceiptPdfAttachment(payment, gym);
-      const pdfUrl = await gymService.uploadReceiptPdfAndGetLink?.(payment.id, pdfBytes);
+      const pdfUrl = await gymService.uploadReceiptPdfAndGetLink?.(
+        {
+          paymentId: payment.id,
+          memberCode: payment.member_code,
+          receiptNumber: payment.receipt_number,
+        },
+        pdfBytes,
+      );
       if (!pdfUrl) {
         throw new Error('Unable to generate receipt PDF link right now.');
       }
@@ -388,9 +395,6 @@ export function ReceiptDialog({ payment, gym, onClose }: ReceiptDialogProps) {
             </div>
 
             <div className="invoice-foot-grid">
-              <div className="receipt-disclaimer" style={{ marginBlockStart: 0 }}>
-                {docData.disclaimer}
-              </div>
               <div className="invoice-sig-box">
                 <div className="invoice-sig-line">Authorized Signature</div>
                 <div className="invoice-sig-sub">FIT SYNC · GYM OS Desk</div>

@@ -125,12 +125,12 @@ export const gymService: GymDataService = {
     }
     return svc.removeGymLogo();
   },
-  uploadReceiptPdfAndGetLink: (paymentId, pdfBytes) => {
+  uploadReceiptPdfAndGetLink: (input, pdfBytes) => {
     const svc = getActiveService();
     if (!svc.uploadReceiptPdfAndGetLink) {
       throw new ServiceError('VALIDATION', 'Receipt PDF sharing is unavailable.');
     }
-    return svc.uploadReceiptPdfAndGetLink(paymentId, pdfBytes);
+    return svc.uploadReceiptPdfAndGetLink(input, pdfBytes);
   },
   createStaffAccount: (input) => {
     const svc = getActiveService();

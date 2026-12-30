@@ -67,6 +67,10 @@
     {
       "source": "/checkin",
       "destination": "/index.html"
+    },
+    {
+      "source": "/receipt/:gym/:member/:invoice",
+      "destination": "/api/receipt?gym=:gym&member=:member&invoice=:invoice"
     }
   ]
 }

@@ -32,7 +32,6 @@ export interface ReceiptDocumentData {
   rows: ReceiptRowData[];
   totalLabel: string;
   totalAmount: string;
-  disclaimer: string;
 }
 
 /** Builds structured, UI-aligned invoice/receipt fields shared across PDF, print HTML, and preview views. */
@@ -100,8 +99,6 @@ export function buildReceiptDocumentData(payment: PaymentView, gym: GymTenant): 
     rows,
     totalLabel: isReversal ? 'Reversed Amount' : 'Amount Received',
     totalAmount: formatInrFromPaise(payment.amount_paise, { showDecimals: 'always' }),
-    disclaimer:
-      'Manual reception entry only — not payment gateway verified. Keep this invoice for desk reconciliation.',
   };
 }
 
@@ -595,29 +592,8 @@ export function renderReceiptToCanvas(
   ctx.font = '800 28px "JetBrains Mono", Consolas, monospace';
   ctx.fillText(data.totalAmount, rightX - 20, y + 37);
 
-  // Bottom anchored section: Disclaimer left + Signature right
-  ctx.font = '500 18px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
-  const disclaimerW = contentW - 360;
-  const disclaimerLines = wrapCanvasText(ctx, data.disclaimer, disclaimerW - 44);
-  const disclaimerH = Math.max(92, 36 + disclaimerLines.length * 26);
+  // Bottom anchored section: Signature aligned cleanly on the right
   const footerBlockY = canvasHeight - 230;
-
-  drawRoundedRect(ctx, padX, footerBlockY, disclaimerW, disclaimerH, 10);
-  ctx.fillStyle = '#fefce8';
-  ctx.fill();
-  ctx.strokeStyle = '#fcd34d';
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-
-  ctx.textAlign = 'start';
-  ctx.textBaseline = 'top';
-  ctx.fillStyle = '#78350f';
-  ctx.font = '600 17px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
-  disclaimerLines.forEach((line, idx) => {
-    ctx.fillText(line, padX + 22, footerBlockY + 20 + idx * 26);
-  });
-
-  // Signature block on right
   const sigW = 280;
   const sigX = rightX - sigW;
   const sigLineY = footerBlockY + 54;
@@ -879,22 +855,11 @@ export function printReceiptInCleanFrame(payment: PaymentView, gym: GymTenant): 
     }
     table.totals tr.grand td:last-child { color: ${data.isReversal ? '#dc2626' : '#09090b'}; }
     .foot-grid {
-      display: grid;
-      grid-template-columns: 1fr 200px;
-      gap: 24px;
-      align-items: end;
+      display: flex;
+      justify-content: flex-end;
       margin-top: 28px;
     }
-    .disclaimer {
-      padding: 10px 12px;
-      border-radius: 6px;
-      background: #fefce8;
-      border: 1px solid #fcd34d;
-      font-size: 11px;
-      color: #78350f;
-      line-height: 1.45;
-    }
-    .sig-box { text-align: center; padding-top: 32px; }
+    .sig-box { width: 210px; text-align: center; padding-top: 32px; }
     .sig-line { border-top: 1px solid #52525b; padding-top: 6px; font-size: 11px; font-weight: 700; color: #3f3f46; }
     .sig-sub { font-size: 10px; color: #71717a; margin-top: 2px; }
     .micro-foot {
@@ -1070,9 +1035,6 @@ export function printReceiptInCleanFrame(payment: PaymentView, gym: GymTenant): 
 
   const footGrid = doc.createElement('div');
   footGrid.className = 'foot-grid';
-  const disclaimerEl = doc.createElement('div');
-  disclaimerEl.className = 'disclaimer';
-  disclaimerEl.textContent = data.disclaimer;
   const sigBox = doc.createElement('div');
   sigBox.className = 'sig-box';
   const sigLine = doc.createElement('div');
@@ -1082,7 +1044,7 @@ export function printReceiptInCleanFrame(payment: PaymentView, gym: GymTenant): 
   sigSub.className = 'sig-sub';
   sigSub.textContent = 'FIT SYNC · GYM OS Desk';
   sigBox.append(sigLine, sigSub);
-  footGrid.append(disclaimerEl, sigBox);
+  footGrid.append(sigBox);
 
   const microFoot = doc.createElement('div');
   microFoot.className = 'micro-foot';

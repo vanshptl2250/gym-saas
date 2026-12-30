@@ -2331,7 +2331,11 @@ export class SupabaseGymService implements GymDataService {
   }
 
   async uploadReceiptPdfAndGetLink(
-    paymentId: string,
+    input: {
+      paymentId: string;
+      memberCode: string;
+      receiptNumber: string;
+    },
     pdfBytes: Uint8Array<ArrayBuffer>,
   ): Promise<string> {
     const { gym, user } = await this.requireContext();
@@ -2340,7 +2344,18 @@ export class SupabaseGymService implements GymDataService {
       'Only a Gym Owner or Branch Manager can share PDF receipt links.',
     );
 
-    const safePaymentId = paymentId.replace(/[^a-zA-Z0-9_-]/g, '');
+    const safePaymentId = input.paymentId.replace(/[^a-zA-Z0-9_-]/g, '');
+    const baseGymSlug =
+      gym.name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 64) || 'gym';
+    const safeMemberCode = input.memberCode.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40) || '0';
+    const safeInvoiceNo =
+      input.receiptNumber.replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) ||
+      safePaymentId;
+
     if (!safePaymentId) {
       throw new ServiceError('VALIDATION', 'Invalid payment identifier for PDF receipt.');
     }
@@ -2362,20 +2377,39 @@ export class SupabaseGymService implements GymDataService {
       );
     }
 
-    // 1-year signed URL (no directory listing or anonymous bucket read required).
-    const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365;
-    const { data: signedData, error: signErr } = await bucket.createSignedUrl(
-      objectPath,
-      ONE_YEAR_SECONDS,
-    );
-    if (signErr || !signedData?.signedUrl) {
-      throw new ServiceError(
-        'VALIDATION',
-        signErr?.message || 'Uploaded PDF but could not generate shareable link.',
+    // Store clean short link mapping (<gym-name>/<member-id>/<invoice>).
+    // Retry with short gym ID suffix if another gym shares the exact same name+member+invoice.
+    let finalGymSlug = baseGymSlug;
+    let saved = false;
+    for (const candidateSlug of [baseGymSlug, `${baseGymSlug}-${gym.id.slice(0, 4)}`]) {
+      const { error: mapErr } = await sb.from('receipt_share_links').upsert(
+        {
+          gym_id: gym.id,
+          payment_id: input.paymentId,
+          gym_slug: candidateSlug,
+          member_code: safeMemberCode,
+          receipt_number: safeInvoiceNo,
+          storage_path: objectPath,
+        },
+        { onConflict: 'payment_id' },
       );
+      if (!mapErr) {
+        finalGymSlug = candidateSlug;
+        saved = true;
+        break;
+      }
+      if (mapErr.code !== '23505') {
+        throw mapPgError(mapErr, 'Uploaded PDF but could not create short receipt link.');
+      }
     }
 
-    return signedData.signedUrl;
+    if (!saved) {
+      throw new ServiceError('CONFLICT', 'Could not create a unique short receipt link.');
+    }
+
+    const envOrigin = (import.meta.env.VITE_PUBLIC_APP_URL as string | undefined)?.trim();
+    const origin = (envOrigin || window.location.origin).replace(/\/+$/, '');
+    return `${origin}/receipt/${encodeURIComponent(finalGymSlug)}/${encodeURIComponent(safeMemberCode)}/${encodeURIComponent(safeInvoiceNo)}`;
   }
 
   async createStaffAccount(input: {

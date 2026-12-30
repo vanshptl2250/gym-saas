@@ -172,7 +172,11 @@ export interface GymDataService {
   uploadGymLogo?(file: File): Promise<GymTenant>;
   removeGymLogo?(): Promise<GymTenant>;
   uploadReceiptPdfAndGetLink?(
-    paymentId: string,
+    input: {
+      paymentId: string;
+      memberCode: string;
+      receiptNumber: string;
+    },
     pdfBytes: Uint8Array<ArrayBuffer>,
   ): Promise<string>;
   createStaffAccount?(input: {

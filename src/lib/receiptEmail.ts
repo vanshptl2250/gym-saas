@@ -64,8 +64,6 @@ export function buildReceiptEmailDraft(
       ? ['', 'View / Download Receipt PDF:', cleanPdfUrl]
       : []),
     '',
-    data.disclaimer,
-    '',
     `— ${data.gymName}`,
     data.gymSubline,
   ];
@@ -113,9 +111,6 @@ export function buildReceiptEmailDraft(
     </p>`
         : ''
     }
-    <p style="margin:14px 0 0;padding:10px 12px;border-radius:8px;background:#fef3c7;border:1px solid #fcd34d;font-size:12px;color:#78350f;">
-      ${escapeHtml(data.disclaimer)}
-    </p>
   </div>`.trim();
 
   const cleanRecipient = recipientEmail.trim();
