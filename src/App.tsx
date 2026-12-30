@@ -961,6 +961,9 @@ export function App() {
                 onOpenStaffManagement={caps.manageStaff ? () => setRoute('staff') : undefined}
                 onOpenUpgrade={() => setRoute('subscription')}
                 onNotify={pushToast}
+                onGymUpdated={(updatedGym) =>
+                  setSession((prev) => (prev ? { ...prev, gym: updatedGym } : prev))
+                }
                 onDataMutated={() => bumpRefresh(true)}
               />
             ) : null}

@@ -3805,10 +3805,17 @@ img[src*='fitsync-logo.png']:not(.brand-logo-img-custom):not(.auth-visual-logo) 
   }
 }
 
-/* Keep printed A4 receipt & QR poster white-paper logo crisp dark regardless of app theme */
-.receipt-print-area img[src*='fitsync-logo.png'],
-.qr-poster-card img[src*='fitsync-logo.png'] {
+/* Keep always-white QR poster & Settings white logo box crisp dark in both themes.
+   The in-app receipt modal adapts to Light (black) & Dark (white) and forces black when printing. */
+.qr-poster-card img[src*='fitsync-logo.png'],
+.gym-logo-preview-box img[src*='fitsync-logo.png'] {
   filter: brightness(0) !important;
+}
+
+@media print {
+  .receipt-print-area img[src*='fitsync-logo.png'] {
+    filter: brightness(0) !important;
+  }
 }
 
 /* Keep auth photo panel logo always crisp white */

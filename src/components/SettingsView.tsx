@@ -23,6 +23,7 @@ interface SettingsViewProps {
   onOpenStaffManagement?: () => void;
   onOpenUpgrade?: () => void;
   onNotify: (tone: 'success' | 'error' | 'info', text: string) => void;
+  onGymUpdated?: (gym: GymTenant) => void;
   onDataMutated: () => void;
 }
 
@@ -32,6 +33,7 @@ export function SettingsView({
   onOpenStaffManagement,
   onOpenUpgrade,
   onNotify,
+  onGymUpdated,
   onDataMutated,
 }: SettingsViewProps) {
   const [gym, setGym] = useState<GymTenant | null>(null);
@@ -107,7 +109,8 @@ export function SettingsView({
       const updated = await gymService.uploadGymLogo?.(file);
       if (updated) {
         setGym(updated);
-        onNotify('success', 'Gym logo updated across desk, invoices, and QR check-in.');
+        onGymUpdated?.(updated);
+        onNotify('success', 'Gym logo updated across desk, invoices, QR check-in, and browser tab.');
         onDataMutated();
       }
     } catch (err) {
@@ -124,6 +127,7 @@ export function SettingsView({
       const updated = await gymService.removeGymLogo?.();
       if (updated) {
         setGym(updated);
+        onGymUpdated?.(updated);
         onNotify('success', 'Custom logo removed. Using default logo.');
         onDataMutated();
       }
@@ -144,13 +148,17 @@ export function SettingsView({
     }
     setSaving(true);
     try {
-      await gymService.updateGymSettings({
+      const updated = await gymService.updateGymSettings({
         name,
         city: formatGymLocation(location.city, location.state, location.country),
         phone: phoneCheck.digits10,
         phone_country_code: phoneCheck.countryCode,
         duplicate_checkin_rule: 'block_same_day',
       });
+      if (updated) {
+        setGym(updated);
+        onGymUpdated?.(updated);
+      }
       onNotify('success', 'Gym profile updated.');
       onDataMutated();
     } catch (err) {
