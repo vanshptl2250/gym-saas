@@ -260,12 +260,16 @@ async function loadBrandLogoBestEffort(
   customLogoUrl?: string | null,
 ): Promise<{ img: HTMLImageElement; isCustom: boolean } | null> {
   if (customLogoUrl) {
-    const customImg = await loadSingleImage(customLogoUrl, true, 2500);
+    const customImg = await loadSingleImage(customLogoUrl, true, 3000);
     if (customImg) {
       return { img: customImg, isCustom: true };
     }
   }
-  const fallbackImg = await loadSingleImage('/images/fitsync-logo.png', false, 600);
+  const fallbackSrc =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/images/fitsync-logo.png`
+      : '/images/fitsync-logo.png';
+  const fallbackImg = await loadSingleImage(fallbackSrc, false, 2000);
   return fallbackImg ? { img: fallbackImg, isCustom: false } : null;
 }
 
@@ -311,23 +315,22 @@ export function renderReceiptToCanvas(
 
   let y = padTop + 26;
 
-  // Header Left: Optional brand logo + Gym Name + Subline
-  if (logoImg) {
-    if (isCustomLogo && logoImg.naturalWidth > 0 && logoImg.naturalHeight > 0) {
-      const maxW = 148;
-      const maxH = 60;
-      const scale = Math.min(maxW / logoImg.naturalWidth, maxH / logoImg.naturalHeight);
-      const drawW = Math.max(1, Math.round(logoImg.naturalWidth * scale));
-      const drawH = Math.max(1, Math.round(logoImg.naturalHeight * scale));
+  // Header Left: Brand logo (custom Pro/Enterprise logo or full monochrome FitSync logo) + Gym Name + Subline
+  if (logoImg && logoImg.naturalWidth > 0 && logoImg.naturalHeight > 0) {
+    const maxW = isCustomLogo ? 148 : 136;
+    const maxH = isCustomLogo ? 60 : 56;
+    const scale = Math.min(maxW / logoImg.naturalWidth, maxH / logoImg.naturalHeight);
+    const drawW = Math.max(1, Math.round(logoImg.naturalWidth * scale));
+    const drawH = Math.max(1, Math.round(logoImg.naturalHeight * scale));
+    if (isCustomLogo) {
       ctx.drawImage(logoImg, padX, y, drawW, drawH);
-      y += drawH + 16;
     } else {
       ctx.save();
       ctx.filter = 'brightness(0)';
-      ctx.drawImage(logoImg, 40, 340, 944, 440, padX, y, 112, 52);
+      ctx.drawImage(logoImg, padX, y, drawW, drawH);
       ctx.restore();
-      y += 66;
     }
+    y += drawH + 14;
   }
   ctx.textAlign = 'start';
   ctx.textBaseline = 'top';
@@ -913,16 +916,27 @@ export function printReceiptInCleanFrame(payment: PaymentView, gym: GymTenant): 
 
   const headLeft = doc.createElement('div');
   headLeft.className = 'head-brand';
-  let logoToWait: HTMLImageElement | null = null;
-  if (data.gymLogoUrl) {
-    const logoEl = doc.createElement('img');
-    logoEl.className = 'head-logo';
-    logoEl.alt = `${data.gymName} logo`;
+  const defaultLogoUrl = `${window.location.origin}/images/fitsync-logo.png`;
+  const logoSrc = data.gymLogoUrl || defaultLogoUrl;
+  const logoEl = doc.createElement('img');
+  logoEl.className = 'head-logo';
+  logoEl.alt = `${data.gymName} logo`;
+  if (/^https?:\/\//i.test(logoSrc) && !logoSrc.startsWith(window.location.origin)) {
     logoEl.crossOrigin = 'anonymous';
-    logoEl.src = data.gymLogoUrl;
-    headLeft.appendChild(logoEl);
-    if (!logoEl.complete) logoToWait = logoEl;
   }
+  logoEl.addEventListener(
+    'error',
+    () => {
+      if (logoEl.getAttribute('src') !== defaultLogoUrl) {
+        logoEl.removeAttribute('crossorigin');
+        logoEl.src = defaultLogoUrl;
+      }
+    },
+    { once: true },
+  );
+  logoEl.src = logoSrc;
+  headLeft.appendChild(logoEl);
+  const logoToWait: HTMLImageElement | null = logoEl.complete ? null : logoEl;
   const headBrandText = doc.createElement('div');
   const gymNameEl = doc.createElement('div');
   gymNameEl.className = 'gym-name';
@@ -1094,9 +1108,13 @@ export function printReceiptInCleanFrame(payment: PaymentView, gym: GymTenant): 
       window.clearTimeout(waitTimer);
       triggerPrint();
     };
-    const waitTimer = window.setTimeout(once, 800);
+    const waitTimer = window.setTimeout(once, 2500);
     logoToWait.addEventListener('load', once, { once: true });
-    logoToWait.addEventListener('error', once, { once: true });
+    logoToWait.addEventListener('error', () => {
+      if (logoToWait.getAttribute('src') === defaultLogoUrl) {
+        once();
+      }
+    });
     return true;
   }
   try {

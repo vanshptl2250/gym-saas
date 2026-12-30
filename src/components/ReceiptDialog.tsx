@@ -22,6 +22,7 @@ interface ReceiptDialogProps {
 export function ReceiptDialog({ payment, gym, onClose }: ReceiptDialogProps) {
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
+  const [logoFailed, setLogoFailed] = useState(false);
 
   const [emailPanelOpen, setEmailPanelOpen] = useState(false);
   const [recipientEmail, setRecipientEmail] = useState('');
@@ -33,11 +34,12 @@ export function ReceiptDialog({ payment, gym, onClose }: ReceiptDialogProps) {
 
   useEffect(() => {
     setPdfError(null);
+    setLogoFailed(false);
     setEmailPanelOpen(false);
     setRecipientEmail(payment?.member_email ?? '');
     setSendingEmail(false);
     setEmailStatus(null);
-  }, [payment?.id, payment?.member_email]);
+  }, [payment?.id, payment?.member_email, gym.logo_url]);
 
   const docData = payment ? buildReceiptDocumentData(payment, gym) : null;
 
@@ -195,9 +197,14 @@ export function ReceiptDialog({ payment, gym, onClose }: ReceiptDialogProps) {
             <div className="invoice-head">
               <div className="invoice-head-brand">
                 <img
-                  src={docData.gymLogoUrl || '/images/fitsync-logo.png'}
+                  src={!logoFailed && docData.gymLogoUrl ? docData.gymLogoUrl : '/images/fitsync-logo.png'}
                   alt={`${docData.gymName} logo`}
-                  className={docData.gymLogoUrl ? 'invoice-logo-custom' : 'invoice-logo-default'}
+                  className={!logoFailed && docData.gymLogoUrl ? 'invoice-logo-custom' : 'invoice-logo-default'}
+                  onError={() => {
+                    if (!logoFailed && docData.gymLogoUrl) {
+                      setLogoFailed(true);
+                    }
+                  }}
                 />
                 <div>
                   <div className="invoice-gym-name">{docData.gymName}</div>

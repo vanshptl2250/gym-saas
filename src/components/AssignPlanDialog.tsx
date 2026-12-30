@@ -8,13 +8,6 @@ import {
 } from '../lib/date';
 import { formatInrFromPaise, paiseToInputString, parseInrToPaise } from '../lib/money';
 import { getRoleCapabilities } from '../lib/permissions';
-import { formatPhoneDisplay } from '../lib/phone';
-import {
-  buildRenewalEmailDraft,
-  isValidEmailAddress,
-  openGmailCompose,
-} from '../lib/receiptEmail';
-import { downloadReceiptPdf } from '../lib/receiptPdf';
 import { gymService, ServiceError } from '../services/serviceManager';
 import type { GymTenant, MemberSummary, MembershipPlan, PaymentMethod, UserRole } from '../types/domain';
 import { ModalDialog } from './ModalDialog';
@@ -33,7 +26,6 @@ interface AssignMembershipDialogProps {
 export function AssignMembershipDialog({
   open,
   userRole,
-  gym,
   member,
   onOpenProfileInstead,
   onClose,
@@ -56,7 +48,6 @@ export function AssignMembershipDialog({
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [sendEmailOnAssign, setSendEmailOnAssign] = useState(true);
   const amountErrorId = useId();
 
   useEffect(() => {
@@ -93,7 +84,6 @@ export function AssignMembershipDialog({
       });
 
     setCollectNow(canRecordPayment);
-    setSendEmailOnAssign(Boolean(member.email && isValidEmailAddress(member.email)));
     setMethod('upi');
     setReference('');
     setNotes('');
@@ -157,57 +147,14 @@ export function AssignMembershipDialog({
 
     setSaving(true);
     try {
-      const assignedMembership = await gymService.assignOrRenewMembership({
+      await gymService.assignOrRenewMembership({
         member_id: member.id,
         plan_id: selectedPlan.id,
         start_date: startDate,
         initial_payment: initialPaymentPayload,
       });
 
-      let downloadedFilename: string | null = null;
-      if (initialPaymentPayload && gym) {
-        try {
-          const detail = await gymService.getMemberDetail(member.id);
-          const matchedPayment =
-            detail.payments.find(
-              (p) => p.entry_type === 'payment' && p.membership_id === assignedMembership.id,
-            ) ?? detail.payments.find((p) => p.entry_type === 'payment');
-          if (matchedPayment) {
-            downloadedFilename = await downloadReceiptPdf(matchedPayment, gym);
-          }
-        } catch {
-          // Non-fatal: assignment succeeded even if automatic PDF download failed.
-        }
-      }
-
-      let emailNotice: string | undefined;
-      const recipientEmail = member.email?.trim().toLowerCase() ?? '';
-      if (sendEmailOnAssign && isValidEmailAddress(recipientEmail)) {
-        const endDateIso = calculateMembershipEndDate(startDate, selectedPlan.duration_days);
-        const draft = buildRenewalEmailDraft({
-          memberName: member.full_name,
-          memberEmail: recipientEmail,
-          gymName: gym?.name ?? 'GYM OS',
-          gymCity: gym?.city ?? 'India',
-          gymPhone: gym ? formatPhoneDisplay(gym.phone, gym.phone_country_code) : '',
-          planName: selectedPlan.name,
-          startDateLabel: formatIndiaDate(startDate),
-          endDateLabel: formatIndiaDate(endDateIso),
-          isRenewal: Boolean(member.latest_membership),
-          paidAmountLabel: initialPaymentPayload
-            ? formatInrFromPaise(initialPaymentPayload.amount_paise, { showDecimals: 'always' })
-            : undefined,
-        });
-
-        openGmailCompose(draft.gmailComposeUrl);
-        emailNotice = downloadedFilename
-          ? `Receipt PDF (${downloadedFilename}) downloaded and Gmail opened with ${recipientEmail} pre-filled.`
-          : `Gmail opened with ${recipientEmail} pre-filled — click Send to deliver the confirmation.`;
-      } else if (downloadedFilename) {
-        emailNotice = `Receipt PDF (${downloadedFilename}) downloaded.`;
-      }
-
-      onAssigned(emailNotice);
+      onAssigned();
     } catch (err) {
       setError(err instanceof ServiceError ? err.message : 'Unable to assign membership.');
     } finally {
@@ -410,20 +357,6 @@ export function AssignMembershipDialog({
               )}
             </>
           )}
-
-          {member.email && isValidEmailAddress(member.email) ? (
-            <label className="radio-option">
-              <input
-                type="checkbox"
-                checked={sendEmailOnAssign}
-                onChange={(e) => setSendEmailOnAssign(e.target.checked)}
-              />
-              <span>
-                Open Gmail to send {member.latest_membership ? 'renewal' : 'activation'} confirmation to{' '}
-                <strong>{member.email}</strong>
-              </span>
-            </label>
-          ) : null}
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.625rem', flexWrap: 'wrap' }}>
             {onOpenProfileInstead ? (
