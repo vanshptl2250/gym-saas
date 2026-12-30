@@ -59,6 +59,21 @@ test('buildReceiptEmailDraft formats receipt email text, HTML escaping, and mail
     ),
     true,
   );
+
+  const withLink = buildReceiptEmailDraft(
+    payment,
+    gym,
+    'aarav@example.com',
+    'https://example.supabase.co/storage/v1/object/sign/receipt-pdfs/g/r.pdf?token=abc&x=1',
+  );
+  assert.equal(
+    withLink.textBody.includes(
+      'https://example.supabase.co/storage/v1/object/sign/receipt-pdfs/g/r.pdf?token=abc&x=1',
+    ),
+    true,
+  );
+  assert.equal(withLink.htmlBody.includes('View / Download Receipt PDF'), true);
+  assert.equal(withLink.htmlBody.includes('token=abc&amp;x=1'), true);
 });
 
 test('buildRenewalEmailDraft formats renewal confirmation text, HTML escaping, and mailto link', () => {

@@ -2330,6 +2330,54 @@ export class SupabaseGymService implements GymDataService {
     return updatedGym;
   }
 
+  async uploadReceiptPdfAndGetLink(
+    paymentId: string,
+    pdfBytes: Uint8Array<ArrayBuffer>,
+  ): Promise<string> {
+    const { gym, user } = await this.requireContext();
+    this.requireCapability(
+      getRoleCapabilities(user.role).viewFinancials,
+      'Only a Gym Owner or Branch Manager can share PDF receipt links.',
+    );
+
+    const safePaymentId = paymentId.replace(/[^a-zA-Z0-9_-]/g, '');
+    if (!safePaymentId) {
+      throw new ServiceError('VALIDATION', 'Invalid payment identifier for PDF receipt.');
+    }
+
+    const sb = this.client();
+    const bucket = sb.storage.from('receipt-pdfs');
+    const objectPath = `${gym.id}/receipt-${safePaymentId}.pdf`;
+    const pdfBlob = new Blob([pdfBytes], { type: 'application/pdf' });
+
+    const { error: uploadErr } = await bucket.upload(objectPath, pdfBlob, {
+      contentType: 'application/pdf',
+      cacheControl: '3600',
+      upsert: true,
+    });
+    if (uploadErr) {
+      throw new ServiceError(
+        'VALIDATION',
+        uploadErr.message || 'Unable to upload receipt PDF to secure storage.',
+      );
+    }
+
+    // 1-year signed URL (no directory listing or anonymous bucket read required).
+    const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365;
+    const { data: signedData, error: signErr } = await bucket.createSignedUrl(
+      objectPath,
+      ONE_YEAR_SECONDS,
+    );
+    if (signErr || !signedData?.signedUrl) {
+      throw new ServiceError(
+        'VALIDATION',
+        signErr?.message || 'Uploaded PDF but could not generate shareable link.',
+      );
+    }
+
+    return signedData.signedUrl;
+  }
+
   async createStaffAccount(input: {
     full_name: string;
     email: string;

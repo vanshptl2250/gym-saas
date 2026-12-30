@@ -1,15 +1,17 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useId, useState, type FormEvent } from 'react';
 import {
   buildReceiptEmailDraft,
   isValidEmailAddress,
-  openGmailCompose,
 } from '../lib/receiptEmail';
 import {
   buildReceiptDocumentData,
   downloadReceiptPdf,
+  generateReceiptPdfAttachment,
   printReceiptInCleanFrame,
 } from '../lib/receiptPdf';
+import { gymService, ServiceError } from '../services/serviceManager';
 import type { GymTenant, PaymentView } from '../types/domain';
+import { CopyButton } from './CopyButton';
 import { IconDownload, IconPrinter } from './Icons';
 import { ModalDialog } from './ModalDialog';
 
@@ -28,9 +30,12 @@ export function ReceiptDialog({ payment, gym, onClose }: ReceiptDialogProps) {
   const [recipientEmail, setRecipientEmail] = useState('');
   const [sendingEmail, setSendingEmail] = useState(false);
   const [emailStatus, setEmailStatus] = useState<{
-    tone: 'error';
+    tone: 'error' | 'info';
     text: string;
+    gmailUrl?: string;
+    pdfUrl?: string;
   } | null>(null);
+  const pdfLinkTargetId = useId();
 
   useEffect(() => {
     setPdfError(null);
@@ -76,17 +81,57 @@ export function ReceiptDialog({ payment, gym, onClose }: ReceiptDialogProps) {
 
     setSendingEmail(true);
     setEmailStatus(null);
-    const draft = buildReceiptEmailDraft(payment, gym, cleanEmail);
 
-    // Open Gmail synchronously inside the click/submit gesture so popup blockers allow it.
-    openGmailCompose(draft.gmailComposeUrl);
+    // Pre-open a blank tab synchronously inside the click gesture so popup blockers allow Gmail
+    // once the receipt PDF link finishes uploading.
+    let popup: Window | null = null;
+    try {
+      popup = window.open('', '_blank');
+      if (popup) {
+        popup.document.title = 'Preparing Gmail receipt…';
+        popup.document.body.innerHTML =
+          '<div style="font-family:system-ui,-apple-system,sans-serif;min-height:90vh;display:grid;place-items:center;color:#09090b;">' +
+          '<p style="font-size:15px;font-weight:600;">Generating PDF receipt link and opening Gmail…</p></div>';
+      }
+    } catch {
+      popup = null;
+    }
 
     try {
-      await downloadReceiptPdf(payment, gym);
+      const { pdfBytes } = await generateReceiptPdfAttachment(payment, gym);
+      const pdfUrl = await gymService.uploadReceiptPdfAndGetLink?.(payment.id, pdfBytes);
+      if (!pdfUrl) {
+        throw new Error('Unable to generate receipt PDF link right now.');
+      }
+
+      const draft = buildReceiptEmailDraft(payment, gym, cleanEmail, pdfUrl);
+
+      if (popup && !popup.closed) {
+        popup.opener = null;
+        popup.location.replace(draft.gmailComposeUrl);
+        setEmailStatus({
+          tone: 'info',
+          text: `Gmail opened for ${cleanEmail} with the PDF receipt link attached — just click Send.`,
+          pdfUrl,
+        });
+      } else {
+        setEmailStatus({
+          tone: 'info',
+          text: `PDF receipt link ready for ${cleanEmail}. Your browser blocked the popup — click below to open Gmail and hit Send.`,
+          gmailUrl: draft.gmailComposeUrl,
+          pdfUrl,
+        });
+      }
     } catch (err) {
+      if (popup && !popup.closed) {
+        popup.close();
+      }
       setEmailStatus({
         tone: 'error',
-        text: err instanceof Error ? err.message : 'Unable to download receipt PDF right now.',
+        text:
+          err instanceof ServiceError || err instanceof Error
+            ? err.message
+            : 'Unable to prepare PDF receipt link right now.',
       });
     } finally {
       setSendingEmail(false);
@@ -172,18 +217,52 @@ export function ReceiptDialog({ payment, gym, onClose }: ReceiptDialogProps) {
                     }}
                   />
                   <button type="submit" className="btn btn-primary btn-sm" disabled={sendingEmail}>
-                    {sendingEmail ? 'Preparing PDF…' : 'Open in Gmail + PDF'}
+                    {sendingEmail ? 'Generating link…' : 'Open in Gmail'}
                   </button>
                 </div>
                 <span className="field-hint">
                   {payment?.member_email
-                    ? 'Downloads the receipt PDF and opens Gmail with To, Subject, and summary ready.'
-                    : 'No email saved on this member profile yet — enter one above to open Gmail and download the PDF.'}
+                    ? 'Generates a direct PDF receipt link and opens Gmail with To, Subject, summary, and the link ready — just click Send.'
+                    : 'No email saved on this member profile yet — enter one above to open Gmail with the direct PDF receipt link.'}
                 </span>
               </div>
               {emailStatus ? (
-                <div className="alert alert-error" role="alert">
+                <div
+                  className={`alert ${emailStatus.tone === 'error' ? 'alert-error' : 'alert-info'}`}
+                  role={emailStatus.tone === 'error' ? 'alert' : 'status'}
+                  style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '0.55rem' }}
+                >
                   <span>{emailStatus.text}</span>
+                  {emailStatus.gmailUrl || emailStatus.pdfUrl ? (
+                    <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                      {emailStatus.gmailUrl ? (
+                        <a
+                          href={emailStatus.gmailUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="btn btn-primary btn-sm"
+                        >
+                          Open Gmail
+                        </a>
+                      ) : null}
+                      {emailStatus.pdfUrl ? (
+                        <>
+                          <a
+                            href={emailStatus.pdfUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="btn btn-secondary btn-sm"
+                          >
+                            Preview PDF Link
+                          </a>
+                          <span id={pdfLinkTargetId} className="visually-hidden">
+                            {emailStatus.pdfUrl}
+                          </span>
+                          <CopyButton targetId={pdfLinkTargetId} label="Copy PDF Link" />
+                        </>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
             </form>

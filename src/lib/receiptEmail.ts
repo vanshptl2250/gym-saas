@@ -42,9 +42,11 @@ export function buildReceiptEmailDraft(
   payment: PaymentView,
   gym: GymTenant,
   recipientEmail: string,
+  receiptPdfUrl?: string | null,
 ): ReceiptEmailDraft {
   const data = buildReceiptDocumentData(payment, gym);
   const subject = `${data.title} ${data.receiptNumber} — ${data.gymName}`;
+  const cleanPdfUrl = receiptPdfUrl?.trim() ?? '';
 
   const textLines = [
     `Hello ${payment.member_name},`,
@@ -58,6 +60,9 @@ export function buildReceiptEmailDraft(
     ...data.rows.map((row) => `${row.label}: ${row.value}`),
     '',
     `${data.totalLabel}: ${data.totalAmount}`,
+    ...(cleanPdfUrl
+      ? ['', 'View / Download Receipt PDF:', cleanPdfUrl]
+      : []),
     '',
     data.disclaimer,
     '',
@@ -101,6 +106,13 @@ export function buildReceiptEmailDraft(
       <span>${escapeHtml(data.totalLabel)}</span>
       <span>${escapeHtml(data.totalAmount)}</span>
     </div>
+    ${
+      cleanPdfUrl
+        ? `<p style="margin:14px 0 0;text-align:center;">
+      <a href="${escapeHtml(cleanPdfUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:10px 18px;border-radius:999px;background:#09090b;color:#fafafa;text-decoration:none;font-size:13px;font-weight:700;">View / Download Receipt PDF</a>
+    </p>`
+        : ''
+    }
     <p style="margin:14px 0 0;padding:10px 12px;border-radius:8px;background:#fef3c7;border:1px solid #fcd34d;font-size:12px;color:#78350f;">
       ${escapeHtml(data.disclaimer)}
     </p>
