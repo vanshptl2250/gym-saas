@@ -495,7 +495,7 @@ export function LandingPage({
   }
 
   const brandName = branding?.platform_name || 'GYM OS';
-  const supportEmail = branding?.support_email || 'support@gymos.in';
+  const supportEmail = branding?.support_email || '4tech.support222@gmail.com';
 
   return (
     <MotionConfig reducedMotion="user">

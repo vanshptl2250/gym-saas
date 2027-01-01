@@ -14,7 +14,7 @@ export const DEFAULT_PUBLIC_PLANS: SaasPlan[] = [];
 
 const DEFAULT_PUBLIC_BRANDING: PublicBranding = {
   platform_name: 'GYM OS',
-  support_email: 'support@gymos.in',
+  support_email: '4tech.support222@gmail.com',
   currency: 'INR',
   maintenance_mode: false,
   platform_status: 'operational',

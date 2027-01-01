@@ -6,7 +6,7 @@
 > **Repository:** https://github.com/vanshptl2250/gym-saas (`main`)  
 > **Database / Backend:** Supabase (`vpsqkqvkdofllkjdyzxv`, `ap-northeast-1`, Postgres 17)  
 > **Design System:** Option D (Soft Nordic Bento Layout) × Option C (Swiss Monochrome Palette)  
-> **Contact / Office:** `support@gymos.in` · `+91 9510126362` · **4Tech, Office No. 222** ([Google Maps](https://maps.app.goo.gl/HQCg6KmMmoDo1uxR9?g_st=aw))  
+> **Contact / Office:** `4tech.support222@gmail.com` · `+91 9510126362` · **4Tech, Office No. 222** ([Google Maps](https://maps.app.goo.gl/HQCg6KmMmoDo1uxR9?g_st=aw))  
 > **Version:** `0.1.0` · **Last Updated:** 29 December 2026
 
 ---
@@ -133,7 +133,7 @@ flowchart LR
 - **Features (`#section-features`):** 4-card bento grid with staggered `whileInView` reveals.
 - **Screenshots (`#section-desk-preview`):** 2×2 Light/Dark aware gallery with hover zoom.
 - **Pricing (`#section-pricing`):** Live Supabase catalog, animated Monthly↔Annual switch with confetti burst, rolling INR prices, `✓` / `×` matrix, annual `% off` badge, and global free trial banner.
-- **About (`#section-about`)** & **Contact (`#section-contact`):** Two-column contact panel (`support@gymos.in`, `+91 9510126362`, **4Tech Office No. 222**, Google Maps link, honeypot inquiry form).
+- **About (`#section-about`)** & **Contact (`#section-contact`):** Two-column contact panel (`4tech.support222@gmail.com`, `+91 9510126362`, **4Tech Office No. 222**, Google Maps link, honeypot inquiry form).
 - **Final CTA & Footer:** Monochrome dark slab CTA + Product / Company / Legal links & modals.
 
 ---
